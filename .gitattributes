@@ -1,0 +1,4 @@
+# Jednolite końce linii (LF) niezależnie od core.autocrlf; Prettier też używa LF.
+* text=auto eol=lf
+*.png binary
+*.ico binary

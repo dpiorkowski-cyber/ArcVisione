@@ -52,6 +52,14 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   porównaj je z wyjściem CLI Better Auth. Relacja User -> CreatorSession to `creatorSessions`.
 - npm 11 blokuje skrypty instalacyjne; dozwolone są w `package.json` -> `allowScripts`.
 - Zgodność słowników pl/en pilnuje `tests/messages.test.ts`.
+- Z Fazy 1: AI SDK 7 - prompt systemowy przez `instructions` (nie jako wiadomość `system`),
+  strumień przez `result.stream` (części `text-delta`, `reasoning-delta`, `finish`, `error`).
+- Modele z fazą rozumowania (np. Orion) bez `enable_thinking: false` zużywają cały
+  `max_tokens` na myślenie i zwracają pusty tekst. Sterowane `LOCAL_LLM_THINKING`
+  (`src/lib/llm/providers.ts`). Treść rozumowania nigdy nie idzie do UI ani bazy.
+- `LOCAL_LLM_TIMEOUT_MS` to timeout bezczynności (brak nowego tokenu), nie łączny czas.
+- Teksty w słownikach next-intl to ICU: makra `{{user}}` trzeba ujmować w apostrofy (`'{{user}}'`).
+- Komponenty klienckie z `usePathname()` w layoucie muszą być w `<Suspense>` (cacheComponents).
 
 ## Komendy
 - `npm run dev` - tryb deweloperski
@@ -62,7 +70,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 
 ## Status
 - [x] Faza 0 - Fundament
-- [ ] Faza 1 - Recipe Engine + czat z lokalnym LLM
+- [x] Faza 1 - Recipe Engine + czat z lokalnym LLM
 - [ ] Faza 2 - Parser, edytor, eksport
 - [ ] Faza 3 - Zapis kart i galeria
 - [ ] Faza 4 - Konta, akceptacja, karty prywatne, NSFW

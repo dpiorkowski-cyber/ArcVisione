@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+// Typy współdzielone przez serwer i klienta (bez importów serwerowych).
+
+export const storedMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: z.string(),
+});
+export type StoredMessage = z.infer<typeof storedMessageSchema>;
+export const storedMessagesSchema = z.array(storedMessageSchema);
+
+export const sessionStatusSchema = z.enum(["ACTIVE", "FINISHED", "ABANDONED"]);
+export type SessionStatus = z.infer<typeof sessionStatusSchema>;
+
+export interface ContextUsageView {
+  used: number;
+  limit: number;
+  warn: boolean;
+}
+
+/** Dane sesji przekazywane do UI. Bez promptu systemowego. */
+export interface SessionView {
+  id: string;
+  mode: "full" | "quick" | "first-message";
+  recipeTitle: string;
+  activities: string[];
+  messages: StoredMessage[];
+  context: ContextUsageView;
+}
+
+/** Zdarzenia SSE z POST /api/sessions/[id]/messages. */
+export type StreamEvent =
+  | { type: "queue"; position: number }
+  | { type: "start" }
+  | { type: "thinking" }
+  | { type: "token"; text: string }
+  | { type: "done"; message: StoredMessage; context: ContextUsageView; truncated: boolean }
+  | { type: "error"; code: StreamErrorCode };
+
+export type StreamErrorCode = "timeout" | "provider" | "empty" | "internal";

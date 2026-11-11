@@ -15,6 +15,9 @@ export function SiteHeader() {
           <Link href="/" className="hover:underline">
             {t("home")}
           </Link>
+          <Link href="/create" className="hover:underline">
+            {t("create")}
+          </Link>
           <LocaleSwitcher />
         </nav>
       </div>
