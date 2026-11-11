@@ -1,0 +1,23 @@
+{
+  "Metadata": {
+    "title": "ArcVisione",
+    "description": "Tworzenie kart postaci do SillyTavern z pomocą LLM."
+  },
+  "Header": {
+    "home": "Galeria"
+  },
+  "LocaleSwitcher": {
+    "label": "Język",
+    "pl": "Polski",
+    "en": "English"
+  },
+  "HomePage": {
+    "title": "ArcVisione",
+    "tagline": "Kreator kart postaci do SillyTavern prowadzony przez LLM.",
+    "status": "Fundament gotowy. Galeria i kreator pojawią się w kolejnych fazach."
+  },
+  "NotFound": {
+    "title": "Nie znaleziono strony",
+    "back": "Wróć na stronę główną"
+  }
+}

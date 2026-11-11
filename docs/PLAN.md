@@ -18,7 +18,7 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 - Uruchomienie produkcyjne: `npm run build && npm start` na `0.0.0.0:3000`.
 - Sieć: reguła firewalla Windows (port 3000, profil prywatny), `tailscale serve --bg 3000`.
 
-**Gotowe, gdy:** strona startowa otwiera się z innego urządzenia w LAN (`http://IP-PC:3000`) i przez tailnet (`https://...ts.net`), przełącznik PL/EN działa, `curl http://localhost:8000/api/v1/models` zwraca model.
+**Gotowe, gdy:** strona startowa otwiera się z innego urządzenia w LAN (`http://IP-PC:3000`) i przez tailnet (`https://...ts.net`), przełącznik PL/EN działa, `curl http://localhost:13305/api/v1/models` zwraca model.
 
 **Prompt dla Claude Code:**
 > Przeczytaj CLAUDE.md i docs/ARCHITECTURE.md. Zrealizuj Fazę 0 z docs/PLAN.md: projekt Next.js zgodnie ze stosem z sekcji 3, next-intl (pl, en), Prisma z SQLite (zasady przenośności z sekcji 6), Vitest, struktura katalogów z sekcji 9. Bez logiki biznesowej. Na koniec wypisz kroki uruchomienia, w tym firewall Windows i tailscale serve.

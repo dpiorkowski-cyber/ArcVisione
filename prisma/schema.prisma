@@ -1,0 +1,258 @@
+// ArcVisione - model danych (docs/ARCHITECTURE.md, sekcja 6)
+//
+// Zasady przenośności na PostgreSQL (Faza 8 = zmiana `provider` + adapter):
+// - brak `String[]` (tagi w osobnej tabeli),
+// - brak atrybutów `@db.*`,
+// - pola wyliczeniowe jako `String`, walidowane zod-em w kodzie,
+// - JSON jako `String`, serializowany w kodzie,
+// - brak surowego SQL,
+// - indeksy na kluczach obcych jawnie (PostgreSQL nie tworzy ich sam).
+//
+// Adres bazy: `prisma.config.ts` (CLI) i `src/lib/db.ts` (runtime).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------------------------------------------------------------------------
+// Użytkownicy i Better Auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  username        String    @unique
+  role            String    @default("USER") // USER | ADMIN
+  status          String    @default("PENDING") // PENDING | ACTIVE | REJECTED | BLOCKED
+  showNsfw        Boolean   @default(false)
+  nsfwConfirmedAt DateTime?
+  locale          String    @default("pl") // pl | en
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Pola wymagane przez Better Auth (Faza 4; schemat do zweryfikowania z CLI Better Auth)
+  name          String
+  emailVerified Boolean @default(false)
+  image         String?
+
+  cards           Card[]
+  favorites       Favorite[]
+  comments        Comment[]
+  connections     ProviderConnection[]
+  creatorSessions CreatorSession[]
+  reports         Report[]
+  authSessions    Session[]
+  accounts        Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Karty
+// ---------------------------------------------------------------------------
+
+model Card {
+  id              String    @id @default(cuid())
+  ownerId         String?
+  guestId         String?
+  guestEditUntil  DateTime? // createdAt + 24 h dla kart gości
+  visibility      String // PUBLIC | PRIVATE
+  status          String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
+  name            String
+  description     String
+  firstMessage    String
+  nsfw            Boolean   @default(false)
+  imageKey        String?
+  tokenEstimate   Int?
+  version         Int       @default(1)
+  sourceRecipe    String?
+  sourceRecipeVer String?
+  forkedFromId    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  owner      User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  forkedFrom Card?            @relation("CardForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
+  forks      Card[]           @relation("CardForks")
+  tags       CardTag[]
+  favorites  Favorite[]
+  comments   Comment[]
+  sessions   CreatorSession[]
+
+  @@index([visibility, status, nsfw, createdAt])
+  @@index([ownerId])
+  @@index([guestId])
+  @@index([forkedFromId])
+}
+
+model Tag {
+  id    String    @id @default(cuid())
+  name  String    @unique // lowercase
+  cards CardTag[]
+}
+
+model CardTag {
+  cardId String
+  tagId  String
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, tagId])
+  @@index([tagId])
+}
+
+model Favorite {
+  userId    String
+  cardId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cardId])
+  @@index([cardId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  cardId    String
+  userId    String
+  body      String
+  status    String   @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Kreator
+// ---------------------------------------------------------------------------
+
+model CreatorSession {
+  id            String   @id @default(cuid())
+  userId        String?
+  guestId       String?
+  recipeKey     String // builder | quick | first-message
+  recipeVersion String
+  params        String // JSON: chat_language, card_language, nsfw, concept/card
+  providerRef   String // "local" albo id ProviderConnection
+  messages      String // JSON: [{role, content, createdAt}]
+  draft         String? // JSON: ostatni wynik parsera
+  cardId        String?
+  status        String // ACTIVE | FINISHED | ABANDONED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([guestId])
+  @@index([cardId])
+}
+
+model ProviderConnection {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  type      String // OPENROUTER | OPENAI | ANTHROPIC
+  model     String
+  keyCipher Bytes
+  keyIv     Bytes
+  keyTag    Bytes
+  keyHint   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Moderacja i limity
+// ---------------------------------------------------------------------------
+
+model Report {
+  id         String   @id @default(cuid())
+  targetType String // CARD | COMMENT
+  targetId   String
+  reporterId String
+  reason     String
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([resolved, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId])
+}
+
+model RateLimitEvent {
+  id        String   @id @default(cuid())
+  subject   String // guest:..., user:..., ip:...
+  action    String // session_start | message | comment | card_save
+  createdAt DateTime @default(now())
+
+  @@index([subject, action, createdAt])
+}

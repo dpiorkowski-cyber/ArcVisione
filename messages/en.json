@@ -1,0 +1,23 @@
+{
+  "Metadata": {
+    "title": "ArcVisione",
+    "description": "Create SillyTavern character cards with the help of an LLM."
+  },
+  "Header": {
+    "home": "Gallery"
+  },
+  "LocaleSwitcher": {
+    "label": "Language",
+    "pl": "Polski",
+    "en": "English"
+  },
+  "HomePage": {
+    "title": "ArcVisione",
+    "tagline": "An LLM-guided character card creator for SillyTavern.",
+    "status": "The foundation is ready. The gallery and the creator arrive in later phases."
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "back": "Back to the home page"
+  }
+}

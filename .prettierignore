@@ -1,0 +1,10 @@
+node_modules
+.next
+data
+src/generated
+prisma/migrations
+package-lock.json
+recipes
+docs
+CLAUDE.md
+AGENTS.md
