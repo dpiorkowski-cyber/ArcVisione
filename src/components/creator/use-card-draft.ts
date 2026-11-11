@@ -1,0 +1,82 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { acceptPending, applyNewMessages, editField } from "@/lib/cards/draft";
+import type { CardDraft, CardFields, EditableField } from "@/lib/cards/schema";
+import type { StoredMessage } from "@/lib/sessions/types";
+
+const SAVE_DELAY_MS = 800;
+
+export type SaveState = "saved" | "saving" | "error";
+
+/** Treść wysyłana na serwer (imageKey ustawia wyłącznie upload). */
+function serialize(draft: CardDraft): string {
+  const { imageKey: _imageKey, ...body } = draft;
+  void _imageKey;
+  return JSON.stringify(body);
+}
+
+/**
+ * Szkic karty: auto-wypełnianie z odpowiedzi modelu, edycja ręczna,
+ * zapis na serwer z opóźnieniem (PUT /api/sessions/[id]/draft).
+ */
+export function useCardDraft(sessionId: string, initial: CardDraft, messages: StoredMessage[]) {
+  const [draft, setDraft] = useState(() => applyNewMessages(initial, messages));
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastSaved = useRef(serialize(initial));
+  const pendingBody = useRef<string | null>(null);
+
+  // Nowe odpowiedzi modelu -> parser -> szkic (aktualizacja w trakcie renderu,
+  // wzorzec React dla stanu zależnego od propsów, bez dodatkowego efektu).
+  const [seenMessages, setSeenMessages] = useState(messages);
+  if (messages !== seenMessages) {
+    setSeenMessages(messages);
+    setDraft((d) => applyNewMessages(d, messages));
+  }
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const body = pendingBody.current;
+    if (body === null) return;
+    pendingBody.current = null;
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/draft`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      lastSaved.current = body;
+      if (pendingBody.current === null) setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  }, [sessionId]);
+
+  // Każda realna zmiana szkicu -> zapis z opóźnieniem.
+  useEffect(() => {
+    const body = serialize(draft);
+    if (body === lastSaved.current) return;
+    pendingBody.current = body;
+    setSaveState("saving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+  }, [draft, flush]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const edit = useCallback(<F extends EditableField>(field: F, value: CardFields[F]) => {
+    setDraft((d) => editField(d, field, value));
+  }, []);
+
+  const accept = useCallback((field: EditableField) => {
+    setDraft((d) => acceptPending(d, field));
+  }, []);
+
+  const setImageKey = useCallback((imageKey: string) => {
+    setDraft((d) => ({ ...d, imageKey }));
+  }, []);
+
+  return { draft, saveState, edit, accept, setImageKey, flush };
+}

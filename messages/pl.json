@@ -92,6 +92,16 @@
       "not_found": "Nie znaleziono sesji.",
       "invalid_input": "Wiadomość jest pusta albo za długa.",
       "network": "Brak połączenia z serwerem."
+    },
+    "useAs": "Do karty:",
+    "useAsHint": "Przenosi zaznaczony fragment (albo całą odpowiedź) do pola karty.",
+    "useAsTarget": {
+      "description": "Description",
+      "firstMessage": "First Message"
+    },
+    "tabs": {
+      "chat": "Czat",
+      "card": "Karta"
     }
   },
   "Actions": {
@@ -119,5 +129,61 @@
     "busy": "Model zajęty (kolejka: {queue})",
     "modelMissing": "Skonfigurowany model nie jest dostępny na serwerze",
     "checking": "Sprawdzanie…"
+  },
+  "Card": {
+    "title": "Karta",
+    "phases": "Fazy kreatora",
+    "phaseState": {
+      "ok": "gotowe",
+      "draft": "szkic",
+      "todo": "do zrobienia",
+      "skipped": "pominięte",
+      "other": "status"
+    },
+    "save": {
+      "saved": "Zapisano",
+      "saving": "Zapisywanie…",
+      "error": "Błąd zapisu – zmiany są tylko w przeglądarce"
+    },
+    "imageAlt": "Obraz postaci",
+    "upload": "Wgraj obraz",
+    "uploading": "Przetwarzanie…",
+    "imageHint": "PNG, JPEG lub WebP do 5 MB. Zostanie przycięty do 512×768.",
+    "imageErrors": {
+      "image_too_large": "Plik jest większy niż 5 MB.",
+      "image_unsupported": "Obsługiwane formaty: PNG, JPEG, WebP.",
+      "image_invalid": "Nie udało się odczytać obrazu.",
+      "generic": "Nie udało się wgrać obrazu."
+    },
+    "name": "Imię",
+    "description": "Description",
+    "firstMessage": "First Message",
+    "tags": "Tagi",
+    "tagsPlaceholder": "fantasy, dramat, slow burn",
+    "tokens": "~{count} tokenów",
+    "modelTokens": "model: {count}",
+    "pending": "Model zaproponował nową wersję tego pola.",
+    "acceptPending": "Zastąp wersją modelu",
+    "warningsLabel": "Uwagi do karty",
+    "warnings": {
+      "no_blocks": "W ostatniej odpowiedzi nie ma bloków karty.",
+      "truncated": "Odpowiedź modelu była ucięta – sprawdź koniec pola.",
+      "continuation_merged": "Description sklejony z dwóch odpowiedzi (po „continue”). Sprawdź miejsce łączenia i powtórzone sekcje.",
+      "partial_description": "Model dokończył tylko część Description. Uzupełnij pole ręcznie przyciskiem „→ Description” przy odpowiedziach.",
+      "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'."
+    },
+    "issues": {
+      "name_missing": "Brak imienia postaci.",
+      "description_missing": "Brak Description.",
+      "first_message_missing": "Brak First Message.",
+      "macros_literal": "W tekście są literalne @char/@user zamiast makr '{{char}}'/'{{user}}'.",
+      "description_long": "Description jest dłuższy niż zalecane ~1200 tokenów."
+    },
+    "exportPng": "Pobierz PNG",
+    "exportJson": "Pobierz JSON",
+    "exporting": "Przygotowywanie…",
+    "exportHint": "PNG z osadzoną kartą (V2) – przeciągnij do SillyTavern.",
+    "exportBlocked": "Do pobrania potrzebne są imię i Description.",
+    "exportError": "Nie udało się przygotować pliku."
   }
 }

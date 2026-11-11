@@ -59,7 +59,7 @@ Aplikacja webowa, która prowadzi użytkownika przez tworzenie karty postaci do 
 | LLM SDK | Vercel AI SDK (`ai`, `@ai-sdk/openai-compatible`, `@ai-sdk/openai`, `@ai-sdk/anthropic`) | streaming do UI, jeden interfejs dla wszystkich providerów |
 | Parsowanie YAML | `yaml` | ładowanie recipe |
 | Obrazy | `sharp` | walidacja, konwersja do PNG, resize, usunięcie metadanych |
-| PNG chunki | `png-chunks-extract`, `png-chunks-encode`, `png-chunk-text` | osadzenie JSON karty w chunku `chara` |
+| PNG chunki | własny moduł `src/lib/cards/png.ts` (`zlib.crc32` z Node) | osadzenie JSON karty w chunku `chara`; biblioteki `png-chunks-*` bez typów i nieutrzymywane od 2022 |
 | Walidacja | `zod` | wejście API, schemat karty, konfiguracja, pola "enum" |
 | Uruchamianie | `npm run build && npm start` (opcjonalnie pm2 / usługa Windows) | natywnie, bez narzutu Docker Desktop |
 | Dostęp zdalny | Tailscale + `tailscale serve` | HTTPS z certyfikatem `*.ts.net`, bez port forwardingu |
@@ -470,6 +470,9 @@ arcvisione/
 │   │   └── api/
 │   │       ├── sessions/route.ts
 │   │       ├── sessions/[id]/messages/route.ts   # SSE
+│   │       ├── sessions/[id]/draft/route.ts      # zapis szkicu karty z edytora
+│   │       ├── sessions/[id]/image/route.ts      # upload obrazu (sharp)
+│   │       ├── sessions/[id]/export/route.ts     # pobranie PNG/JSON przed zapisem karty
 │   │       ├── cards/[id]/export/route.ts        # ?format=png|json
 │   │       ├── images/[key]/route.ts             # serwowanie z kontrolą dostępu
 │   │       └── llm/status/route.ts

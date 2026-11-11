@@ -1,0 +1,191 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { acceptPending, applyNewMessages, editField, lintCard } from "@/lib/cards/draft";
+import {
+  extractName,
+  extractPhaseStatus,
+  extractTags,
+  fixMacros,
+  parseAssistantMessage,
+} from "@/lib/cards/parser";
+import { emptyDraft } from "@/lib/cards/schema";
+
+const fixture = (name: string) =>
+  readFileSync(path.join(import.meta.dirname, "fixtures", name), "utf8");
+
+const IDEAL = `Here is your card.
+
+Estimated tokens: ~850
+Description
+\`\`\`text
+[Overview]
+Kael is a tired archivist.
+
+[Basic Info]
+Name: Kael Venn
+Age: 34
+\`\`\`
+
+First Message
+\`\`\`text
+Kael looks up from the ledger. "You're late, {{user}}."
+\`\`\`
+
+Tags: fantasy, archivist, slow burn, mystery, drama
+`;
+
+describe("parser: format idealny", () => {
+  const parsed = parseAssistantMessage(IDEAL);
+
+  it("wyciąga Description, First Message, imię, tagi i liczbę tokenów", () => {
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toContain("```");
+    expect(parsed.firstMessage).toBe(`Kael looks up from the ledger. "You're late, {{user}}."`);
+    expect(parsed.name).toBe("Kael Venn");
+    expect(parsed.tags).toEqual(["fantasy", "archivist", "slow burn", "mystery", "drama"]);
+    expect(parsed.tokenEstimate).toBe(850);
+    expect(parsed.warnings).toEqual([]);
+  });
+});
+
+describe("parser: fixture'y z prawdziwego modelu", () => {
+  it("odpowiedź bez bloków (pytania rundy 1)", () => {
+    const parsed = parseAssistantMessage(fixture("quick-round1-questions.en.txt"));
+    expect(parsed.warnings).toEqual(["no_blocks"]);
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("analiza FM Buildera bez bloków", () => {
+    const parsed = parseAssistantMessage(fixture("first-message-step1-analysis.pl.txt"));
+    expect(parsed.warnings).toContain("no_blocks");
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("karta ucięta limitem tokenów: Description bez etykiety, licznik w bloku", () => {
+    const parsed = parseAssistantMessage(fixture("quick-final-card-truncated.en.txt"));
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/Estimated token count/);
+    expect(parsed.tokenEstimate).toBe(980);
+    expect(parsed.name).toBe("Zbigniew Gnat");
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.warnings).toContain("truncated");
+  });
+
+  it("kontynuacja po „continue” skleja Description i wyciąga First Message oraz tagi", () => {
+    const truncated = fixture("quick-final-card-truncated.en.txt");
+    const parsed = parseAssistantMessage(fixture("quick-final-card-continued.en.txt"), truncated);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).toContain("[Opinions & Worldview (continued)]");
+    expect(parsed.name).toBe("Zbigniew Gnat");
+    expect(parsed.firstMessage).toMatch(/^The rally hall reeks/);
+    expect(parsed.firstMessage).not.toMatch(/Estimated token count/);
+    expect(parsed.firstMessage).toMatch(/The water dispenser groans\.$/);
+    expect(parsed.tags).toEqual([
+      "Political Drama",
+      "Thriller",
+      "Corruption",
+      "Europe",
+      "Cynicism",
+      "Tension",
+      "Dark Humour",
+    ]);
+    expect(parsed.warnings).toContain("continuation_merged");
+  });
+
+  it("kontynuacja bez poprzedniej ucięty wiadomości nie nadpisuje Description", () => {
+    const parsed = parseAssistantMessage(fixture("quick-final-card-continued.en.txt"));
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeDefined();
+    expect(parsed.warnings).toContain("partial_description");
+  });
+});
+
+describe("parser: przypadki brzegowe", () => {
+  it("szkic jednej sekcji pełnego kreatora nie jest traktowany jako Description", () => {
+    const parsed = parseAssistantMessage("Draft:\n```text\n[Appearance]\nTall.\n```\nOK?");
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("blok z etykietą Relationships trafia do relationshipsTrim (FM Builder)", () => {
+    const parsed = parseAssistantMessage(
+      "First Message\n```text\nHi.\n```\n\nRelationships (@user part)\n```text\n{{user}} met {{char}} at war.\n```",
+    );
+    expect(parsed.firstMessage).toBe("Hi.");
+    expect(parsed.relationshipsTrim).toBe("{{user}} met {{char}} at war.");
+  });
+
+  it("zamienia literalne @char/@user na makra i zgłasza ostrzeżenie", () => {
+    const parsed = parseAssistantMessage("First Message\n```text\n@char smiles at @User.\n```");
+    expect(parsed.firstMessage).toBe("{{char}} smiles at {{user}}.");
+    expect(parsed.warnings).toContain("macros_fixed");
+  });
+
+  it("nie rusza adresów e-mail ani istniejących makr", () => {
+    expect(fixMacros("mail me@user.com, {{user}}").changed).toBe(false);
+  });
+
+  it("odczytuje linię Status pełnego kreatora", () => {
+    const status = extractPhaseStatus(
+      "Text...\nStatus: Core OK | Personality draft | Appearance - | Intimacy skipped",
+    );
+    expect(status?.items).toEqual([
+      { label: "Core", state: "ok" },
+      { label: "Personality", state: "draft" },
+      { label: "Appearance", state: "todo" },
+      { label: "Intimacy", state: "skipped" },
+    ]);
+  });
+
+  it("imię z [Basic Info] w jednej linii albo z pola Name", () => {
+    expect(extractName("[Basic Info] Ana Lis / Age: 30")).toBe("Ana Lis");
+    expect(extractName("[Basic Info]\n**Name:** Ana Lis\nAge: 30")).toBe("Ana Lis");
+    expect(extractName("[Overview]\nNo info.")).toBeUndefined();
+  });
+
+  it("tagi z hashtagami i bez etykiety", () => {
+    expect(extractTags(["Tags: #fantasy #dark #elf"])).toEqual(["fantasy", "dark", "elf"]);
+    expect(extractTags(["Fantasy, Romance, Slow Burn, Elf"])).toEqual([
+      "Fantasy",
+      "Romance",
+      "Slow Burn",
+      "Elf",
+    ]);
+    expect(extractTags(["This is a sentence, with commas, and more, words."])).toBeUndefined();
+  });
+});
+
+describe("szkic karty", () => {
+  const messages = [
+    { role: "user" as const, content: "concept" },
+    { role: "assistant" as const, content: IDEAL },
+  ];
+
+  it("wypełnia pola z nowych odpowiedzi i zapamiętuje, co przetworzył", () => {
+    const draft = applyNewMessages(emptyDraft(), messages);
+    expect(draft.name).toBe("Kael Venn");
+    expect(draft.parsedThrough).toBe(1);
+    expect(applyNewMessages(draft, messages)).toEqual(draft);
+  });
+
+  it("nie nadpisuje pól poprawionych ręcznie, tylko odkłada wersję modelu", () => {
+    const edited = editField(emptyDraft(), "name", "Moje imię");
+    const draft = applyNewMessages(edited, messages);
+    expect(draft.name).toBe("Moje imię");
+    expect(draft.pending.name).toBe("Kael Venn");
+    const accepted = acceptPending(draft, "name");
+    expect(accepted.name).toBe("Kael Venn");
+    expect(accepted.edited.name).toBe(false);
+    expect(accepted.pending.name).toBeUndefined();
+  });
+
+  it("lintCard zgłasza braki i literalne makra", () => {
+    expect(lintCard({ name: "", description: "@char", firstMessage: "", tags: [] })).toEqual([
+      "name_missing",
+      "first_message_missing",
+      "macros_literal",
+    ]);
+  });
+});

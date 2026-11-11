@@ -92,6 +92,16 @@
       "not_found": "Session not found.",
       "invalid_input": "The message is empty or too long.",
       "network": "No connection to the server."
+    },
+    "useAs": "To card:",
+    "useAsHint": "Moves the selected text (or the whole reply) into a card field.",
+    "useAsTarget": {
+      "description": "Description",
+      "firstMessage": "First Message"
+    },
+    "tabs": {
+      "chat": "Chat",
+      "card": "Card"
     }
   },
   "Actions": {
@@ -119,5 +129,61 @@
     "busy": "Model busy (queue: {queue})",
     "modelMissing": "The configured model is not available on the server",
     "checking": "Checking…"
+  },
+  "Card": {
+    "title": "Card",
+    "phases": "Creator phases",
+    "phaseState": {
+      "ok": "done",
+      "draft": "draft",
+      "todo": "to do",
+      "skipped": "skipped",
+      "other": "status"
+    },
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "error": "Save failed – changes exist only in this browser"
+    },
+    "imageAlt": "Character image",
+    "upload": "Upload image",
+    "uploading": "Processing…",
+    "imageHint": "PNG, JPEG or WebP up to 5 MB. It will be cropped to 512×768.",
+    "imageErrors": {
+      "image_too_large": "The file is larger than 5 MB.",
+      "image_unsupported": "Supported formats: PNG, JPEG, WebP.",
+      "image_invalid": "Could not read the image.",
+      "generic": "Could not upload the image."
+    },
+    "name": "Name",
+    "description": "Description",
+    "firstMessage": "First Message",
+    "tags": "Tags",
+    "tagsPlaceholder": "fantasy, drama, slow burn",
+    "tokens": "~{count} tokens",
+    "modelTokens": "model: {count}",
+    "pending": "The model proposed a new version of this field.",
+    "acceptPending": "Replace with model version",
+    "warningsLabel": "Card notes",
+    "warnings": {
+      "no_blocks": "The last reply contains no card blocks.",
+      "truncated": "The model's reply was cut off – check the end of the field.",
+      "continuation_merged": "Description merged from two replies (after “continue”). Check the join and repeated sections.",
+      "partial_description": "The model finished only part of the Description. Fill the field manually with “→ Description” next to the replies.",
+      "macros_fixed": "Replaced literal @char/@user with '{{char}}'/'{{user}}' macros."
+    },
+    "issues": {
+      "name_missing": "Character name is missing.",
+      "description_missing": "Description is missing.",
+      "first_message_missing": "First Message is missing.",
+      "macros_literal": "The text contains literal @char/@user instead of '{{char}}'/'{{user}}' macros.",
+      "description_long": "Description is longer than the recommended ~1200 tokens."
+    },
+    "exportPng": "Download PNG",
+    "exportJson": "Download JSON",
+    "exporting": "Preparing…",
+    "exportHint": "PNG with an embedded card (V2) – drag it into SillyTavern.",
+    "exportBlocked": "Name and Description are required to download.",
+    "exportError": "Could not prepare the file."
   }
 }

@@ -60,6 +60,12 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - `LOCAL_LLM_TIMEOUT_MS` to timeout bezczynności (brak nowego tokenu), nie łączny czas.
 - Teksty w słownikach next-intl to ICU: makra `{{user}}` trzeba ujmować w apostrofy (`'{{user}}'`).
 - Komponenty klienckie z `usePathname()` w layoucie muszą być w `<Suspense>` (cacheComponents).
+- Z Fazy 2: szkic karty w `CreatorSession.draft` (`src/lib/cards/schema.ts`), łączony z
+  wynikami parsera w `src/lib/cards/draft.ts`; pola edytowane ręcznie nie są nadpisywane
+  (wersja modelu trafia do `pending`). `imageKey` ustawia wyłącznie upload, nigdy klient.
+- Modele łamią format z recipe (brak etykiet bloków, licznik tokenów w bloku, ucięcie +
+  „continue”). Nowe przypadki: najpierw fixture w `tests/fixtures/`, potem poprawka parsera.
+- Chunki PNG obsługuje własny `src/lib/cards/png.ts`, nie biblioteki `png-chunks-*`.
 
 ## Komendy
 - `npm run dev` - tryb deweloperski
@@ -71,7 +77,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 ## Status
 - [x] Faza 0 - Fundament
 - [x] Faza 1 - Recipe Engine + czat z lokalnym LLM
-- [ ] Faza 2 - Parser, edytor, eksport
+- [x] Faza 2 - Parser, edytor, eksport
 - [ ] Faza 3 - Zapis kart i galeria
 - [ ] Faza 4 - Konta, akceptacja, karty prywatne, NSFW
 - [ ] Faza 5 - Własne połączenia API
