@@ -28,6 +28,7 @@ const schema = z.object({
   GUEST_SESSIONS_PER_DAY: z.coerce.number().int().nonnegative().default(10),
   GUEST_MESSAGES_PER_SESSION: z.coerce.number().int().positive().default(80),
   MAX_MESSAGE_CHARS: z.coerce.number().int().positive().default(8000),
+  STORAGE_DIR: z.string().default("./data/images"),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -2,16 +2,22 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { CardPanel } from "@/components/cards/card-panel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
 import type { SessionView } from "@/lib/sessions/types";
+import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
-import { ChatPane } from "./chat-pane";
+import { ChatPane, type ManualTarget } from "./chat-pane";
 import { LlmStatusBadge } from "./llm-status-badge";
+import { PhaseStatusBar } from "./phase-status";
 import { QueueBadge } from "./queue-badge";
+import { useCardDraft } from "./use-card-draft";
 import { useSessionStream } from "./use-session-stream";
+
+type Tab = "chat" | "card";
 
 export function CreatorScreen({ session }: { session: SessionView }) {
   const t = useTranslations("Session");
@@ -20,7 +26,9 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     initialMessages: session.messages,
     initialContext: session.context,
   });
+  const card = useCardDraft(session.id, session.draft, messages);
   const [input, setInput] = useState("");
+  const [tab, setTab] = useState<Tab>("chat");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoStarted = useRef(false);
 
@@ -47,6 +55,11 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     inputRef.current?.focus();
   }
 
+  function moveToCard(target: ManualTarget, text: string) {
+    card.edit(target, text);
+    setTab("card");
+  }
+
   const percent = Math.round((context.used / context.limit) * 100);
 
   return (
@@ -61,70 +74,108 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         </div>
       </div>
 
-      {context.warn && (
-        <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
-          {t("contextWarning", { percent })}
-        </p>
-      )}
-
-      <ChatPane
-        messages={messages}
-        draft={draft}
-        firstMessageLabel={session.mode === "first-message" ? t("card") : t("concept")}
-      />
-
-      <div className="flex min-h-6 flex-wrap items-center gap-2">
-        <QueueBadge phase={phase} />
-        {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(`errors.${error}`)}
-          </p>
-        )}
-        {!busy && awaitingReply && error && (
-          <Button size="sm" variant="secondary" onClick={() => void send()}>
-            {t("retry")}
+      <div role="tablist" className="flex gap-1 lg:hidden">
+        {(["chat", "card"] as const).map((id) => (
+          <Button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            size="sm"
+            variant={tab === id ? "secondary" : "ghost"}
+            onClick={() => setTab(id)}
+          >
+            {t(`tabs.${id}`)}
           </Button>
-        )}
+        ))}
       </div>
 
-      <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
-        <ActionBar
-          activities={session.activities}
-          withBackCommand={session.mode === "full"}
-          disabled={busy || awaitingReply}
-          onSend={(command) => void submit(command)}
-          onPrefill={prefill}
-        />
-        <form
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit(input);
-          }}
-        >
-          <Label htmlFor="reply" className="sr-only">
-            {t("inputLabel")}
-          </Label>
-          <Textarea
-            id="reply"
-            ref={inputRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+        <div className={cn("min-w-0 flex-col gap-4", tab === "chat" ? "flex" : "hidden lg:flex")}>
+          {session.mode === "full" && <PhaseStatusBar status={card.draft.phaseStatus} />}
+
+          {context.warn && (
+            <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+              {t("contextWarning", { percent })}
+            </p>
+          )}
+
+          <ChatPane
+            messages={messages}
+            draft={draft}
+            firstMessageLabel={session.mode === "first-message" ? t("card") : t("concept")}
+            onUseAs={moveToCard}
+          />
+
+          <div className="flex min-h-6 flex-wrap items-center gap-2">
+            <QueueBadge phase={phase} />
+            {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {t(`errors.${error}`)}
+              </p>
+            )}
+            {!busy && awaitingReply && error && (
+              <Button size="sm" variant="secondary" onClick={() => void send()}>
+                {t("retry")}
+              </Button>
+            )}
+          </div>
+
+          <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
+            <ActionBar
+              activities={session.activities}
+              withBackCommand={session.mode === "full"}
+              disabled={busy || awaitingReply}
+              onSend={(command) => void submit(command)}
+              onPrefill={prefill}
+            />
+            <form
+              className="flex flex-col gap-2 sm:flex-row sm:items-end"
+              onSubmit={(e) => {
                 e.preventDefault();
                 void submit(input);
-              }
-            }}
-            placeholder={t("inputPlaceholder")}
-            rows={3}
-            className="flex-1"
+              }}
+            >
+              <Label htmlFor="reply" className="sr-only">
+                {t("inputLabel")}
+              </Label>
+              <Textarea
+                id="reply"
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    void submit(input);
+                  }
+                }}
+                placeholder={t("inputPlaceholder")}
+                rows={3}
+                className="flex-1"
+              />
+              <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
+                {t("send")}
+              </Button>
+            </form>
+          </div>
+        </div>
+
+        <aside
+          className={cn(
+            "min-w-0 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1",
+            tab === "card" ? "block" : "hidden",
+          )}
+        >
+          <CardPanel
+            sessionId={session.id}
+            draft={card.draft}
+            saveState={card.saveState}
+            onEdit={card.edit}
+            onAccept={card.accept}
+            onImage={card.setImageKey}
           />
-          <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
-            {t("send")}
-          </Button>
-        </form>
+        </aside>
       </div>
     </div>
   );

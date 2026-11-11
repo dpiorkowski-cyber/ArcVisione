@@ -1,0 +1,81 @@
+import { crc32 } from "node:zlib";
+
+// Minimalna obsługa chunków PNG (bez zewnętrznych bibliotek): odczyt, zapis,
+// osadzenie karty w chunku tEXt `chara` (format SillyTavern: base64 z JSON-a).
+
+const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CHARA_KEYWORDS = new Set(["chara", "ccv3"]);
+
+export interface PngChunk {
+  type: string;
+  data: Buffer;
+}
+
+export function readChunks(png: Buffer): PngChunk[] {
+  if (png.length < 8 || !png.subarray(0, 8).equals(SIGNATURE)) {
+    throw new Error("To nie jest plik PNG");
+  }
+  const chunks: PngChunk[] = [];
+  let offset = 8;
+  while (offset + 12 <= png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString("latin1", offset + 4, offset + 8);
+    const end = offset + 12 + length;
+    if (end > png.length) throw new Error("Uszkodzony PNG: chunk poza plikiem");
+    const data = png.subarray(offset + 8, offset + 8 + length);
+    const crc = png.readUInt32BE(offset + 8 + length);
+    if (crc32(png.subarray(offset + 4, offset + 8 + length)) !== crc) {
+      throw new Error(`Uszkodzony PNG: zła suma kontrolna chunka ${type}`);
+    }
+    chunks.push({ type, data });
+    offset = end;
+    if (type === "IEND") break;
+  }
+  if (chunks.at(-1)?.type !== "IEND") throw new Error("Uszkodzony PNG: brak IEND");
+  return chunks;
+}
+
+export function encodeChunks(chunks: PngChunk[]): Buffer {
+  const parts: Buffer[] = [SIGNATURE];
+  for (const { type, data } of chunks) {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, "latin1");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
+    parts.push(head, data, crc);
+  }
+  return Buffer.concat(parts);
+}
+
+function textKeyword(chunk: PngChunk): string | null {
+  if (chunk.type !== "tEXt" && chunk.type !== "iTXt" && chunk.type !== "zTXt") return null;
+  const zero = chunk.data.indexOf(0);
+  return zero === -1 ? null : chunk.data.toString("latin1", 0, zero);
+}
+
+/** Osadza JSON karty w chunku tEXt `chara` (przed IEND), usuwając wcześniejsze karty. */
+export function embedCharaJson(png: Buffer, json: string): Buffer {
+  const chunks = readChunks(png).filter((c) => {
+    const keyword = textKeyword(c);
+    return keyword === null || !CHARA_KEYWORDS.has(keyword.toLowerCase());
+  });
+  const payload = Buffer.from(json, "utf8").toString("base64");
+  const chara: PngChunk = {
+    type: "tEXt",
+    data: Buffer.concat([Buffer.from("chara\0", "latin1"), Buffer.from(payload, "latin1")]),
+  };
+  const iend = chunks.length - 1;
+  return encodeChunks([...chunks.slice(0, iend), chara, chunks[iend]]);
+}
+
+/** Odczytuje JSON z chunku tEXt `chara` albo null. */
+export function extractCharaJson(png: Buffer): string | null {
+  for (const chunk of readChunks(png)) {
+    if (chunk.type === "tEXt" && textKeyword(chunk) === "chara") {
+      const base64 = chunk.data.toString("latin1", chunk.data.indexOf(0) + 1);
+      return Buffer.from(base64, "base64").toString("utf8");
+    }
+  }
+  return null;
+}

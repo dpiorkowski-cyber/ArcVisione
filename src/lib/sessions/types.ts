@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CardDraft } from "@/lib/cards/schema";
 
 // Typy współdzielone przez serwer i klienta (bez importów serwerowych).
 
@@ -26,6 +27,8 @@ export interface SessionView {
   recipeTitle: string;
   activities: string[];
   messages: StoredMessage[];
+  draft: CardDraft;
+  recipeKey: string;
   context: ContextUsageView;
 }
 

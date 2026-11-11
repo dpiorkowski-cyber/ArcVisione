@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+// Szkic karty w kreatorze (CreatorSession.draft). Bez importów serwerowych:
+// używany także w komponentach klienckich.
+
+export const CARD_LIMITS = {
+  name: 100,
+  description: 50_000,
+  firstMessage: 20_000,
+  tags: 20,
+  tag: 40,
+} as const;
+
+export const cardFieldsSchema = z.object({
+  name: z.string().max(CARD_LIMITS.name),
+  description: z.string().max(CARD_LIMITS.description),
+  firstMessage: z.string().max(CARD_LIMITS.firstMessage),
+  tags: z.array(z.string().trim().min(1).max(CARD_LIMITS.tag)).max(CARD_LIMITS.tags),
+});
+export type CardFields = z.infer<typeof cardFieldsSchema>;
+
+export const editableFields = ["name", "description", "firstMessage", "tags"] as const;
+export type EditableField = (typeof editableFields)[number];
+
+export const parseWarningSchema = z.enum([
+  "no_blocks",
+  "truncated",
+  "continuation_merged",
+  "partial_description",
+  "macros_fixed",
+]);
+export type ParseWarning = z.infer<typeof parseWarningSchema>;
+
+export const phaseStateSchema = z.enum(["ok", "draft", "todo", "skipped", "other"]);
+export type PhaseState = z.infer<typeof phaseStateSchema>;
+
+export const phaseStatusSchema = z.object({
+  raw: z.string().max(1000),
+  items: z.array(z.object({ label: z.string().max(100), state: phaseStateSchema })).max(30),
+});
+export type PhaseStatus = z.infer<typeof phaseStatusSchema>;
+
+export const cardDraftSchema = cardFieldsSchema.extend({
+  /** Ustawiany wyłącznie przez serwer (upload obrazu). */
+  imageKey: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .nullable(),
+  /** Pola poprawione ręcznie: parser ich nie nadpisuje. */
+  edited: z.object({
+    name: z.boolean(),
+    description: z.boolean(),
+    firstMessage: z.boolean(),
+    tags: z.boolean(),
+  }),
+  /** Wersje modelu dla pól poprawionych ręcznie (do „Zastąp wersją modelu”). */
+  pending: cardFieldsSchema.partial(),
+  /** Indeks ostatniej przetworzonej wiadomości rozmowy (-1 = żadna). */
+  parsedThrough: z.number().int().min(-1),
+  tokenEstimate: z.number().int().nonnegative().nullable(),
+  phaseStatus: phaseStatusSchema.nullable(),
+  warnings: z.array(parseWarningSchema).max(10),
+});
+export type CardDraft = z.infer<typeof cardDraftSchema>;
+
+export function emptyDraft(): CardDraft {
+  return {
+    name: "",
+    description: "",
+    firstMessage: "",
+    tags: [],
+    imageKey: null,
+    edited: { name: false, description: false, firstMessage: false, tags: false },
+    pending: {},
+    parsedThrough: -1,
+    tokenEstimate: null,
+    phaseStatus: null,
+    warnings: [],
+  };
+}
