@@ -1,0 +1,159 @@
+# ArcVisione - Plan działania
+
+Wersja 0.2 - zakres: sieć domowa + tailnet. Wystawienie do internetu to Faza 8.
+
+Zasada: **każda faza kończy się czymś, co działa end-to-end i da się pokazać.** Najpierw jeden pełny przebieg "koncept -> karta w SillyTavern" na lokalnym modelu, potem konta, galeria i społeczność. Fazy 0-2 to rdzeń. Pomysły spoza planu idą do backlogu (Faza 9).
+
+Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawyżone.
+
+---
+
+## Faza 0 - Fundament (1-2 wieczory)
+
+**Zakres**
+- Repo `arcvisione`, Next.js (App Router, TypeScript strict), Tailwind, shadcn/ui, ESLint, Prettier, Vitest.
+- next-intl z routingiem `[locale]` (pl domyślny, en), słowniki `messages/pl.json` i `messages/en.json`, przełącznik języka w nagłówku.
+- Prisma z SQLite (`data/arcvisione.db`, tryb WAL), pierwsza migracja, `data/` w `.gitignore`.
+- Recipe w `recipes/`, dokumenty w `docs/`, `CLAUDE.md`, `.env.example`.
+- Uruchomienie produkcyjne: `npm run build && npm start` na `0.0.0.0:3000`.
+- Sieć: reguła firewalla Windows (port 3000, profil prywatny), `tailscale serve --bg 3000`.
+
+**Gotowe, gdy:** strona startowa otwiera się z innego urządzenia w LAN (`http://IP-PC:3000`) i przez tailnet (`https://...ts.net`), przełącznik PL/EN działa, `curl http://localhost:8000/api/v1/models` zwraca model.
+
+**Prompt dla Claude Code:**
+> Przeczytaj CLAUDE.md i docs/ARCHITECTURE.md. Zrealizuj Fazę 0 z docs/PLAN.md: projekt Next.js zgodnie ze stosem z sekcji 3, next-intl (pl, en), Prisma z SQLite (zasady przenośności z sekcji 6), Vitest, struktura katalogów z sekcji 9. Bez logiki biznesowej. Na koniec wypisz kroki uruchomienia, w tym firewall Windows i tailscale serve.
+
+---
+
+## Faza 1 - Recipe Engine + czat z lokalnym LLM (3-5 wieczorów)
+
+**Zakres**
+- `lib/recipes`: loader, walidacja zod, render (tylko zadeklarowane parametry, makra ST nietknięte, wymuszenie `nsfw=off` dla gościa).
+- `lib/llm`: gateway, provider `local`, kolejka, health check, `/api/llm/status`, licznik tokenów.
+- Formularz startowy: tryb, koncept, język rozmowy, język karty, NSFW (nieaktywny dla gościa).
+- Ekran kreatora: czat ze streamingiem, przyciski `activities` i komend, wskaźnik kolejki i statusu modelu.
+- `CreatorSession` w bazie, identyfikacja przez cookie `guest_id`, wznawianie sesji po odświeżeniu.
+- Testy renderera recipe.
+
+**Gotowe, gdy:** w przeglądarce przechodzisz cały szybki kreator na Lemonade i dostajesz bloki Description i First Message; odświeżenie nie gubi rozmowy; dwie przeglądarki naraz ustawiają się w kolejce.
+
+**Zbieraj fixture'y** (surowe odpowiedzi modelu, poprawne i zepsute) do `tests/fixtures/`.
+
+**Prompt dla Claude Code:**
+> Zrealizuj Fazę 1 z docs/PLAN.md zgodnie z sekcjami 5.1 i 5.2 ARCHITECTURE.md. Zacznij od lib/recipes z testami renderera (podstawienie parametrów, wartości domyślne, nieznane {{ x }} zostają, {{char}} i {{user}} zostają, nsfw wymuszone na off dla gościa). Potem gateway z providerem local i kolejką. Potem UI. Pokaż plan plików przed pisaniem kodu.
+
+---
+
+## Faza 2 - Parser, edytor karty, eksport do SillyTavern (3-4 wieczory)
+
+**Zakres**
+- `lib/cards/parser.ts` + testy na fixture'ach.
+- Panel karty obok czatu: imię, Description, First Message, tagi, licznik tokenów, ostrzeżenia, tryb ręczny.
+- Pasek faz pełnego kreatora z linii `Status:`.
+- Upload obrazu przez `sharp`, obraz domyślny.
+- `lib/cards/export.ts`: JSON V2 + PNG z chunkiem `chara`; pobieranie bez zapisu w galerii.
+
+**Gotowe, gdy:** pobrany PNG przeciągnięty do SillyTavern importuje postać z imieniem, opisem, first message, tagami i obrazem. Ten test powtarzasz ręcznie po każdej zmianie eksportera.
+
+**Kamień milowy:** od tego momentu aplikacja zastępuje Goose do robienia kart.
+
+---
+
+## Faza 3 - Zapis kart i galeria (2-3 wieczory)
+
+**Zakres**
+- `Card`, `Tag`, `CardTag`; zapis z kreatora (gość: tylko publiczna).
+- `lib/cards/visibility.ts` od razu z regułami NSFW (gość nigdy nie widzi `nsfw = true`), nawet jeśli w tej fazie nikt jeszcze nie tworzy kart NSFW.
+- Galeria: siatka, paginacja, filtr tagów, wyszukiwanie po nazwie.
+- Strona karty: podgląd, pobieranie PNG / JSON.
+- Edycja i usunięcie karty gościa przez 24 h z tego samego `guest_id`.
+- Endpoint obrazów z kontrolą dostępu.
+
+**Gotowe, gdy:** karta zrobiona jako gość pojawia się w galerii i da się ją pobrać z innego urządzenia; po 24 h (test z przesuniętym czasem) edycja jest zablokowana.
+
+---
+
+## Faza 4 - Konta, akceptacja, karty prywatne, NSFW (3-4 wieczory)
+
+**Zakres**
+- Better Auth: rejestracja, logowanie, wylogowanie; konto `PENDING` do akceptacji; pierwsze konto = `ADMIN` + `ACTIVE`.
+- `/admin/users`: lista oczekujących, akceptuj / odrzuć / zablokuj, link resetu hasła.
+- Ustawienia konta: język UI, opcja 18+ z potwierdzeniem pełnoletności.
+- Widoczność `PUBLIC` / `PRIVATE`; "Moje karty" (edycja, usuwanie, zmiana widoczności).
+- NSFW: kreator z `nsfw: on` dla zalogowanych z 18+, auto-flaga na karcie, rozmyty wariant obrazu generowany na serwerze, odsłanianie kliknięciem.
+- Przepięcie kart gościa na konto po akceptacji.
+- First Message Builder: wybór z "Moich kart" / galerii (fork), import PNG / JSON.
+
+**Gotowe, gdy:** testy automatyczne potwierdzają, że gość i użytkownik bez 18+ nie dostają karty NSFW ani jej obrazu przez galerię, link bezpośredni, eksport i FM Builder; prywatna karta niedostępna dla innego konta.
+
+---
+
+## Faza 5 - Własne połączenia API (2 wieczory)
+
+**Zakres**
+- Ustawienia -> Providerzy: OpenRouter, OpenAI, Anthropic; klucz + test + wybór modelu z listy.
+- Szyfrowanie kluczy, maskowanie w UI.
+- Wybór providera na starcie kreatora (gość widzi tylko lokalny model).
+- Fallback: gdy Lemonade offline, zalogowany dostaje propozycję użycia własnego providera.
+
+**Gotowe, gdy:** ten sam kreator działa na Lemonade i na OpenRouter, a klucz nie pojawia się w żadnej odpowiedzi API ani logu.
+
+---
+
+## Faza 6 - Społeczność (2-3 wieczory)
+
+- Ulubione (przełącznik, lista, licznik, sortowanie "popularne").
+- Komentarze (plain text, edycja i usuwanie własnych, rate limit); komentarze kart NSFW widoczne tylko dla osób, które widzą kartę.
+- Zgłoszenia + `/admin/reports` (ukryj kartę / komentarz, wymuś flagę NSFW).
+
+---
+
+## Faza 7 - Utwardzenie i wygoda (1-2 wieczory)
+
+- Uruchamianie jako usługa (pm2 lub usługa Windows), autostart po restarcie PC.
+- Backup `data/` (baza + obrazy) raz dziennie na inny dysk / NAS, test odtworzenia.
+- ACL w Tailscale dla udostępnionych znajomych (tylko port 443).
+- Nagłówki bezpieczeństwa, CSP, logi bez danych wrażliwych.
+
+---
+
+## Faza 8 - Wystawienie do internetu (później)
+
+- Migracja SQLite -> PostgreSQL (zmiana `provider`, nowe migracje, skrypt przeniesienia danych).
+- Docker Compose (app, Postgres, Caddy), VPS lub Cloudflare Tunnel.
+- Lemonade dostępny dla VPS tylko przez Tailscale.
+- Turnstile dla gości, ostrzejsze limity, regulamin, polityka prywatności, mechanizm zgłoszeń zgodny z DSA.
+
+---
+
+## Faza 9 - Backlog
+
+- Wersjonowanie kart, historia zmian, forki z atrybucją.
+- Warianty First Message jako `alternate_greetings`.
+- Eksport V3 (`ccv3`), lorebook (`character_book`).
+- Kompresja kontekstu dla providerów z mniejszym oknem.
+- Serwery LLM w tailnecie jako provider (tylko admin).
+- Edycja recipe z panelu admina.
+- Kilka obrazów domyślnych / monogram.
+
+---
+
+## Ryzyka
+
+| Ryzyko | Co robimy |
+|---|---|
+| Model gubi format bloków ` ```text ` | fixture'y + testy parsera, tryb ręczny w edytorze |
+| PC wyłączony / GPU zajęte grą | health check, status w UI, fallback na własny provider |
+| Wyciek NSFW do gościa przez boczną ścieżkę (obraz, eksport, FM Builder) | jedna funkcja `visibility.ts` używana wszędzie + testy dla każdej ścieżki |
+| Utrata pliku bazy | backup `data/` w Fazie 7, WAL |
+| Rozrost zakresu | twarda kolejność faz, backlog jako parking na pomysły |
+
+---
+
+## Jak pracować z Claude Code
+
+1. Jedna faza = jedna gałąź git, merge do `main` po spełnieniu "Gotowe, gdy".
+2. Start sesji: "Przeczytaj CLAUDE.md, docs/ARCHITECTURE.md i fazę X z docs/PLAN.md".
+3. Plan plików przed kodem przy każdym większym kroku.
+4. Po fazie aktualizuj sekcję "Status" w `CLAUDE.md`.
+5. Zachowanie kreatora zmieniaj w YAML-ach w `recipes/`, nie w kodzie.
