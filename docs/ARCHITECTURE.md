@@ -74,11 +74,11 @@ flowchart LR
         N[Next.js app :3000<br/>UI + API + LLM Gateway]
         D[(SQLite<br/>data/arcvisione.db)]
         I[(Obrazy<br/>data/images)]
-        L[Lemonade Server<br/>localhost:8000]
+        L[Lemonade Server<br/>localhost:13305]
         TS[tailscale serve<br/>:443 -> :3000]
         N --> D
         N --> I
-        N -->|http://localhost:8000/api/v1| L
+        N -->|http://localhost:13305/api/v1| L
         TS --> N
     end
     LAN[Urządzenia w LAN] -->|http://IP-PC:3000| N
@@ -133,7 +133,7 @@ gateway.streamChat({ sessionId, providerRef, messages }) -> stream tokenów
 
 | Typ | Konfiguracja | Kto może używać |
 |---|---|---|
-| `local` | `LOCAL_LLM_BASE_URL=http://localhost:8000/api/v1`, `LOCAL_LLM_MODEL` | wszyscy |
+| `local` | `LOCAL_LLM_BASE_URL=http://localhost:13305/api/v1`, `LOCAL_LLM_MODEL` | wszyscy |
 | `openrouter` | klucz + model, base URL stały | zalogowani |
 | `openai` | klucz + model, base URL stały | zalogowani |
 | `anthropic` | klucz + model | zalogowani |
@@ -505,7 +505,7 @@ APP_ENCRYPTION_KEY=           # 32 bajty base64
 BETTER_AUTH_SECRET=
 DEFAULT_LOCALE=pl
 
-LOCAL_LLM_BASE_URL=http://localhost:8000/api/v1
+LOCAL_LLM_BASE_URL=http://localhost:13305/api/v1
 LOCAL_LLM_MODEL=              # model z 32k kontekstu, nazwa z GET /api/v1/models
 LOCAL_LLM_CONTEXT=32768
 LOCAL_LLM_CONCURRENCY=1

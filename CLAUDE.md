@@ -15,7 +15,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Renderer szablonów podstawia tylko parametry zadeklarowane w recipe. Makra
   SillyTavern `{{char}}` i `{{user}}` nigdy nie mogą zostać podmienione.
 - LLM wołany wyłącznie po stronie serwera, przez `src/lib/llm/gateway.ts`.
-  Lemonade działa na `localhost:8000` i nie jest wystawiany do sieci.
+  Lemonade działa na `localhost:13305` i nie jest wystawiany do sieci.
 - Base URL providerów publicznych (OpenRouter, OpenAI, Anthropic) jest stały w kodzie.
 - Klucze API użytkowników: tylko zaszyfrowane (`src/lib/crypto.ts`), nigdy w
   odpowiedziach API ani w logach.
@@ -40,15 +40,28 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Przed większą zmianą pokaż plan plików, potem pisz kod.
 - Nie dodawaj zależności bez uzasadnienia.
 
+## Wersje i pułapki (ustalone w Fazie 0)
+- Next.js 16: `src/proxy.ts` zamiast middleware, `cacheComponents` włączone (dane dynamiczne
+  w `<Suspense>`), typy `PageProps`/`LayoutProps` z `next typegen`. Przed kodem Next sprawdź
+  `node_modules/next/dist/docs/` (patrz `AGENTS.md`).
+- Prisma 7: adres bazy w `prisma.config.ts`, nie w `schema.prisma`. Klient generowany do
+  `src/generated/prisma` (import `@/generated/prisma/client`), runtime przez adapter
+  `@prisma/adapter-better-sqlite3` w `src/lib/db.ts` (jedyne miejsce zależne od SQLite, tam też WAL).
+- `DATABASE_URL` liczone od katalogu głównego projektu (`file:./data/arcvisione.db`).
+- Tabele Better Auth (`user`, `session`, `account`, `verification`) są w schemacie; w Fazie 4
+  porównaj je z wyjściem CLI Better Auth. Relacja User -> CreatorSession to `creatorSessions`.
+- npm 11 blokuje skrypty instalacyjne; dozwolone są w `package.json` -> `allowScripts`.
+- Zgodność słowników pl/en pilnuje `tests/messages.test.ts`.
+
 ## Komendy
 - `npm run dev` - tryb deweloperski
 - `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
-- `npx prisma migrate dev` - migracje
-- `npm test` - testy
+- `npx prisma migrate dev` - migracje (`npm run db:migrate`)
+- `npm test` - testy; `npm run typecheck`, `npm run lint`, `npm run format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
 
 ## Status
-- [ ] Faza 0 - Fundament
+- [x] Faza 0 - Fundament
 - [ ] Faza 1 - Recipe Engine + czat z lokalnym LLM
 - [ ] Faza 2 - Parser, edytor, eksport
 - [ ] Faza 3 - Zapis kart i galeria
