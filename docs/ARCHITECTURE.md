@@ -133,12 +133,21 @@ gateway.streamChat({ sessionId, providerRef, messages }) -> stream tokenów
 
 | Typ | Konfiguracja | Kto może używać |
 |---|---|---|
-| `local` | `LOCAL_LLM_BASE_URL=http://localhost:13305/api/v1`, `LOCAL_LLM_MODEL` | wszyscy |
+| `local` | `LOCAL_LLM_MODE=lemonade`, `LOCAL_LLM_BASE_URL=http://localhost:13305/api/v1`, `LOCAL_LLM_MODEL` | wszyscy |
+| `local` w trybie mock | `LOCAL_LLM_MODE=mock`, `MOCK_SCENARIO` | dev, testy, sesje w chmurze bez GPU |
 | `openrouter` | klucz + model, base URL stały | zalogowani |
 | `openai` | klucz + model, base URL stały | zalogowani |
 | `anthropic` | klucz + model | zalogowani |
 
 Base URL publicznych providerów jest wpisany w kod, użytkownik podaje tylko klucz i model. Dzięki temu nie ma powierzchni SSRF.
+
+**Tryb mock (`src/lib/llm/mock.ts`):** zamiennik Lemonade dla środowisk bez GPU (testy, CI, sesje Claude Code w chmurze). Działa za tym samym interfejsem co provider `local`, więc UI, kolejka, zapis sesji i parser działają bez zmian.
+- Odtwarza po kolei odpowiedzi asystenta z `tests/fixtures/<recipeKey>/<scenario>/` (pliki `01.md`, `02.md`, ...), jedną na każdą wiadomość użytkownika. Po ostatnim pliku powtarza ostatni.
+- Scenariusz z `MOCK_SCENARIO` (domyślnie `happy`). Przykładowe scenariusze: `happy` (poprawny format), `broken-format` (brak bloków ` ```text `), `literal-macros` (`@char` zamiast `{{char}}`), `long` (pełny kreator, 12 faz).
+- Symuluje streaming: tokeny wysyłane porcjami z opóźnieniem `MOCK_DELAY_MS`.
+- Health check w trybie mock zawsze zwraca "online (mock)", a UI pokazuje widoczny znacznik trybu mock.
+- Tryb mock jest niedostępny, gdy `NODE_ENV=production` i nie ustawiono jawnie `ALLOW_MOCK=true`.
+- Na start fixture'y mogą być ręcznie napisane według formatu z recipe. Prawdziwe odpowiedzi z Lemonade dochodzą w trakcie Fazy 1.
 
 **Kolejka lokalnego GPU:** semafor o pojemności `LOCAL_LLM_CONCURRENCY` (domyślnie 1). UI dostaje pozycję w kolejce przez SSE. Timeout bezczynności (`LOCAL_LLM_TIMEOUT_MS`: maks. czas bez nowego tokenu) i limit `max_tokens`. Faza rozumowania modeli "thinking" domyślnie wyłączona (`LOCAL_LLM_THINKING=off`, w żądaniu `chat_template_kwargs.enable_thinking`); treść rozumowania nie trafia do UI ani bazy.
 
@@ -438,9 +447,12 @@ Kwestie prawne (DSA, RODO, regulamin) wracają przy wystawieniu do internetu.
 ```
 arcvisione/
 ├── CLAUDE.md
+├── autopilot.yml                 # przełącznik autopilota (edytuje tylko autor, na main)
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── PLAN.md
+│   ├── PLAN.md
+│   ├── HANDOFF.md                # stan prac między sesjami + przełącznik autopilota
+│   └── AUTOPILOT.md              # instrukcja włączenia pracy w chmurze
 ├── recipes/
 │   ├── sillytavern-character-card-builder.yaml
 │   ├── sillytavern-character-card-quick.yaml
@@ -484,7 +496,7 @@ arcvisione/
 │   ├── i18n/         (konfiguracja next-intl)
 │   ├── lib/
 │   │   ├── recipes/  (loader.ts, render.ts, schema.ts)
-│   │   ├── llm/      (gateway.ts, providers.ts, queue.ts, health.ts, tokens.ts)
+│   │   ├── llm/      (gateway.ts, providers.ts, mock.ts, queue.ts, health.ts, tokens.ts)
 │   │   ├── cards/    (parser.ts, export.ts, png.ts, schema.ts, visibility.ts)
 │   │   ├── images/   (process.ts, storage.ts)
 │   │   ├── auth/
@@ -494,6 +506,7 @@ arcvisione/
 │   └── server/       # server actions
 ├── tests/
 │   ├── fixtures/
+│   │   └── <recipeKey>/<scenario>/01.md, 02.md, ...   # używane przez parser i tryb mock
 │   └── *.test.ts
 └── .env.example
 ```
@@ -509,8 +522,11 @@ APP_ENCRYPTION_KEY=           # 32 bajty base64
 BETTER_AUTH_SECRET=
 DEFAULT_LOCALE=pl
 
+LOCAL_LLM_MODE=lemonade       # lemonade | mock
 LOCAL_LLM_BASE_URL=http://localhost:13305/api/v1
 LOCAL_LLM_MODEL=              # model z 32k kontekstu, nazwa z GET /api/v1/models
+MOCK_SCENARIO=happy
+MOCK_DELAY_MS=20
 LOCAL_LLM_CONTEXT=32768
 LOCAL_LLM_CONCURRENCY=1
 LOCAL_LLM_MAX_TOKENS=2048
@@ -540,3 +556,5 @@ STORAGE_DIR=./data/images
 | 6 | Język UI | PL + EN od początku (next-intl) |
 | 7 | Rejestracja | otwarta, ale konto aktywne dopiero po akceptacji admina; pierwsze konto = admin |
 | - | Model lokalny | model z 32k kontekstu, przetestowany z recipe w Goose |
+| 8 | Praca bez GPU | tryb mock providera `local` odtwarzający fixture'y |
+| 9 | Praca w chmurze | Claude GitHub App na repo (bez `gh`); autopilot opcjonalny, przełącznik `autopilot.yml` na `main`, postęp w `docs/HANDOFF.md` na gałęzi fazy, instrukcja w `docs/AUTOPILOT.md` |

@@ -30,17 +30,18 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 **Zakres**
 - `lib/recipes`: loader, walidacja zod, render (tylko zadeklarowane parametry, makra ST nietknięte, wymuszenie `nsfw=off` dla gościa).
 - `lib/llm`: gateway, provider `local`, kolejka, health check, `/api/llm/status`, licznik tokenów.
+- **Tryb mock** (`LOCAL_LLM_MODE=mock`, sekcja 5.2 ARCHITECTURE.md) zbudowany **przed** integracją z Lemonade: pierwsze fixture'y pisane ręcznie zgodnie z formatem recipe (scenariusze `happy` i `broken-format` dla trybu `quick`), znacznik "mock" w UI.
 - Formularz startowy: tryb, koncept, język rozmowy, język karty, NSFW (nieaktywny dla gościa).
 - Ekran kreatora: czat ze streamingiem, przyciski `activities` i komend, wskaźnik kolejki i statusu modelu.
 - `CreatorSession` w bazie, identyfikacja przez cookie `guest_id`, wznawianie sesji po odświeżeniu.
 - Testy renderera recipe.
 
-**Gotowe, gdy:** w przeglądarce przechodzisz cały szybki kreator na Lemonade i dostajesz bloki Description i First Message; odświeżenie nie gubi rozmowy; dwie przeglądarki naraz ustawiają się w kolejce.
+**Gotowe, gdy:** w przeglądarce przechodzisz cały szybki kreator na Lemonade i dostajesz bloki Description i First Message; odświeżenie nie gubi rozmowy; dwie przeglądarki naraz ustawiają się w kolejce; ten sam przebieg działa z `LOCAL_LLM_MODE=mock` bez uruchomionego Lemonade.
 
 **Zbieraj fixture'y** (surowe odpowiedzi modelu, poprawne i zepsute) do `tests/fixtures/`.
 
 **Prompt dla Claude Code:**
-> Zrealizuj Fazę 1 z docs/PLAN.md zgodnie z sekcjami 5.1 i 5.2 ARCHITECTURE.md. Zacznij od lib/recipes z testami renderera (podstawienie parametrów, wartości domyślne, nieznane {{ x }} zostają, {{char}} i {{user}} zostają, nsfw wymuszone na off dla gościa). Potem gateway z providerem local i kolejką. Potem UI. Pokaż plan plików przed pisaniem kodu.
+> Zrealizuj Fazę 1 z docs/PLAN.md zgodnie z sekcjami 5.1 i 5.2 ARCHITECTURE.md. Zacznij od lib/recipes z testami renderera (podstawienie parametrów, wartości domyślne, nieznane {{ x }} zostają, {{char}} i {{user}} zostają, nsfw wymuszone na off dla gościa). Potem gateway z trybem mock i ręcznie napisanymi fixture'ami, potem provider local (Lemonade) i kolejka. Potem UI. Pokaż plan plików przed pisaniem kodu.
 
 ---
 
@@ -153,7 +154,14 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 ## Jak pracować z Claude Code
 
 1. Jedna faza = jedna gałąź git, merge do `main` po spełnieniu "Gotowe, gdy".
-2. Start sesji: "Przeczytaj CLAUDE.md, docs/ARCHITECTURE.md i fazę X z docs/PLAN.md".
+2. Start sesji: "Przeczytaj CLAUDE.md, docs/HANDOFF.md, docs/ARCHITECTURE.md i fazę X z docs/PLAN.md".
 3. Plan plików przed kodem przy każdym większym kroku.
-4. Po fazie aktualizuj sekcję "Status" w `CLAUDE.md`.
-5. Zachowanie kreatora zmieniaj w YAML-ach w `recipes/`, nie w kodzie.
+4. Koniec sesji: Claude aktualizuje `docs/HANDOFF.md` (co zrobione, następny krok, blokery), commit i push. Dzięki temu każdą sesję, lokalną czy w chmurze, da się podjąć bez utraty wątku.
+5. Po fazie aktualizuj sekcję "Status" w `CLAUDE.md`.
+6. Zachowanie kreatora zmieniaj w YAML-ach w `recipes/`, nie w kodzie.
+
+## Praca w chmurze i autopilot
+
+- Ręczna sesja w chmurze: [claude.ai/code](https://claude.ai/code) -> repo ArcVisione -> gałąź fazy -> prompt jak w punkcie 2 powyżej.
+- Autopilot (cykliczne zadanie w chmurze, przełącznik `autopilot.yml` na `main`, postęp w `docs/HANDOFF.md`): na razie **niewłączony**. Instrukcja: `docs/AUTOPILOT.md`.
+- W chmurze nie ma Lemonade, Windowsa, Tailscale ani SillyTavern: tam zawsze `LOCAL_LLM_MODE=mock`, a kroki wymagające sprzętu trafiają do sekcji "Blokery" w `HANDOFF.md`.

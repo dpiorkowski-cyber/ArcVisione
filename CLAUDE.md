@@ -2,6 +2,7 @@
 
 Aplikacja webowa do tworzenia kart postaci SillyTavern przy pomocy LLM.
 Pełna architektura: `docs/ARCHITECTURE.md`. Plan i fazy: `docs/PLAN.md`.
+Stan prac między sesjami: `docs/HANDOFF.md`. Praca w chmurze: `docs/AUTOPILOT.md`.
 Zakres obecny: PC autora, dostęp w LAN (`http://IP:3000`) i przez Tailscale (`tailscale serve`).
 
 ## Stos
@@ -37,6 +38,25 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   origin weryfikowany względem `APP_ORIGINS`.
 - Walidacja wejścia zod-em na każdym endpoincie i server action.
 - Parser kart testowany na fixture'ach z `tests/fixtures/`.
+- Tryb mock (`LOCAL_LLM_MODE=mock`) musi działać zawsze: każda zmiana w gateway / UI kreatora
+  sprawdzana także bez Lemonade. W chmurze (brak `localhost:13305`) używaj wyłącznie trybu mock.
+
+## Ciągłość pracy
+- Na starcie sesji przeczytaj `docs/HANDOFF.md`.
+- Pracuj małymi krokami. **Po każdym skończonym kroku** (testy przechodzą): zaktualizuj
+  `docs/HANDOFF.md` (data, co zrobione, konkretny następny krok, blokery) i zrób commit.
+  Sesja może zostać przerwana w każdej chwili (limit tokenów), więc HANDOFF nigdy nie może
+  być dalej niż jeden krok za kodem.
+- Push na gałąź fazy po każdych kilku commitach i zawsze na koniec sesji.
+- Commit z prefiksem `WIP:` oznacza pracę przerwaną przez autora bez aktualizacji HANDOFF.
+  Zanim ruszysz dalej: porównaj HANDOFF z faktycznym stanem (`git log`, `git diff`, testy),
+  napraw to, co zepsute, i uzupełnij HANDOFF.
+- Nigdy nie zmieniaj `autopilot.yml`. To przełącznik autora, edytowany tylko na `main`.
+- Gdy faza jest skończona w zakresie możliwym bez sprzętu autora, ustaw w `HANDOFF.md`
+  `status: phase-complete` i wypisz, co autor ma sprawdzić ręcznie.
+- Kroki wymagające sprzętu autora (Lemonade, firewall Windows, Tailscale, import do
+  SillyTavern) wpisuj do "Blokery", nie obchodź ich.
+- Nigdy nie pushuj na `main` i nie mergeuj gałęzi faz. To robi autor.
 - Przed większą zmianą pokaż plan plików, potem pisz kod.
 - Nie dodawaj zależności bez uzasadnienia.
 
