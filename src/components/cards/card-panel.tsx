@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "@/i18n/navigation";
 import { lintCard } from "@/lib/cards/draft";
 import {
   CARD_LIMITS,
@@ -46,6 +47,9 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
   const [exporting, setExporting] = useState<"png" | "json" | null>(null);
   const [exportError, setExportError] = useState(false);
   const [tagsRaw, setTagsRaw] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
+  const router = useRouter();
 
   const fields: CardFields = {
     name: draft.name,
@@ -103,6 +107,28 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
       setExportError(true);
     } finally {
       setExporting(null);
+    }
+  }
+
+  async function saveCard() {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/card`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ card: fields }),
+      });
+      if (!res.ok) {
+        setSaveError(res.status === 429 ? "rate_limited" : "generic");
+        setSaving(false);
+        return;
+      }
+      const { id } = (await res.json()) as { id: string };
+      router.push(`/cards/${id}`);
+    } catch {
+      setSaveError("generic");
+      setSaving(false);
     }
   }
 
@@ -256,6 +282,23 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
         {exportError && (
           <p role="alert" className="text-xs text-destructive">
             {t("exportError")}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t pt-3">
+        <Button
+          variant="secondary"
+          disabled={!canExport || saving}
+          onClick={() => void saveCard()}
+          className="self-start"
+        >
+          {saving ? t("saving") : t("saveCard")}
+        </Button>
+        <p className="text-xs text-muted-foreground">{t("saveHintGuest")}</p>
+        {saveError && (
+          <p role="alert" className="text-xs text-destructive">
+            {t(`saveErrors.${saveError}`)}
           </p>
         )}
       </div>

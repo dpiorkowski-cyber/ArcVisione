@@ -261,6 +261,7 @@ model Card {
   visibility      String             // PUBLIC | PRIVATE
   status          String   @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
   name            String
+  searchName      String   @default("") // name małymi literami: wyszukiwanie przenośne SQLite/PostgreSQL
   description     String
   firstMessage    String
   nsfw            Boolean  @default(false)

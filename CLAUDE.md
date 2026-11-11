@@ -66,6 +66,14 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Modele łamią format z recipe (brak etykiet bloków, licznik tokenów w bloku, ucięcie +
   „continue”). Nowe przypadki: najpierw fixture w `tests/fixtures/`, potem poprawka parsera.
 - Chunki PNG obsługuje własny `src/lib/cards/png.ts`, nie biblioteki `png-chunks-*`.
+- Z Fazy 3: każde zapytanie o karty przez `visibleCardsWhere` / `galleryCardsWhere` /
+  `canEditCard` z `visibility.ts` (także obrazy: `imageVisibleTo`). Nowa ścieżka do kart =
+  nowy test w `tests/visibility.test.ts`.
+- Testy integracyjne używają tymczasowej bazy (`tests/setup/db.ts`, migracje od zera),
+  nigdy `data/arcvisione.db`. Zmienne testowe w `vitest.config.mts`.
+- Wyszukiwanie po nazwie przez `Card.searchName` (lowercase), bo `mode: insensitive`
+  nie działa na SQLite.
+- Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
 
 ## Komendy
 - `npm run dev` - tryb deweloperski
@@ -78,7 +86,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 0 - Fundament
 - [x] Faza 1 - Recipe Engine + czat z lokalnym LLM
 - [x] Faza 2 - Parser, edytor, eksport
-- [ ] Faza 3 - Zapis kart i galeria
+- [x] Faza 3 - Zapis kart i galeria
 - [ ] Faza 4 - Konta, akceptacja, karty prywatne, NSFW
 - [ ] Faza 5 - Własne połączenia API
 - [ ] Faza 6 - Społeczność

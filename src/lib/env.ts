@@ -26,6 +26,8 @@ const schema = z.object({
   LOCAL_LLM_THINKING: z.enum(["on", "off"]).default("off"),
 
   GUEST_SESSIONS_PER_DAY: z.coerce.number().int().nonnegative().default(10),
+  GUEST_CARD_SAVES_PER_DAY: z.coerce.number().int().nonnegative().default(20),
+  GUEST_EDIT_HOURS: z.coerce.number().positive().default(24),
   GUEST_MESSAGES_PER_SESSION: z.coerce.number().int().positive().default(80),
   MAX_MESSAGE_CHARS: z.coerce.number().int().positive().default(8000),
   STORAGE_DIR: z.string().default("./data/images"),

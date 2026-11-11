@@ -1,0 +1,205 @@
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
+import { useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "@/i18n/navigation";
+import { CARD_LIMITS } from "@/lib/cards/schema";
+import type { CardView } from "@/lib/cards/store";
+
+type Mode = "idle" | "edit" | "confirmDelete";
+
+function splitTags(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, CARD_LIMITS.tags)
+    .map((t) => t.slice(0, CARD_LIMITS.tag));
+}
+
+/**
+ * Narzędzia autora na stronie karty. Uprawnienia sprawdza serwer
+ * (visibility.ts); tu tylko pokazujemy stan (np. koniec okna 24 h).
+ */
+export function CardOwnerTools({ card }: { card: CardView }) {
+  const t = useTranslations("CardPage");
+  const format = useFormatter();
+  const router = useRouter();
+  const ids = useId();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<Mode>("idle");
+  const [name, setName] = useState(card.name);
+  const [description, setDescription] = useState(card.description);
+  const [firstMessage, setFirstMessage] = useState(card.firstMessage);
+  const [tags, setTags] = useState(card.tags.join(", "));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const until = card.guestEditUntil
+    ? format.dateTime(new Date(card.guestEditUntil), { dateStyle: "medium", timeStyle: "short" })
+    : null;
+
+  if (!card.canEdit) {
+    return (
+      <p className="rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+        {t("frozen")}
+      </p>
+    );
+  }
+
+  async function call(input: RequestInfo, init: RequestInit): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(input, init);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(body.error === "not_found" ? t("errors.expired") : t("errors.generic"));
+        return false;
+      }
+      return true;
+    } catch {
+      setError(t("errors.generic"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    const ok = await call(`/api/cards/${card.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ card: { name, description, firstMessage, tags: splitTags(tags) } }),
+    });
+    if (ok) {
+      setMode("idle");
+      router.refresh();
+    }
+  }
+
+  async function remove() {
+    const ok = await call(`/api/cards/${card.id}`, { method: "DELETE" });
+    if (ok) router.push("/");
+  }
+
+  async function upload(file: File) {
+    const form = new FormData();
+    form.set("image", file);
+    const ok = await call(`/api/cards/${card.id}/image`, { method: "POST", body: form });
+    if (fileRef.current) fileRef.current.value = "";
+    if (ok) router.refresh();
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-dashed p-3">
+      <p className="text-sm">{until ? t("editableUntil", { until }) : t("editable")}</p>
+
+      {mode === "idle" && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setMode("edit")}>
+            {t("edit")}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void upload(file);
+            }}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            {t("changeImage")}
+          </Button>
+          <Button size="sm" variant="destructive" onClick={() => setMode("confirmDelete")}>
+            {t("delete")}
+          </Button>
+        </div>
+      )}
+
+      {mode === "confirmDelete" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">{t("confirmDelete")}</span>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove()}>
+            {t("deleteConfirm")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setMode("idle")}>
+            {t("cancel")}
+          </Button>
+        </div>
+      )}
+
+      {mode === "edit" && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-name`}>{t("name")}</Label>
+            <Input
+              id={`${ids}-name`}
+              value={name}
+              maxLength={CARD_LIMITS.name}
+              required
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
+            <Textarea
+              id={`${ids}-first`}
+              value={firstMessage}
+              rows={8}
+              maxLength={CARD_LIMITS.firstMessage}
+              onChange={(e) => setFirstMessage(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
+            <Textarea
+              id={`${ids}-description`}
+              value={description}
+              rows={14}
+              required
+              className="font-mono text-xs"
+              maxLength={CARD_LIMITS.description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
+            <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={busy || !name.trim() || !description.trim()}>
+              {t("save")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("idle")}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

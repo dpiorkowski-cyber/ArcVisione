@@ -4,14 +4,11 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CreatorMode } from "@/lib/recipes/schema";
-
-// Wartości języków idą do modelu, więc są po angielsku (jak w recipe).
-const LANGUAGES = ["English", "Polish", "German", "French", "Spanish", "Italian", "Japanese"];
 
 type FormError = "invalid_input" | "rate_limited" | "forbidden_origin" | "generic";
 
@@ -20,8 +17,8 @@ interface Props {
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
   hasNsfw: boolean;
-  defaultChatLanguage: string;
-  defaultCardLanguage: string;
+  defaultChatLanguage: RecipeLanguage;
+  defaultCardLanguage: RecipeLanguage;
 }
 
 export function StartForm({
@@ -35,8 +32,8 @@ export function StartForm({
   const router = useRouter();
   const ids = useId();
   const [prompt, setPrompt] = useState("");
-  const [chatLanguage, setChatLanguage] = useState(defaultChatLanguage);
-  const [cardLanguage, setCardLanguage] = useState(defaultCardLanguage);
+  const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
+  const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
 
@@ -109,12 +106,6 @@ export function StartForm({
           onChange={setCardLanguage}
         />
       </div>
-      <datalist id="av-languages">
-        {LANGUAGES.map((l) => (
-          <option key={l} value={l} />
-        ))}
-      </datalist>
-      <p className="-mt-3 text-xs text-muted-foreground">{t("languageHint")}</p>
 
       {hasNsfw && (
         <div className="flex flex-col gap-1">
@@ -149,19 +140,24 @@ function LanguageField({
 }: {
   id: string;
   label: string;
-  value: string;
-  onChange: (v: string) => void;
+  value: RecipeLanguage;
+  onChange: (v: RecipeLanguage) => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <select
         id={id}
-        list="av-languages"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        maxLength={40}
-      />
+        onChange={(e) => onChange(e.target.value as RecipeLanguage)}
+        className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      >
+        {recipeLanguages.map((l) => (
+          <option key={l.value} value={l.value}>
+            {l.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

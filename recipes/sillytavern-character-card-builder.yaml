@@ -1,9 +1,18 @@
-version: 1.0.0
+version: 1.1.0
 title: SillyTavern Character Card Builder
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.
   Intimacy section: {{ nsfw }}.
+
+  CARD LANGUAGE: everything inside the card blocks must be in {{ card_language }}:
+  the description, the first message, catchphrases, verbal tics, sample lines,
+  every line the character or any NPC speaks, and the tags. This applies even
+  when the concept, the user's answers or this conversation use another
+  language, and even when the character comes from a country where another
+  language is spoken. Show nationality, dialect and background through word
+  choice, names and cultural references, never by switching language.
+  Only proper names (people, places, brands) keep their original form.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
