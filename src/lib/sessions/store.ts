@@ -130,6 +130,15 @@ export async function ownsImage(owner: Owner, imageKey: string): Promise<boolean
   return count > 0;
 }
 
+/** Karta utworzona z zakończonej sesji (do przekierowania ze starego linku kreatora). */
+export async function finishedSessionCardId(id: string, owner: Owner): Promise<string | null> {
+  const row = await db.creatorSession.findFirst({
+    where: { id, guestId: owner.guestId, status: "FINISHED" },
+    select: { cardId: true },
+  });
+  return row?.cardId ?? null;
+}
+
 export async function saveMessages(id: string, messages: StoredMessage[]): Promise<void> {
   await db.creatorSession.update({
     where: { id },

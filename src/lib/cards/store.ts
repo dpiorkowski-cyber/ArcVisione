@@ -1,0 +1,252 @@
+import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import { estimateTokens } from "@/lib/llm/tokens";
+import type { CardFields } from "./schema";
+import {
+  canEditCard,
+  galleryCardsWhere,
+  isAuthor,
+  visibleCardsWhere,
+  type Viewer,
+} from "./visibility";
+
+// Zapis i odczyt kart. Każdy odczyt przechodzi przez warunki z visibility.ts.
+
+export const cardVisibilitySchema = z.enum(["PUBLIC", "PRIVATE"]);
+export type CardVisibility = z.infer<typeof cardVisibilitySchema>;
+
+export const GALLERY_PAGE_SIZE = 24;
+
+export function normalizeTags(tags: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const raw of tags) {
+    const tag = raw.trim().toLowerCase().replace(/\s+/g, " ");
+    if (tag) seen.add(tag);
+  }
+  return [...seen];
+}
+
+function tagsCreate(tags: readonly string[]) {
+  return {
+    create: normalizeTags(tags).map((name) => ({
+      tag: { connectOrCreate: { where: { name }, create: { name } } },
+    })),
+  };
+}
+
+function searchable(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+const cardInclude = {
+  tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+} satisfies Prisma.CardInclude;
+
+type CardRow = Prisma.CardGetPayload<{ include: typeof cardInclude }>;
+
+/** Dane karty dla UI (bez pól wewnętrznych). */
+export interface CardView {
+  id: string;
+  name: string;
+  description: string;
+  firstMessage: string;
+  tags: string[];
+  imageKey: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  guestEditUntil: string | null;
+  sourceRecipe: string | null;
+  sourceRecipeVersion: string | null;
+  canEdit: boolean;
+  isAuthor: boolean;
+}
+
+function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    firstMessage: row.firstMessage,
+    tags: row.tags.map((t) => t.tag.name),
+    imageKey: row.imageKey,
+    version: row.version,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    guestEditUntil: row.guestEditUntil?.toISOString() ?? null,
+    sourceRecipe: row.sourceRecipe,
+    sourceRecipeVersion: row.sourceRecipeVer,
+    canEdit: canEditCard(viewer, row, now),
+    isAuthor: isAuthor(viewer, row),
+  };
+}
+
+export interface SaveFromSession {
+  sessionId: string;
+  guestId: string;
+  imageKey: string | null;
+  recipeKey: string;
+  recipeVersion: string;
+  editHours: number;
+}
+
+/** Zapisuje kartę gościa z sesji kreatora (zawsze PUBLIC, bez NSFW) i zamyka sesję. */
+export async function saveGuestCard(
+  source: SaveFromSession,
+  fields: CardFields,
+  now = new Date(),
+): Promise<string> {
+  return db.$transaction(async (tx) => {
+    const card = await tx.card.create({
+      data: {
+        guestId: source.guestId,
+        guestEditUntil: new Date(now.getTime() + source.editHours * 3_600_000),
+        visibility: "PUBLIC",
+        nsfw: false,
+        name: fields.name.trim(),
+        searchName: searchable(fields.name),
+        description: fields.description.trim(),
+        firstMessage: fields.firstMessage.trim(),
+        imageKey: source.imageKey,
+        tokenEstimate: estimateTokens(fields.description),
+        sourceRecipe: source.recipeKey,
+        sourceRecipeVer: source.recipeVersion,
+        createdAt: now,
+        tags: tagsCreate(fields.tags),
+      },
+      select: { id: true },
+    });
+    await tx.creatorSession.update({
+      where: { id: source.sessionId },
+      data: { status: "FINISHED", cardId: card.id },
+    });
+    return card.id;
+  });
+}
+
+export async function getVisibleCard(
+  viewer: Viewer,
+  id: string,
+  now = new Date(),
+): Promise<CardView | null> {
+  const row = await db.card.findFirst({
+    where: { AND: [{ id }, visibleCardsWhere(viewer)] },
+    include: cardInclude,
+  });
+  return row ? toView(row, viewer, now) : null;
+}
+
+/** Karta do edycji: widoczna i edytowalna przez oglądającego, inaczej null. */
+export async function getEditableCard(viewer: Viewer, id: string, now = new Date()) {
+  const card = await getVisibleCard(viewer, id, now);
+  return card?.canEdit ? card : null;
+}
+
+export async function updateCard(id: string, fields: CardFields): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await tx.cardTag.deleteMany({ where: { cardId: id } });
+    await tx.card.update({
+      where: { id },
+      data: {
+        name: fields.name.trim(),
+        searchName: searchable(fields.name),
+        description: fields.description.trim(),
+        firstMessage: fields.firstMessage.trim(),
+        tokenEstimate: estimateTokens(fields.description),
+        version: { increment: 1 },
+        tags: tagsCreate(fields.tags),
+      },
+    });
+  });
+}
+
+export async function setCardImage(id: string, imageKey: string): Promise<string | null> {
+  return db.$transaction(async (tx) => {
+    const { imageKey: previous } = await tx.card.findUniqueOrThrow({
+      where: { id },
+      select: { imageKey: true },
+    });
+    await tx.card.update({ where: { id }, data: { imageKey, version: { increment: 1 } } });
+    return previous;
+  });
+}
+
+/** Czy jakakolwiek karta (poza wskazaną) albo sesja nadal używa obrazu. */
+export async function imageInUse(imageKey: string, exceptCardId?: string): Promise<boolean> {
+  const cards = await db.card.count({
+    where: { imageKey, ...(exceptCardId ? { NOT: { id: exceptCardId } } : {}) },
+  });
+  if (cards > 0) return true;
+  const sessions = await db.creatorSession.count({
+    where: { status: "ACTIVE", draft: { contains: `"imageKey":"${imageKey}"` } },
+  });
+  return sessions > 0;
+}
+
+export async function softDeleteCard(id: string): Promise<void> {
+  await db.card.update({ where: { id }, data: { status: "DELETED" } });
+}
+
+/** Czy obraz należy do karty widocznej dla oglądającego (kontrola dostępu do obrazów). */
+export async function imageVisibleTo(viewer: Viewer, imageKey: string): Promise<boolean> {
+  const count = await db.card.count({ where: { AND: [{ imageKey }, visibleCardsWhere(viewer)] } });
+  return count > 0;
+}
+
+export interface GalleryQuery {
+  q?: string;
+  tag?: string;
+  page?: number;
+}
+
+export interface GalleryItem {
+  id: string;
+  name: string;
+  tags: string[];
+  imageKey: string | null;
+  createdAt: string;
+  isAuthor: boolean;
+}
+
+export async function listGallery(viewer: Viewer, query: GalleryQuery) {
+  const q = query.q?.trim().toLowerCase().slice(0, 100);
+  const tag = query.tag?.trim().toLowerCase().slice(0, 40);
+  const where: Prisma.CardWhereInput = {
+    AND: [
+      galleryCardsWhere(viewer),
+      ...(q ? [{ searchName: { contains: q } }] : []),
+      ...(tag ? [{ tags: { some: { tag: { name: tag } } } }] : []),
+    ],
+  };
+  const total = await db.card.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / GALLERY_PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.floor(query.page ?? 1)), pageCount);
+  const rows = await db.card.findMany({
+    where,
+    include: cardInclude,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * GALLERY_PAGE_SIZE,
+    take: GALLERY_PAGE_SIZE,
+  });
+  const items: GalleryItem[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    tags: row.tags.map((t) => t.tag.name),
+    imageKey: row.imageKey,
+    createdAt: row.createdAt.toISOString(),
+    isAuthor: isAuthor(viewer, row),
+  }));
+  return { items, total, page, pageCount };
+}
+
+/** Najczęstsze tagi wśród kart widocznych w galerii. */
+export async function popularTags(viewer: Viewer, take = 20): Promise<string[]> {
+  const tags = await db.tag.findMany({
+    where: { cards: { some: { card: galleryCardsWhere(viewer) } } },
+    orderBy: [{ cards: { _count: "desc" } }, { name: "asc" }],
+    take,
+    select: { name: true },
+  });
+  return tags.map((t) => t.name);
+}

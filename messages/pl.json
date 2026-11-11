@@ -15,7 +15,6 @@
   "HomePage": {
     "title": "ArcVisione",
     "tagline": "Kreator kart postaci do SillyTavern prowadzony przez LLM.",
-    "status": "Galeria kart pojawi się w kolejnych fazach.",
     "cta": "Utwórz kartę"
   },
   "NotFound": {
@@ -52,7 +51,6 @@
     },
     "chatLanguage": "Język rozmowy",
     "cardLanguage": "Język karty",
-    "languageHint": "Nazwa języka po angielsku, np. Polish, English, German.",
     "nsfw": {
       "label": "Sekcja Intimacy (18+)",
       "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta."
@@ -184,6 +182,54 @@
     "exporting": "Przygotowywanie…",
     "exportHint": "PNG z osadzoną kartą (V2) – przeciągnij do SillyTavern.",
     "exportBlocked": "Do pobrania potrzebne są imię i Description.",
-    "exportError": "Nie udało się przygotować pliku."
+    "exportError": "Nie udało się przygotować pliku.",
+    "saveCard": "Zapisz kartę w galerii",
+    "saving": "Zapisywanie…",
+    "saveHintGuest": "Karty gości są publiczne. Przez 24 h możesz je edytować i usunąć z tej przeglądarki.",
+    "saveErrors": {
+      "rate_limited": "Osiągnięto dzienny limit zapisanych kart.",
+      "generic": "Nie udało się zapisać karty."
+    }
+  },
+  "Gallery": {
+    "search": "Szukaj",
+    "searchPlaceholder": "Szukaj po imieniu postaci…",
+    "tags": "Tagi",
+    "allTags": "Wszystkie",
+    "count": "{count, plural, =0 {Brak kart} one {# karta} few {# karty} many {# kart} other {# karty}}",
+    "empty": "Galeria jest jeszcze pusta. Utwórz pierwszą kartę!",
+    "emptyFiltered": "Brak kart pasujących do wyszukiwania.",
+    "pagination": "Strony",
+    "prev": "← Poprzednia",
+    "next": "Następna →",
+    "page": "Strona {page} z {pages}",
+    "yours": "Twoja"
+  },
+  "CardPage": {
+    "back": "Galeria",
+    "imageAlt": "Obraz postaci {name}",
+    "downloadPng": "Pobierz PNG",
+    "downloadJson": "Pobierz JSON",
+    "downloadHint": "PNG z osadzoną kartą – przeciągnij do SillyTavern.",
+    "meta": "Dodano {date} · wersja {version}",
+    "firstMessage": "First Message",
+    "description": "Description",
+    "empty": "(puste)",
+    "frozen": "To Twoja karta, ale minęło 24 h od zapisu – edycja i usunięcie nie są już możliwe dla gościa.",
+    "editableUntil": "To Twoja karta. Możesz ją edytować i usunąć z tej przeglądarki do {until}.",
+    "editable": "To Twoja karta.",
+    "edit": "Edytuj",
+    "changeImage": "Zmień obraz",
+    "delete": "Usuń",
+    "confirmDelete": "Na pewno usunąć kartę z galerii?",
+    "deleteConfirm": "Tak, usuń",
+    "cancel": "Anuluj",
+    "save": "Zapisz zmiany",
+    "name": "Imię",
+    "tags": "Tagi (po przecinku)",
+    "errors": {
+      "expired": "Edycja nie jest już możliwa (minęło 24 h albo karta została usunięta).",
+      "generic": "Nie udało się zapisać zmian."
+    }
   }
 }

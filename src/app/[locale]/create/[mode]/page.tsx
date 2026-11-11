@@ -5,6 +5,7 @@ import { use } from "react";
 import { StartForm } from "@/components/creator/start-form";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModes, creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
 
@@ -15,7 +16,7 @@ export function generateStaticParams() {
 const modeKeys = { full: "full", quick: "quick", "first-message": "firstMessage" } as const;
 
 // Język rozmowy domyślnie = język UI (nazwa po angielsku, bo trafia do modelu).
-const uiLanguageName: Record<Locale, string> = { pl: "Polish", en: "English" };
+const uiLanguageName: Record<Locale, RecipeLanguage> = { pl: "Polish", en: "English" };
 
 export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]">) {
   const { locale, mode: rawMode } = use(params);
@@ -30,8 +31,12 @@ export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]
   const recipe = getRecipe(modeToRecipeKey[mode]);
   const promptParam = recipe.parameters.find((p) => p.requirement === "user_prompt");
   const promptKey = promptParam?.key === "card" ? "card" : "concept";
-  const defaultOf = (key: string) =>
-    recipe.parameters.find((p) => p.key === key)?.default ?? "English";
+  const defaultOf = (key: string): RecipeLanguage => {
+    const parsed = recipeLanguageSchema.safeParse(
+      recipe.parameters.find((p) => p.key === key)?.default,
+    );
+    return parsed.success ? parsed.data : "English";
+  };
 
   return (
     <section className="flex max-w-3xl flex-col gap-6">

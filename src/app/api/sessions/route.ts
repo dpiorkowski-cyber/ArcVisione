@@ -3,23 +3,18 @@ import { env } from "@/lib/env";
 import { ensureGuestId } from "@/lib/guest";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
+import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
 import { createSession } from "@/lib/sessions/store";
-
-const language = z
-  .string()
-  .trim()
-  .max(40)
-  .regex(/^[\p{L} ()-]*$/u);
 
 const bodySchema = z.object({
   mode: creatorModeSchema,
   params: z.object({
     concept: z.string().trim().max(6000).optional(),
     card: z.string().trim().max(30000).optional(),
-    chat_language: language.optional(),
-    card_language: language.optional(),
+    chat_language: recipeLanguageSchema.optional(),
+    card_language: recipeLanguageSchema.optional(),
     nsfw: z.enum(["on", "off"]).optional(),
   }),
 });

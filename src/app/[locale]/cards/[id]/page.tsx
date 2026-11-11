@@ -1,0 +1,105 @@
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
+import { cardImageUrl } from "@/components/cards/card-image";
+import { CardOwnerTools } from "@/components/cards/card-owner-tools";
+import { buttonVariants } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { getVisibleCard } from "@/lib/cards/store";
+import { getViewer } from "@/lib/viewer";
+
+// Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
+export default function CardPage({ params }: PageProps<"/[locale]/cards/[id]">) {
+  return (
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
+      <CardContent params={params} />
+    </Suspense>
+  );
+}
+
+async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "params">) {
+  const { locale, id } = await params;
+  setRequestLocale(locale as Locale);
+  const card = await getVisibleCard(await getViewer(), id);
+  if (!card) notFound();
+
+  const t = await getTranslations("CardPage");
+  const format = await getFormatter();
+
+  return (
+    <article className="flex flex-col gap-6">
+      <Link href="/" className="text-sm text-muted-foreground hover:underline">
+        ← {t("back")}
+      </Link>
+
+      <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3">
+          {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={cardImageUrl(card.imageKey)}
+            alt={t("imageAlt", { name: card.name })}
+            width={512}
+            height={768}
+            className="aspect-[2/3] w-full max-w-64 rounded-xl border object-cover"
+          />
+          <div className="flex flex-wrap gap-2">
+            <a href={`/api/cards/${card.id}/export?format=png`} className={buttonVariants()}>
+              {t("downloadPng")}
+            </a>
+            <a
+              href={`/api/cards/${card.id}/export?format=json`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("downloadJson")}
+            </a>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("downloadHint")}</p>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <header className="flex flex-col gap-1">
+            <h1 className="font-heading text-2xl font-semibold">{card.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {t("meta", {
+                date: format.dateTime(new Date(card.createdAt), { dateStyle: "medium" }),
+                version: card.version,
+              })}
+            </p>
+            {card.tags.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5 pt-1">
+                {card.tags.map((tag) => (
+                  <li key={tag}>
+                    <Link
+                      href={{ pathname: "/", query: { tag } }}
+                      className="rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted"
+                    >
+                      {tag}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </header>
+
+          {card.isAuthor && <CardOwnerTools card={card} />}
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
+            <div className="rounded-xl border p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
+              {card.firstMessage || t("empty")}
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
+            <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+              {card.description}
+            </div>
+          </section>
+        </div>
+      </div>
+    </article>
+  );
+}

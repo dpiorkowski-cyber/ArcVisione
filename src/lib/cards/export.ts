@@ -6,9 +6,11 @@ import type { CardFields } from "./schema";
 export interface ExportMeta {
   creator: string;
   characterVersion: string;
-  sessionId: string;
-  recipe: string;
-  recipeVersion: string;
+  /** Identyfikatory źródła: karta w bazie (Faza 3+) i/lub sesja kreatora. */
+  cardId?: string;
+  sessionId?: string;
+  recipe: string | null;
+  recipeVersion: string | null;
 }
 
 export interface CharacterCardV2 {
@@ -73,7 +75,8 @@ export function buildCardV2(card: CardFields, meta: ExportMeta): CharacterCardV2
       character_version: meta.characterVersion,
       extensions: {
         arcvisione: {
-          sessionId: meta.sessionId,
+          ...(meta.cardId ? { cardId: meta.cardId } : {}),
+          ...(meta.sessionId ? { sessionId: meta.sessionId } : {}),
           recipe: meta.recipe,
           recipeVersion: meta.recipeVersion,
         },

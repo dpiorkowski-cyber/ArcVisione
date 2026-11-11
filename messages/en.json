@@ -15,7 +15,6 @@
   "HomePage": {
     "title": "ArcVisione",
     "tagline": "An LLM-guided character card creator for SillyTavern.",
-    "status": "The card gallery arrives in a later phase.",
     "cta": "Create a card"
   },
   "NotFound": {
@@ -52,7 +51,6 @@
     },
     "chatLanguage": "Conversation language",
     "cardLanguage": "Card language",
-    "languageHint": "Language name in English, e.g. Polish, English, German.",
     "nsfw": {
       "label": "Intimacy section (18+)",
       "guestHint": "Available after signing in and enabling 18+ content in account settings."
@@ -184,6 +182,54 @@
     "exporting": "Preparing…",
     "exportHint": "PNG with an embedded card (V2) – drag it into SillyTavern.",
     "exportBlocked": "Name and Description are required to download.",
-    "exportError": "Could not prepare the file."
+    "exportError": "Could not prepare the file.",
+    "saveCard": "Save card to gallery",
+    "saving": "Saving…",
+    "saveHintGuest": "Guest cards are public. For 24 h you can edit and delete them from this browser.",
+    "saveErrors": {
+      "rate_limited": "Daily limit of saved cards reached.",
+      "generic": "Could not save the card."
+    }
+  },
+  "Gallery": {
+    "search": "Search",
+    "searchPlaceholder": "Search by character name…",
+    "tags": "Tags",
+    "allTags": "All",
+    "count": "{count, plural, =0 {No cards} one {# card} other {# cards}}",
+    "empty": "The gallery is still empty. Create the first card!",
+    "emptyFiltered": "No cards match the search.",
+    "pagination": "Pages",
+    "prev": "← Previous",
+    "next": "Next →",
+    "page": "Page {page} of {pages}",
+    "yours": "Yours"
+  },
+  "CardPage": {
+    "back": "Gallery",
+    "imageAlt": "Image of {name}",
+    "downloadPng": "Download PNG",
+    "downloadJson": "Download JSON",
+    "downloadHint": "PNG with an embedded card – drag it into SillyTavern.",
+    "meta": "Added {date} · version {version}",
+    "firstMessage": "First Message",
+    "description": "Description",
+    "empty": "(empty)",
+    "frozen": "This is your card, but 24 h have passed since saving – guests can no longer edit or delete it.",
+    "editableUntil": "This is your card. You can edit and delete it from this browser until {until}.",
+    "editable": "This is your card.",
+    "edit": "Edit",
+    "changeImage": "Change image",
+    "delete": "Delete",
+    "confirmDelete": "Really remove the card from the gallery?",
+    "deleteConfirm": "Yes, delete",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "name": "Name",
+    "tags": "Tags (comma-separated)",
+    "errors": {
+      "expired": "Editing is no longer possible (24 h have passed or the card was deleted).",
+      "generic": "Could not save the changes."
+    }
   }
 }

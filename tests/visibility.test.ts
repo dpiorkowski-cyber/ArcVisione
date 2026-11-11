@@ -1,0 +1,255 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  getEditableCard,
+  getVisibleCard,
+  imageVisibleTo,
+  listGallery,
+  popularTags,
+  saveGuestCard,
+  softDeleteCard,
+  updateCard,
+} from "@/lib/cards/store";
+import { canEditCard, type Viewer } from "@/lib/cards/visibility";
+import { db } from "@/lib/db";
+
+// Testy na prawdziwej (tymczasowej) bazie SQLite. Każdy plik używa własnych
+// identyfikatorów, więc testy nie zależą od innych danych w bazie.
+
+const run = randomUUID().slice(0, 8);
+const key = (n: number) =>
+  `${run}${String(n).padStart(24, "0")}`.slice(0, 32).replace(/[^a-f0-9]/g, "a");
+
+const guestA = randomUUID();
+const guestB = randomUUID();
+const anonymous: Viewer = { kind: "guest", guestId: null };
+const viewerA: Viewer = { kind: "guest", guestId: guestA };
+const viewerB: Viewer = { kind: "guest", guestId: guestB };
+
+let author: Viewer;
+let adultUser: Viewer;
+let minorUser: Viewer;
+let admin: Viewer;
+const ids: Record<string, string> = {};
+const tagMarker = `tag-${run}`;
+
+async function user(role: "USER" | "ADMIN", showNsfw: boolean) {
+  const u = await db.user.create({
+    data: {
+      email: `${randomUUID()}@test.local`,
+      username: randomUUID(),
+      name: "Test",
+      role,
+      status: "ACTIVE",
+      showNsfw,
+    },
+  });
+  return { kind: "user" as const, userId: u.id, role, showNsfw };
+}
+
+async function card(name: string, data: Record<string, unknown>) {
+  const row = await db.card.create({
+    data: {
+      name,
+      searchName: name.toLowerCase(),
+      description: "d",
+      firstMessage: "f",
+      visibility: "PUBLIC",
+      tags: {
+        create: [
+          { tag: { connectOrCreate: { where: { name: tagMarker }, create: { name: tagMarker } } } },
+        ],
+      },
+      ...data,
+    },
+  });
+  return row.id;
+}
+
+beforeAll(async () => {
+  author = await user("USER", false);
+  adultUser = await user("USER", true);
+  minorUser = await user("USER", false);
+  admin = await user("ADMIN", false);
+  const authorId = author.kind === "user" ? author.userId : "";
+
+  ids.publicGuest = await card(`Żaneta ${run}`, { guestId: guestA, imageKey: key(1) });
+  ids.nsfw = await card(`Nsfw ${run}`, { ownerId: authorId, nsfw: true, imageKey: key(2) });
+  ids.private = await card(`Private ${run}`, {
+    ownerId: authorId,
+    visibility: "PRIVATE",
+    imageKey: key(3),
+  });
+  ids.deleted = await card(`Deleted ${run}`, {
+    guestId: guestA,
+    status: "DELETED",
+    imageKey: key(4),
+  });
+  ids.hidden = await card(`Hidden ${run}`, { guestId: guestA, status: "HIDDEN" });
+});
+
+async function galleryIds(viewer: Viewer, query = {}) {
+  const { items } = await listGallery(viewer, { tag: tagMarker, ...query });
+  return items.map((i) => i.id);
+}
+
+describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () => {
+  for (const [label, get] of [
+    ["gość bez cookie", () => anonymous],
+    ["gość z cookie", () => viewerB],
+    ["użytkownik bez 18+", () => minorUser],
+  ] as const) {
+    it(`${label}: galeria, link bezpośredni, eksport (getVisibleCard), obraz`, async () => {
+      const viewer = get();
+      expect(await galleryIds(viewer)).not.toContain(ids.nsfw);
+      expect(await getVisibleCard(viewer, ids.nsfw)).toBeNull();
+      expect(await imageVisibleTo(viewer, key(2))).toBe(false);
+    });
+  }
+
+  it("użytkownik z 18+ widzi kartę NSFW", async () => {
+    expect(await galleryIds(adultUser)).toContain(ids.nsfw);
+    expect(await getVisibleCard(adultUser, ids.nsfw)).not.toBeNull();
+    expect(await imageVisibleTo(adultUser, key(2))).toBe(true);
+  });
+
+  it("autor zawsze widzi własną kartę NSFW (link), ale bez 18+ nie ma jej w galerii", async () => {
+    expect(await getVisibleCard(author, ids.nsfw)).not.toBeNull();
+    expect(await galleryIds(author)).not.toContain(ids.nsfw);
+  });
+
+  it("tagi z galerii nie zdradzają kart NSFW", async () => {
+    const nsfwOnlyTag = `nsfwonly-${run}`;
+    await db.card.update({
+      where: { id: ids.nsfw },
+      data: { tags: { create: [{ tag: { create: { name: nsfwOnlyTag } } }] } },
+    });
+    expect(await popularTags(anonymous, 1000)).not.toContain(nsfwOnlyTag);
+    expect(await popularTags(adultUser, 1000)).toContain(nsfwOnlyTag);
+  });
+});
+
+describe("karty prywatne, usunięte i ukryte", () => {
+  it("prywatna karta: tylko autor i admin", async () => {
+    expect(await getVisibleCard(author, ids.private)).not.toBeNull();
+    expect(await getVisibleCard(admin, ids.private)).not.toBeNull();
+    for (const viewer of [anonymous, viewerA, adultUser, minorUser]) {
+      expect(await getVisibleCard(viewer, ids.private)).toBeNull();
+    }
+    expect(await imageVisibleTo(adultUser, key(3))).toBe(false);
+    expect(await galleryIds(author)).not.toContain(ids.private);
+  });
+
+  it("usunięta i ukryta karta nie istnieją dla nikogo, także dla autora", async () => {
+    for (const viewer of [anonymous, viewerA, admin]) {
+      expect(await getVisibleCard(viewer, ids.deleted)).toBeNull();
+      expect(await getVisibleCard(viewer, ids.hidden)).toBeNull();
+    }
+    expect(await imageVisibleTo(viewerA, key(4))).toBe(false);
+  });
+
+  it("publiczna karta gościa jest widoczna dla wszystkich", async () => {
+    for (const viewer of [anonymous, viewerB, minorUser]) {
+      expect(await getVisibleCard(viewer, ids.publicGuest)).not.toBeNull();
+    }
+    expect(await galleryIds(anonymous)).toContain(ids.publicGuest);
+  });
+});
+
+describe("galeria", () => {
+  it("wyszukiwanie po nazwie bez względu na wielkość liter (też polskie znaki)", async () => {
+    expect(await galleryIds(anonymous, { q: `żANETA ${run}` })).toEqual([ids.publicGuest]);
+    expect(await galleryIds(anonymous, { q: "nie-ma-takiej-karty-xyz" })).toEqual([]);
+  });
+});
+
+describe("edycja karty gościa przez 24 h", () => {
+  const created = new Date("2026-01-01T12:00:00Z");
+  let cardId = "";
+
+  beforeAll(async () => {
+    const session = await db.creatorSession.create({
+      data: {
+        guestId: guestA,
+        recipeKey: "quick",
+        recipeVersion: "1.0.0",
+        params: "{}",
+        providerRef: "local",
+        messages: "[]",
+        status: "ACTIVE",
+      },
+    });
+    cardId = await saveGuestCard(
+      {
+        sessionId: session.id,
+        guestId: guestA,
+        imageKey: null,
+        recipeKey: "quick",
+        recipeVersion: "1.0.0",
+        editHours: 24,
+      },
+      {
+        name: " Kael ",
+        description: "desc",
+        firstMessage: "hi",
+        tags: ["Fantasy", " fantasy ", "Slow  Burn"],
+      },
+      created,
+    );
+  });
+
+  it("zapis: PUBLIC, bez NSFW, tagi znormalizowane, sesja zamknięta", async () => {
+    const row = await db.card.findUniqueOrThrow({
+      where: { id: cardId },
+      include: { tags: { include: { tag: true } } },
+    });
+    expect(row.visibility).toBe("PUBLIC");
+    expect(row.nsfw).toBe(false);
+    expect(row.name).toBe("Kael");
+    expect(row.searchName).toBe("kael");
+    expect(row.tags.map((t) => t.tag.name).sort()).toEqual(["fantasy", "slow burn"]);
+    expect(row.guestEditUntil?.toISOString()).toBe("2026-01-02T12:00:00.000Z");
+    const session = await db.creatorSession.findFirstOrThrow({ where: { cardId } });
+    expect(session.status).toBe("FINISHED");
+  });
+
+  it("ta sama przeglądarka może edytować przed upływem 24 h, inna nigdy", async () => {
+    const before = new Date("2026-01-02T11:59:59Z");
+    expect(await getEditableCard(viewerA, cardId, before)).not.toBeNull();
+    expect(await getEditableCard(viewerB, cardId, before)).toBeNull();
+    expect(await getEditableCard(anonymous, cardId, before)).toBeNull();
+  });
+
+  it("po 24 h karta jest zamrożona (czas przesunięty)", async () => {
+    const after = new Date("2026-01-02T12:00:01Z");
+    expect(await getEditableCard(viewerA, cardId, after)).toBeNull();
+    const view = await getVisibleCard(viewerA, cardId, after);
+    expect(view?.canEdit).toBe(false);
+    expect(view?.isAuthor).toBe(true);
+  });
+
+  it("edycja podbija wersję i podmienia tagi; usunięcie ukrywa kartę", async () => {
+    await updateCard(cardId, {
+      name: "Kael II",
+      description: "d2",
+      firstMessage: "f2",
+      tags: ["Noir"],
+    });
+    const view = await getVisibleCard(anonymous, cardId);
+    expect(view?.name).toBe("Kael II");
+    expect(view?.version).toBe(2);
+    expect(view?.tags).toEqual(["noir"]);
+    await softDeleteCard(cardId);
+    expect(await getVisibleCard(viewerA, cardId)).toBeNull();
+  });
+
+  it("canEditCard: karta przypisana do konta nie jest edytowalna przez gościa", () => {
+    const facts = {
+      ownerId: "u1",
+      guestId: guestA,
+      guestEditUntil: new Date(2100, 0),
+      status: "ACTIVE",
+    };
+    expect(canEditCard(viewerA, facts)).toBe(false);
+  });
+});
