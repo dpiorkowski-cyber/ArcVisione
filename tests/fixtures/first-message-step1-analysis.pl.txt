@@ -1,0 +1,30 @@
+Zanim przygotuję propozycje, przeanalizujmy krótko kartę postaci:
+
+**Analiza relacji {{char}} / {{user}}:**
+- {{user}} jest stałym bywalcem (regularem) tawerny prowadzonej przez {{char}}.
+- Karta jest bardzo ogólna – nie określa, jak długo trwa ta relacja, jaki jest poziom zażyłości ani jak {{char}} traktuje {{user}} (czy to przyjacielska relacja, czy czysto profesjonalna).
+- {{char}} jest emerytowanym rycerzem, co sugeruje kogoś dojrzałego, prawdopodobnie o surowym lub spokojnym usposobieniu, choć karta nie podaje szczegółów osobowości.
+
+**Pytania do Ciebie:**
+
+1. **Gdzie i kiedy otwieramy scenę?**
+   A) Wieczór w pełnej tawernie – {{user}} siedzi przy barze, a {{char}} pracuje wśród gwaru
+   B) Spokojne popołudnie – {{char}} wyciera szklanki, jest niemal pusto, panuje intymna atmosfera
+   C) {{char}} zamyka tawernę na noc, a {{user}} jest ostatnim gościem
+   D) Twoje własne pomysły
+
+2. **Jaki ma być nastrój i ton?**
+   A) Ciepły i przyjacielski – między {{char}} a {{user}} jest luźna, swobodna atmosfera
+   B) Chłodny i zdystansowany – {{char}} zachowuje profesjonalny dystans, to tylko klient
+   C) Napięty/niepokojący – coś jest nie tak, {{char}} wygląda na zmartwionego lub podejrzliwego
+   D) Twoje własne pomysły
+
+3. **Co {{char}} robi lub chce w tej chwili?**
+   A) {{char}} chce porozmawiać z {{user}} o czymś ważnym (może o przeszłości?)
+   B) {{char}} po prostu wykonuje swoją pracę, oferując {{user}} coś do picia
+   C) {{char}} potrzebuje {{user}} w czymś – np. prosi o pomoc lub o zachowanie dyskrecji
+   D) Twoje własne pomysły
+
+4. **Czy chcesz dodać jakiś szczególny detal?** (np. blizna na twarzy {{char}}, konkretny napój, który {{user}} zawsze zamawia, szczególna pora roku)
+
+Możesz odpowiedzieć na wszystkie pytania, tylko na niektóre, napisać "domyślnie" lub zaproponować własny pomysł.

@@ -4,7 +4,8 @@
     "description": "Tworzenie kart postaci do SillyTavern z pomocą LLM."
   },
   "Header": {
-    "home": "Galeria"
+    "home": "Galeria",
+    "create": "Utwórz kartę"
   },
   "LocaleSwitcher": {
     "label": "Język",
@@ -14,10 +15,109 @@
   "HomePage": {
     "title": "ArcVisione",
     "tagline": "Kreator kart postaci do SillyTavern prowadzony przez LLM.",
-    "status": "Fundament gotowy. Galeria i kreator pojawią się w kolejnych fazach."
+    "status": "Galeria kart pojawi się w kolejnych fazach.",
+    "cta": "Utwórz kartę"
   },
   "NotFound": {
     "title": "Nie znaleziono strony",
     "back": "Wróć na stronę główną"
+  },
+  "Modes": {
+    "title": "Utwórz kartę",
+    "subtitle": "Wybierz tryb kreatora.",
+    "full": {
+      "title": "Pełny kreator",
+      "description": "Wywiad sekcja po sekcji. Model proponuje pomysły, a Ty zatwierdzasz każdy fragment karty."
+    },
+    "quick": {
+      "title": "Szybki kreator",
+      "description": "Kilka pytań w jednej lub dwóch rundach, potem model sam pisze całą kartę. Wymyślone elementy możesz zawetować."
+    },
+    "firstMessage": {
+      "title": "First Message Builder",
+      "description": "Masz już opis postaci? Wklej go, a model napisze scenę otwierającą (First Message)."
+    }
+  },
+  "StartForm": {
+    "back": "Zmień tryb",
+    "concept": {
+      "label": "Koncept postaci",
+      "placeholder": "Kim jest postać, jaki klimat, jaka relacja z '{{user}}', jaki świat…",
+      "hint": "Wystarczy kilka zdań. Resztę ustalicie w rozmowie."
+    },
+    "card": {
+      "label": "Description karty",
+      "placeholder": "Wklej pełny Description postaci (albo przynajmniej Relationships, Goals, Personality i Speech).",
+      "hint": "Model nie zmienia postaci, pisze tylko scenę otwierającą."
+    },
+    "chatLanguage": "Język rozmowy",
+    "cardLanguage": "Język karty",
+    "languageHint": "Nazwa języka po angielsku, np. Polish, English, German.",
+    "nsfw": {
+      "label": "Sekcja Intimacy (18+)",
+      "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta."
+    },
+    "submit": "Rozpocznij",
+    "submitting": "Tworzenie sesji…",
+    "errors": {
+      "invalid_input": "Sprawdź pola formularza.",
+      "rate_limited": "Osiągnięto dzienny limit nowych sesji. Spróbuj jutro.",
+      "forbidden_origin": "Żądanie odrzucone: nieznany adres strony.",
+      "generic": "Nie udało się utworzyć sesji. Spróbuj ponownie."
+    }
+  },
+  "Session": {
+    "concept": "Koncept",
+    "card": "Karta",
+    "assistant": "Model",
+    "you": "Ty",
+    "inputLabel": "Twoja odpowiedź",
+    "inputPlaceholder": "Napisz odpowiedź… (Ctrl+Enter wysyła)",
+    "send": "Wyślij",
+    "retry": "Spróbuj ponownie",
+    "waiting": "Czekam na model…",
+    "thinking": "Model myśli…",
+    "generating": "Model pisze…",
+    "queue": "W kolejce: pozycja {position}",
+    "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Napisz „continue”, żeby model dokończył.",
+    "contextWarning": "Rozmowa zajmuje ok. {percent}% okna kontekstu modelu. Przy zapełnieniu model zacznie gubić wcześniejsze ustalenia.",
+    "newSession": "Nowa karta",
+    "errors": {
+      "timeout": "Model zbyt długo nie wysłał żadnego fragmentu odpowiedzi.",
+      "provider": "Model zwrócił błąd. Sprawdź, czy serwer modelu działa.",
+      "empty": "Model zwrócił pustą odpowiedź (mógł zużyć cały limit tokenów na rozumowanie).",
+      "internal": "Wystąpił błąd serwera.",
+      "busy": "Odpowiedź w tej sesji jest już generowana (może w innej karcie przeglądarki).",
+      "rate_limited": "Osiągnięto limit wiadomości w tej sesji.",
+      "not_found": "Nie znaleziono sesji.",
+      "invalid_input": "Wiadomość jest pusta albo za długa.",
+      "network": "Brak połączenia z serwerem."
+    }
+  },
+  "Actions": {
+    "label": "Szybkie akcje",
+    "back": "Wróć do sekcji…",
+    "backHint": "Dopisz nazwę sekcji i wyślij.",
+    "sendsCommand": "Wysyła: {command}",
+    "items": {
+      "youDecideEverything": "Ty zdecyduj o wszystkim",
+      "makeItDarker": "Mroczniej",
+      "shorter": "Krócej",
+      "status": "Status",
+      "draft": "Szkic",
+      "skip": "Pomiń sekcję",
+      "finish": "Zakończ",
+      "youDecide": "Ty zdecyduj",
+      "anotherVariant": "Inny wariant",
+      "moreTension": "Więcej napięcia"
+    }
+  },
+  "LlmStatus": {
+    "label": "Model",
+    "online": "Model dostępny",
+    "offline": "Model niedostępny",
+    "busy": "Model zajęty (kolejka: {queue})",
+    "modelMissing": "Skonfigurowany model nie jest dostępny na serwerze",
+    "checking": "Sprawdzanie…"
   }
 }

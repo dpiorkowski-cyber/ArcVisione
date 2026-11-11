@@ -140,7 +140,7 @@ gateway.streamChat({ sessionId, providerRef, messages }) -> stream tokenów
 
 Base URL publicznych providerów jest wpisany w kod, użytkownik podaje tylko klucz i model. Dzięki temu nie ma powierzchni SSRF.
 
-**Kolejka lokalnego GPU:** semafor o pojemności `LOCAL_LLM_CONCURRENCY` (domyślnie 1). UI dostaje pozycję w kolejce przez SSE. Timeout generacji i limit `max_tokens`.
+**Kolejka lokalnego GPU:** semafor o pojemności `LOCAL_LLM_CONCURRENCY` (domyślnie 1). UI dostaje pozycję w kolejce przez SSE. Timeout bezczynności (`LOCAL_LLM_TIMEOUT_MS`: maks. czas bez nowego tokenu) i limit `max_tokens`. Faza rozumowania modeli "thinking" domyślnie wyłączona (`LOCAL_LLM_THINKING=off`, w żądaniu `chat_template_kwargs.enable_thinking`); treść rozumowania nie trafia do UI ani bazy.
 
 **Health check:** co 30 s `GET /models` na Lemonade. Status w UI: online / offline / zajęty (kolejka: N).
 
@@ -510,7 +510,8 @@ LOCAL_LLM_MODEL=              # model z 32k kontekstu, nazwa z GET /api/v1/model
 LOCAL_LLM_CONTEXT=32768
 LOCAL_LLM_CONCURRENCY=1
 LOCAL_LLM_MAX_TOKENS=2048
-LOCAL_LLM_TIMEOUT_MS=180000
+LOCAL_LLM_TIMEOUT_MS=180000        # maks. czas bez nowego tokenu
+LOCAL_LLM_THINKING=off
 
 GUEST_SESSIONS_PER_DAY=10
 GUEST_MESSAGES_PER_SESSION=80

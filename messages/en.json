@@ -4,7 +4,8 @@
     "description": "Create SillyTavern character cards with the help of an LLM."
   },
   "Header": {
-    "home": "Gallery"
+    "home": "Gallery",
+    "create": "Create a card"
   },
   "LocaleSwitcher": {
     "label": "Language",
@@ -14,10 +15,109 @@
   "HomePage": {
     "title": "ArcVisione",
     "tagline": "An LLM-guided character card creator for SillyTavern.",
-    "status": "The foundation is ready. The gallery and the creator arrive in later phases."
+    "status": "The card gallery arrives in a later phase.",
+    "cta": "Create a card"
   },
   "NotFound": {
     "title": "Page not found",
     "back": "Back to the home page"
+  },
+  "Modes": {
+    "title": "Create a card",
+    "subtitle": "Choose a creator mode.",
+    "full": {
+      "title": "Full creator",
+      "description": "A section-by-section interview. The model proposes ideas and you approve every part of the card."
+    },
+    "quick": {
+      "title": "Quick creator",
+      "description": "A few questions in one or two rounds, then the model writes the whole card. You can veto anything it invented."
+    },
+    "firstMessage": {
+      "title": "First Message Builder",
+      "description": "Already have a character description? Paste it and the model writes the opening scene (First Message)."
+    }
+  },
+  "StartForm": {
+    "back": "Change mode",
+    "concept": {
+      "label": "Character concept",
+      "placeholder": "Who the character is, the mood, their relationship with '{{user}}', the setting…",
+      "hint": "A few sentences are enough. You will work out the rest in the conversation."
+    },
+    "card": {
+      "label": "Card description",
+      "placeholder": "Paste the full character Description (or at least Relationships, Goals, Personality and Speech).",
+      "hint": "The model does not change the character, it only writes the opening scene."
+    },
+    "chatLanguage": "Conversation language",
+    "cardLanguage": "Card language",
+    "languageHint": "Language name in English, e.g. Polish, English, German.",
+    "nsfw": {
+      "label": "Intimacy section (18+)",
+      "guestHint": "Available after signing in and enabling 18+ content in account settings."
+    },
+    "submit": "Start",
+    "submitting": "Creating session…",
+    "errors": {
+      "invalid_input": "Check the form fields.",
+      "rate_limited": "Daily limit of new sessions reached. Try again tomorrow.",
+      "forbidden_origin": "Request rejected: unknown site address.",
+      "generic": "Could not create the session. Try again."
+    }
+  },
+  "Session": {
+    "concept": "Concept",
+    "card": "Card",
+    "assistant": "Model",
+    "you": "You",
+    "inputLabel": "Your reply",
+    "inputPlaceholder": "Write a reply… (Ctrl+Enter sends)",
+    "send": "Send",
+    "retry": "Try again",
+    "waiting": "Waiting for the model…",
+    "thinking": "The model is thinking…",
+    "generating": "The model is writing…",
+    "queue": "In queue: position {position}",
+    "truncated": "The reply was cut off by the length limit (max_tokens). Write “continue” to let the model finish.",
+    "contextWarning": "The conversation uses about {percent}% of the model's context window. Once it fills up, the model starts losing earlier decisions.",
+    "newSession": "New card",
+    "errors": {
+      "timeout": "The model went too long without sending any part of the reply.",
+      "provider": "The model returned an error. Check that the model server is running.",
+      "empty": "The model returned an empty reply (it may have used the whole token limit on reasoning).",
+      "internal": "A server error occurred.",
+      "busy": "A reply is already being generated in this session (maybe in another browser tab).",
+      "rate_limited": "Message limit for this session reached.",
+      "not_found": "Session not found.",
+      "invalid_input": "The message is empty or too long.",
+      "network": "No connection to the server."
+    }
+  },
+  "Actions": {
+    "label": "Quick actions",
+    "back": "Back to section…",
+    "backHint": "Add the section name and send.",
+    "sendsCommand": "Sends: {command}",
+    "items": {
+      "youDecideEverything": "You decide everything",
+      "makeItDarker": "Make it darker",
+      "shorter": "Shorter",
+      "status": "Status",
+      "draft": "Draft",
+      "skip": "Skip section",
+      "finish": "Finish",
+      "youDecide": "You decide",
+      "anotherVariant": "Another variant",
+      "moreTension": "More tension"
+    }
+  },
+  "LlmStatus": {
+    "label": "Model",
+    "online": "Model available",
+    "offline": "Model unavailable",
+    "busy": "Model busy (queue: {queue})",
+    "modelMissing": "The configured model is not available on the server",
+    "checking": "Checking…"
   }
 }

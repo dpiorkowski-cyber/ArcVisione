@@ -1,21 +1,43 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useTransition } from "react";
+import { Suspense, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
 
+// Ścieżka (usePathname) jest znana dopiero w runtime na stronach dynamicznych,
+// więc interaktywna wersja jest w <Suspense>, a w prerenderze widać nieaktywne przyciski.
 export function LocaleSwitcher() {
-  const t = useTranslations("LocaleSwitcher");
-  const current = useLocale();
+  return (
+    <Suspense fallback={<LocaleButtons disabled />}>
+      <InteractiveLocaleSwitcher />
+    </Suspense>
+  );
+}
+
+function InteractiveLocaleSwitcher() {
   const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  function switchTo(locale: Locale) {
-    startTransition(() => router.replace(pathname, { locale }));
-  }
+  return (
+    <LocaleButtons
+      disabled={isPending}
+      onSelect={(locale) => startTransition(() => router.replace(pathname, { locale }))}
+    />
+  );
+}
+
+function LocaleButtons({
+  disabled,
+  onSelect,
+}: {
+  disabled: boolean;
+  onSelect?: (locale: Locale) => void;
+}) {
+  const t = useTranslations("LocaleSwitcher");
+  const current = useLocale();
 
   return (
     <div role="group" aria-label={t("label")} className="flex gap-1">
@@ -26,8 +48,8 @@ export function LocaleSwitcher() {
           variant={locale === current ? "secondary" : "ghost"}
           aria-pressed={locale === current}
           title={t(locale)}
-          disabled={isPending}
-          onClick={() => switchTo(locale)}
+          disabled={disabled}
+          onClick={() => onSelect?.(locale)}
         >
           {locale.toUpperCase()}
         </Button>
