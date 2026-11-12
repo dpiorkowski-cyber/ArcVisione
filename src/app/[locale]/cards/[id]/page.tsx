@@ -5,6 +5,7 @@ import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
 import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
+import { ExpandableText } from "@/components/cards/expandable-text";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -101,8 +102,6 @@ async function CardContent({
             )}
           </header>
 
-          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
-
           {hidden ? (
             <section className="flex flex-col items-start gap-3 rounded-xl border border-red-500/40 p-4">
               <p className="text-sm">{t("nsfwHidden")}</p>
@@ -119,16 +118,22 @@ async function CardContent({
               {/* Kolejność: tagi (w nagłówku), Description, First Message, prompt obrazu. */}
               <section className="flex flex-col gap-2">
                 <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
-                <div className="rounded-xl border bg-panel p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-                  {card.description}
-                </div>
+                <ExpandableText
+                  text={card.description}
+                  className="font-mono text-xs"
+                  expandLabel={t("expand")}
+                  collapseLabel={t("collapse")}
+                />
               </section>
 
               <section className="flex flex-col gap-2">
                 <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
-                <div className="rounded-xl border bg-panel p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
-                  {card.firstMessage || t("empty")}
-                </div>
+                <ExpandableText
+                  text={card.firstMessage || t("empty")}
+                  className="text-sm"
+                  expandLabel={t("expand")}
+                  collapseLabel={t("collapse")}
+                />
               </section>
 
               {card.imagePrompt && (
@@ -149,6 +154,9 @@ async function CardContent({
               )}
             </>
           )}
+
+          {/* Narzędzia autora pod treścią: tagi i teksty karty są na górze. */}
+          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
         </div>
       </div>
     </article>

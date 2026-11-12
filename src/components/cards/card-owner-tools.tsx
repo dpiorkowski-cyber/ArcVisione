@@ -206,15 +206,10 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
+          {/* Kolejność jak na stronie karty: tagi, Description, First Message, prompt obrazu. */}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
-            <Textarea
-              id={`${ids}-first`}
-              value={firstMessage}
-              rows={8}
-              maxLength={CARD_LIMITS.firstMessage}
-              onChange={(e) => setFirstMessage(e.target.value)}
-            />
+            <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
+            <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
@@ -229,8 +224,14 @@ export function CardOwnerTools({ card }: { card: CardView }) {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
-            <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
+            <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
+            <Textarea
+              id={`${ids}-first`}
+              value={firstMessage}
+              rows={8}
+              maxLength={CARD_LIMITS.firstMessage}
+              onChange={(e) => setFirstMessage(e.target.value)}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>

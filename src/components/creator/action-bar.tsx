@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { activityLabelKey } from "./activity-labels";
+import { activityLabelKey, primaryActivities } from "./activity-labels";
 
 interface Props {
   activities: string[];
@@ -24,7 +24,7 @@ export function ActionBar({ activities, withBackCommand, disabled, onSend, onPre
           <Button
             key={activity}
             size="sm"
-            variant="outline"
+            variant={primaryActivities.has(activity) ? "default" : "outline"}
             disabled={disabled}
             title={t("sendsCommand", { command: activity })}
             onClick={() => onSend(activity)}

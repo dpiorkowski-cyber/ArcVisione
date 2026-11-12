@@ -14,7 +14,12 @@ export const activityLabelKeys = {
   "more tension": "moreTension",
   tags: "tags",
   "image prompt": "imagePrompt",
+  next: "next",
+  continue: "continue",
 } as const;
+
+/** Komendy prowadzące kreator dalej: wyróżnione wizualnie w pasku akcji. */
+export const primaryActivities: ReadonlySet<string> = new Set(["next"]);
 
 export type ActivityLabelKey = (typeof activityLabelKeys)[keyof typeof activityLabelKeys];
 

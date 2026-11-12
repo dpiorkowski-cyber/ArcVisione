@@ -139,7 +139,9 @@
       "anotherVariant": "Inny wariant",
       "moreTension": "Więcej napięcia",
       "tags": "Tagi",
-      "imagePrompt": "Prompt obrazu"
+      "imagePrompt": "Prompt obrazu",
+      "next": "Dalej",
+      "continue": "Kontynuuj"
     }
   },
   "LlmStatus": {
@@ -277,6 +279,8 @@
     "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork).",
     "imagePrompt": "Prompt do generowania obrazu",
     "imagePromptHint": "Nie jest częścią pliku dla SillyTavern.",
+    "expand": "Rozwiń",
+    "collapse": "Zwiń",
     "copy": "Kopiuj",
     "copied": "Skopiowano"
   },

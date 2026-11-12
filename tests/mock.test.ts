@@ -14,16 +14,23 @@ describe("tryb mock: fixture'y", () => {
     const first = mockReply("quick", "happy", 1);
     const second = mockReply("quick", "happy", 2);
     expect(first).not.toEqual(second);
-    expect(mockReply("quick", "happy", 7)).toEqual(mockReply("quick", "happy", 3));
+    expect(mockReply("quick", "happy", 7)).toEqual(mockReply("quick", "happy", 4));
     expect(mockReply("quick", "happy", 0)).toEqual(first);
   });
 
-  it("happy daje kompletną kartę, a makra zostają nietknięte", () => {
-    const parsed = parseAssistantMessage(mockReply("quick", "happy", 2));
-    expect(parsed.name).toBe("Mira Kestrel");
-    expect(parsed.description).toContain("{{user}}");
-    expect(parsed.firstMessage).toContain("{{user}}");
-    expect(parsed.tags?.length).toBeGreaterThanOrEqual(5);
+  it("happy (recipe 1.4.0) daje kartę w trzech częściach, a makra zostają nietknięte", () => {
+    const description = parseAssistantMessage(mockReply("quick", "happy", 2));
+    expect(description.name).toBe("Mira Kestrel");
+    expect(description.description).toContain("{{user}}");
+    expect(description.firstMessage).toBeUndefined();
+
+    const firstMessage = parseAssistantMessage(mockReply("quick", "happy", 3));
+    expect(firstMessage.firstMessage).toContain("{{user}}");
+    expect(firstMessage.description).toBeUndefined();
+
+    const rest = parseAssistantMessage(mockReply("quick", "happy", 4));
+    expect(rest.tags?.length).toBeGreaterThanOrEqual(5);
+    expect(rest.imagePrompt).toMatch(/512x768$/);
   });
 
   it("broken-format nie ma bloków ```text", () => {

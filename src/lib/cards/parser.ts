@@ -147,6 +147,15 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
     }
     break;
   }
+  // Linia z liczbą tokenów bywa też ostatnią linią bloku.
+  const last = body.findLastIndex((l) => l.trim());
+  if (last !== -1) {
+    const trailing = tokenEstimateOf(body[last]);
+    if (trailing !== undefined) {
+      tokenEstimate ??= trailing;
+      body.splice(last, 1);
+    }
+  }
   const content = body.join("\n").trim();
   const outerLabel = labelLines.filter((l) => tokenEstimateOf(l) === undefined).at(-1) ?? "";
   const label = classifyLabel(outerLabel) !== "unknown" ? outerLabel : innerLabel || outerLabel;
@@ -154,7 +163,16 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   const byContent = classifyContent(content);
   // Treść z [Overview]/[Basic Info] lub kontynuacją rozstrzyga niezależnie od etykiety.
   const strong = byContent === "continuation" || /^\s*\[(?:Overview|Basic Info)\]/im.test(content);
-  const kind = strong ? byContent : byLabel !== "unknown" ? byLabel : byContent;
+  // Etykieta „Description” nad zwykłą prozą bez żadnej sekcji [..] to pomyłka modelu:
+  // Description zawsze ma sekcje, więc taki blok jest First Message (karta „Pani Zbigniewa”).
+  const misnamed = byLabel === "description" && (content.match(SECTION_HEADER) ?? []).length === 0;
+  const kind = strong
+    ? byContent
+    : misnamed
+      ? "firstMessage"
+      : byLabel !== "unknown"
+        ? byLabel
+        : byContent;
   const labeled = !strong && byLabel !== "unknown";
   return { label, content, closed, tokenEstimate, kind, labeled };
 }
@@ -258,6 +276,15 @@ export function extractPhaseStatus(text: string): PhaseStatus | undefined {
   return { raw: raw.slice(0, 1000), items };
 }
 
+/** Sklejenie uciętego tekstu z kontynuacją: w środku zdania spacja, inaczej nowa linia. */
+function joinContinuation(cutText: string, continuation: string): string {
+  const tail = cutText.trimEnd();
+  const next = continuation.trimStart();
+  if (next.startsWith("[")) return `${tail}\n\n${next}`;
+  if (/[.!?…"”)\]:]$/.test(tail)) return `${tail}\n${next}`;
+  return `${tail} ${next}`;
+}
+
 const LITERAL_MACRO = /(?<![\w.{])@(char|user)\b/gi;
 
 export function fixMacros(text: string): { text: string; changed: boolean } {
@@ -295,26 +322,43 @@ export function parseAssistantMessage(
   }
 
   const description = blocks.find((b) => b.kind === "description");
-  const continuation = blocks.find((b) => b.kind === "continuation");
   const relationships = blocks.find((b) => b.kind === "relationships");
   const imagePrompt = blocks.find((b) => b.kind === "imagePrompt");
+
+  // „continue” po ucięciu: poprzednia odpowiedź ma niedomknięty Description, a ta zaczyna
+  // się od bloku, który go kontynuuje (nagłówek „(continued)”, dalsze sekcje albo proza
+  // bez etykiety First Message). Pełny nowy Description ([Overview]) po prostu go zastępuje.
+  const cut = previous
+    ? extractBlocks(previous).blocks.find((b) => b.kind === "description" && !b.closed)
+    : undefined;
+  const head = blocks[0];
+  const headIsFirstMessage = head.labeled && classifyLabel(head.label) === "firstMessage";
+  const resumed =
+    !description &&
+    (head.kind === "continuation" ||
+      (cut !== undefined &&
+        !headIsFirstMessage &&
+        (head.kind === "unknown" || head.kind === "firstMessage")))
+      ? head
+      : undefined;
+
   // Blok bez etykiety jest First Message tylko obok Description (albo w FM Builderze).
-  const loneAllowed = Boolean(description || continuation || options.loneFirstMessage);
+  const loneAllowed = Boolean(description || resumed || options.loneFirstMessage);
   const firstMessage = blocks.find(
-    (b) => b.kind === "firstMessage" && b !== description && (b.labeled || loneAllowed),
+    (b) =>
+      b.kind === "firstMessage" && b !== description && b !== resumed && (b.labeled || loneAllowed),
   );
 
   if (description) {
     result.description = description.content;
     if (description.tokenEstimate) result.tokenEstimate = description.tokenEstimate;
     if (!description.closed) warnings.add("truncated");
-  } else if (continuation) {
-    const prev = previous ? extractBlocks(previous).blocks : [];
-    const cut = prev.find((b) => b.kind === "description" && !b.closed);
+  } else if (resumed) {
     if (cut) {
-      result.description = `${cut.content}\n\n${continuation.content}`;
+      result.description = joinContinuation(cut.content, resumed.content);
       if (cut.tokenEstimate) result.tokenEstimate = cut.tokenEstimate;
       warnings.add("continuation_merged");
+      if (!resumed.closed) warnings.add("truncated");
     } else {
       warnings.add("partial_description");
     }

@@ -139,7 +139,9 @@
       "anotherVariant": "Another variant",
       "moreTension": "More tension",
       "tags": "Tags",
-      "imagePrompt": "Image prompt"
+      "imagePrompt": "Image prompt",
+      "next": "Next",
+      "continue": "Continue"
     }
   },
   "LlmStatus": {
@@ -277,6 +279,8 @@
     "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork).",
     "imagePrompt": "Image generation prompt",
     "imagePromptHint": "Not part of the SillyTavern file.",
+    "expand": "Expand",
+    "collapse": "Collapse",
     "copy": "Copy",
     "copied": "Copied"
   },

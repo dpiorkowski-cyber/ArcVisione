@@ -258,17 +258,21 @@ describe("parser: karta Jadzi (PL) i dodatkowa prośba o prompt obrazu", () => {
   });
 });
 
-describe("parser: scenariusz mock quick/happy z recipe 1.2.0", () => {
-  it("prompt obrazu z trzeciej odpowiedzi trafia do szkicu, karta zostaje", () => {
+describe("parser: scenariusz mock quick/happy z recipe 1.4.0 (karta w trzech częściach)", () => {
+  it("Description, potem First Message, potem tagi i prompt obrazu składają się w kartę", () => {
     const read = (n: string) => fixture(`quick/happy/${n}.md`);
     const draft = applyNewMessages(emptyDraft(), [
       { role: "user", content: "concept" },
       { role: "assistant", content: read("01") },
       { role: "user", content: "you decide everything" },
       { role: "assistant", content: read("02") },
-      { role: "user", content: "default" },
+      { role: "user", content: "next" },
       { role: "assistant", content: read("03") },
+      { role: "user", content: "next" },
+      { role: "assistant", content: read("04") },
     ]);
+    expect(draft.description).toMatch(/^\[Basic Info\]/);
+    expect(draft.tags.length).toBeGreaterThanOrEqual(5);
     expect(draft.imagePrompt).toMatch(/^Half-body portrait/);
     expect(draft.imagePrompt).toMatch(/512x768$/);
     expect(draft.firstMessage).toMatch(/^The storm has finally exhausted itself/);
@@ -322,5 +326,52 @@ describe("parser: aktualizacje częściowe (karta Doroty, recipe 1.3.0)", () => 
     expect(draft.imagePrompt).toMatch(/^Close-up portrait/);
     expect(draft.tags).toHaveLength(5);
     expect(draft.description).toMatch(/^\[Overview\]/);
+  });
+});
+
+describe("parser: ucięcie i „continue” (karta „Pani Zbigniewa”)", () => {
+  const truncated = fixture("quick-truncated-18k.en.txt");
+  const restart = fixture("quick-continue-restart.en.txt");
+
+  it("ucięta odpowiedź: Description z ostrzeżeniem truncated", () => {
+    const parsed = parseAssistantMessage(truncated);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.warnings).toContain("truncated");
+  });
+
+  it("model zaczął od nowa: pełny Description zastępuje ucięty, blok „Description:” z prozą to First Message", () => {
+    const parsed = parseAssistantMessage(restart, truncated);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/Token count/);
+    expect(parsed.tokenEstimate).toBe(1150);
+    expect(parsed.firstMessage).toMatch(/^The morning bell above the door/);
+    expect(parsed.firstMessage).not.toMatch(/^Description/);
+    expect(parsed.tags?.length).toBeGreaterThan(3);
+  });
+
+  it("First Message z etykietą „First Message:” wewnątrz bloku", () => {
+    const parsed = parseAssistantMessage(fixture("quick-first-message-label-inside.en.txt"));
+    expect(parsed.firstMessage).toMatch(/^The morning bell/);
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("kontynuacja w środku zdania dokleja się do uciętego Description", () => {
+    const cut = "Description\n```text\n[Overview]\nAnna is a baker who\n";
+    const parsed = parseAssistantMessage(
+      "```text\nloves bread.\n[Speech]\nShort sentences.\n```\n\nFirst Message\n```text\nHi.\n```",
+      cut,
+    );
+    expect(parsed.description).toBe(
+      "[Overview]\nAnna is a baker who loves bread.\n[Speech]\nShort sentences.",
+    );
+    expect(parsed.firstMessage).toBe("Hi.");
+    expect(parsed.warnings).toContain("continuation_merged");
+  });
+
+  it("blok z etykietą First Message po uciętym Description nie jest traktowany jako kontynuacja", () => {
+    const cut = "Description\n```text\n[Overview]\nAnna is a baker who\n";
+    const parsed = parseAssistantMessage("First Message\n```text\nHello there.\n```", cut);
+    expect(parsed.firstMessage).toBe("Hello there.");
+    expect(parsed.description).toBeUndefined();
   });
 });
