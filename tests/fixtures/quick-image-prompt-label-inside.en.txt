@@ -1,0 +1,4 @@
+```text
+Image Prompt
+Close-up portrait of a warm, friendly 32-year-old Polish woman with a round face, dusting of freckles across her nose, hazel eyes crinkling with a genuine smile. Thick wavy chestnut-brown hair loosely tied with a ribbon, a few stubborn strands falling across her forehead. Wearing a green linen apron over a simple cotton blouse, her hands holding a colorful bouquet of tulips in mid-arrangement. A small shop bell in the background, wooden shelves with potted plants, rustic Polish flower shop interior. Warm natural sunlight streaming through a window, bright and airy atmosphere with earthy greens and pastel floral tones. Photorealistic, soft natural lighting, shallow depth of field, high detail on facial expression and flower textures, 8k resolution, cinematic quality, vertical portrait, 2:3 aspect ratio, 512x768
+```

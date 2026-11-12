@@ -125,18 +125,31 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   let tokenEstimate: number | undefined;
   for (const l of labelLines) tokenEstimate ??= tokenEstimateOf(l);
 
-  // Linia z liczbą tokenów bywa pierwszą linią bloku: wycinamy ją z treści.
+  // Pierwsze linie bloku bywają metadanymi zamiast treści: liczba tokenów i/lub etykieta
+  // („Image Prompt” wpisane wewnątrz bloku zamiast nad nim). Wycinamy je z treści.
   const body = [...lines];
-  const first = body.findIndex((l) => l.trim());
-  if (first !== -1) {
+  let innerLabel = "";
+  for (let pass = 0; pass < 2; pass++) {
+    const first = body.findIndex((l) => l.trim());
+    if (first === -1) break;
     const inner = tokenEstimateOf(body[first]);
     if (inner !== undefined) {
       tokenEstimate ??= inner;
       body.splice(0, first + 1);
+      continue;
     }
+    const asLabel = stripMarkdown(body[first]).replace(/:$/, "");
+    const looksLikeLabel = asLabel.split(/\s+/).length <= 4 && !/^\[/.test(asLabel);
+    if (!innerLabel && looksLikeLabel && classifyLabel(asLabel) !== "unknown") {
+      innerLabel = asLabel;
+      body.splice(0, first + 1);
+      continue;
+    }
+    break;
   }
   const content = body.join("\n").trim();
-  const label = labelLines.filter((l) => tokenEstimateOf(l) === undefined).at(-1) ?? "";
+  const outerLabel = labelLines.filter((l) => tokenEstimateOf(l) === undefined).at(-1) ?? "";
+  const label = classifyLabel(outerLabel) !== "unknown" ? outerLabel : innerLabel || outerLabel;
   const byLabel = classifyLabel(label);
   const byContent = classifyContent(content);
   // Treść z [Overview]/[Basic Info] lub kontynuacją rozstrzyga niezależnie od etykiety.
@@ -177,8 +190,8 @@ function splitTagList(text: string): string[] {
   return parts.map((p) => p.trim()).filter(Boolean);
 }
 
-export function extractTags(outsideLines: string[]): string[] | undefined {
-  // 1) Linia z etykietą „tags”; tagi w tej samej albo w następnej niepustej linii.
+/** Tagi z linii z etykietą („Tags:”); tagi w tej samej albo w następnej niepustej linii. */
+export function extractLabeledTags(outsideLines: string[]): string[] | undefined {
   for (let i = 0; i < outsideLines.length; i++) {
     const line = outsideLines[i];
     if (!TAGS_LABEL.test(stripMarkdown(line))) continue;
@@ -187,6 +200,13 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
     const tags = uniqueTags(splitTagList(rest));
     if (tags.length) return tags;
   }
+  return undefined;
+}
+
+export function extractTags(outsideLines: string[]): string[] | undefined {
+  // 1) Linia z etykietą „tags”.
+  const labeled = extractLabeledTags(outsideLines);
+  if (labeled) return labeled;
   // 2) Linia samych krótkich elementów rozdzielonych przecinkami (4-12 sztuk).
   for (const line of outsideLines) {
     const plain = stripMarkdown(line);
@@ -265,8 +285,12 @@ export function parseAssistantMessage(
   const phaseStatus = extractPhaseStatus(content);
   if (phaseStatus) result.phaseStatus = phaseStatus;
 
+  // Linia „Tags:” liczy się zawsze, także jako jedyna treść odpowiedzi (komenda „tags”).
+  const labeledTags = extractLabeledTags(outside);
+
   if (blocks.length === 0) {
     result.warnings = ["no_blocks"];
+    if (labeledTags) result.tags = labeledTags;
     return result;
   }
 
@@ -308,8 +332,10 @@ export function parseAssistantMessage(
     if (name) result.name = name;
   }
 
-  const tags = extractTags(outside);
-  if (tags && (result.description || result.firstMessage)) result.tags = tags;
+  // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty.
+  const tags =
+    labeledTags ?? (result.description || result.firstMessage ? extractTags(outside) : undefined);
+  if (tags) result.tags = tags;
 
   for (const key of ["description", "firstMessage", "relationshipsTrim", "name"] as const) {
     const value = result[key];

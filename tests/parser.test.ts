@@ -275,3 +275,52 @@ describe("parser: scenariusz mock quick/happy z recipe 1.2.0", () => {
     expect(draft.name).toBeTruthy();
   });
 });
+
+describe("parser: aktualizacje częściowe (karta Doroty, recipe 1.3.0)", () => {
+  it("etykieta „Image Prompt” wewnątrz bloku: blok rozpoznany, etykieta wycięta", () => {
+    const parsed = parseAssistantMessage(fixture("quick-image-prompt-label-inside.en.txt"));
+    expect(parsed.imagePrompt).toMatch(/^Close-up portrait of a warm/);
+    expect(parsed.imagePrompt).not.toMatch(/Image Prompt/);
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("karta bez tagów: Description i First Message są, tagów brak", () => {
+    const parsed = parseAssistantMessage(fixture("quick-final-card-no-tags.en.txt"));
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.firstMessage).toBeDefined();
+    expect(parsed.tags).toBeUndefined();
+  });
+
+  it("odpowiedź z samą linią „Tags:” (komenda „tags”) uzupełnia tylko tagi", () => {
+    const parsed = parseAssistantMessage("Tags: florist, cozy, slice of life, warm, Polish");
+    expect(parsed.tags).toEqual(["florist", "cozy", "slice of life", "warm", "Polish"]);
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("zwykłe zdanie z przecinkami bez etykiety i bez karty nie jest tagami", () => {
+    expect(parseAssistantMessage("Warm, kind, patient, attentive person.").tags).toBeUndefined();
+  });
+
+  it("etykieta Description w pierwszej linii bloku z licznikiem tokenów pod nią", () => {
+    const parsed = parseAssistantMessage(
+      "```text\nDescription\nEstimated tokens: ~500\n[Overview]\nX\n```",
+    );
+    expect(parsed.description).toBe("[Overview]\nX");
+    expect(parsed.tokenEstimate).toBe(500);
+  });
+
+  it("cały przebieg Doroty: prompt i tagi trafiają do szkicu bez przepisywania karty", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("quick-final-card-no-tags.en.txt") },
+      { role: "user", content: "1. realistic" },
+      { role: "assistant", content: fixture("quick-image-prompt-label-inside.en.txt") },
+      { role: "user", content: "tags" },
+      { role: "assistant", content: "Tags: florist, cozy, slice of life, warm, Polish" },
+    ]);
+    expect(draft.imagePrompt).toMatch(/^Close-up portrait/);
+    expect(draft.tags).toHaveLength(5);
+    expect(draft.description).toMatch(/^\[Overview\]/);
+  });
+});
