@@ -25,14 +25,19 @@ export async function updateSettings(
   update: SettingsUpdate,
   now = new Date(),
 ): Promise<SettingsResult> {
-  if (update.showAdult === true && update.confirmAdult !== true) {
-    return { ok: false, error: "adult_confirmation_required" };
-  }
   const current = await db.user.findUnique({
     where: { id: userId },
     select: { showAdult: true },
   });
   if (!current) return { ok: false, error: "not_found" };
+
+  // Potwierdzenie wieku tylko przy WŁĄCZANIU +18. Formularz wysyła stan obu przełączników
+  // przy każdym zapisie, więc `showAdult: true` przy już włączonym +18 nie jest zmianą
+  // (i nie nadpisuje daty potwierdzenia).
+  const enablingAdult = update.showAdult === true && !current.showAdult;
+  if (enablingAdult && update.confirmAdult !== true) {
+    return { ok: false, error: "adult_confirmation_required" };
+  }
 
   const adult = update.showAdult ?? current.showAdult;
   if (update.showNsfw === true && !adult) return { ok: false, error: "adult_required" };
@@ -41,7 +46,7 @@ export async function updateSettings(
     where: { id: userId },
     data: {
       ...(update.locale ? { locale: update.locale } : {}),
-      ...(update.showAdult === true ? { showAdult: true, adultConfirmedAt: now } : {}),
+      ...(enablingAdult ? { showAdult: true, adultConfirmedAt: now } : {}),
       ...(update.showAdult === false ? { showAdult: false, showNsfw: false } : {}),
       ...(update.showNsfw !== undefined && adult ? { showNsfw: update.showNsfw } : {}),
     },

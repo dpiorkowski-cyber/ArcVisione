@@ -227,12 +227,20 @@ describe("ustawienia konta", () => {
     const after = await db.user.findUniqueOrThrow({ where: { id: admin.id } });
     expect(after.adultConfirmedAt).toEqual(now);
 
-    expect(await updateSettings(admin.id, { showNsfw: true })).toEqual({
+    // Tak wysyła formularz: stan obu przełączników, bez ponownego potwierdzenia wieku,
+    // gdy +18 jest już włączone. Data potwierdzenia zostaje ta sama.
+    const later = new Date("2026-11-13T10:00:00Z");
+    expect(
+      await updateSettings(admin.id, { locale: "pl", showAdult: true, showNsfw: true }, later),
+    ).toEqual({
       ok: true,
       locale: "pl",
       showAdult: true,
       showNsfw: true,
     });
+    expect((await db.user.findUniqueOrThrow({ where: { id: admin.id } })).adultConfirmedAt).toEqual(
+      now,
+    );
 
     // Wyłączenie +18 wyłącza też NSFW.
     expect(await updateSettings(admin.id, { showAdult: false, locale: "en" })).toEqual({
