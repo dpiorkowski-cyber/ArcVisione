@@ -37,7 +37,7 @@ function CardTile({ item }: { item: GalleryItem }) {
       />
       <div className="flex flex-1 flex-col gap-1 p-2">
         <span className="line-clamp-2 text-sm font-medium">{item.name}</span>
-        <CardBadges visibility={item.visibility} nsfw={item.nsfw} />
+        <CardBadges visibility={item.visibility} rating={item.rating} cardSize={item.cardSize} />
         {item.tags.length > 0 && (
           <span className="line-clamp-1 text-xs text-muted-foreground">
             {item.tags.join(" · ")}

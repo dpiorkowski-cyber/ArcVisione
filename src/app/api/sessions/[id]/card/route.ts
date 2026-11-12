@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { maxRating, type CardRating } from "@/lib/cards/rating";
 import {
-  cardIsNsfw,
+  cardRating,
   cardVisibilitySchema,
   getEditableCard,
   saveSessionCard,
@@ -13,11 +14,11 @@ import { consumeRateLimit } from "@/lib/ratelimit";
 import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
 import { getViewer } from "@/lib/viewer";
 
-// Zapis karty z kreatora. Gość: zawsze PUBLIC i bez NSFW (wymuszone na serwerze),
+// Zapis karty z kreatora. Gość: zawsze PUBLIC i SAFE (wymuszone na serwerze),
 // edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
-// flaga NSFW automatycznie z sesji (`nsfw: on` przy włączonym 18+). Sesja zostaje zamknięta.
+// kategoria automatycznie z sesji (`nsfw: on` -> NSFW). Sesja zostaje zamknięta.
 // First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
-// cudza zapisuje się jako fork (dziedziczy NSFW źródła; gość nie zrobi forka karty NSFW).
+// cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
 
 const bodySchema = z.object({
   card: storedFieldsSchema,
@@ -48,8 +49,8 @@ export async function POST(
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }
-  const sourceNsfw = sourceId ? await cardIsNsfw(sourceId) : false;
-  if (sourceNsfw && owner.kind === "guest") return apiError("not_found", 404);
+  const sourceRating: CardRating = sourceId ? await cardRating(sourceId) : "SAFE";
+  if (sourceRating !== "SAFE" && owner.kind === "guest") return apiError("not_found", 404);
 
   const config = env();
   if (owner.kind === "guest") {
@@ -61,6 +62,7 @@ export async function POST(
     if (!allowed) return apiError("rate_limited", 429);
   }
 
+  const sessionRating: CardRating = session.nsfw ? "NSFW" : "SAFE";
   const cardId = await saveSessionCard(
     {
       sessionId: session.id,
@@ -71,7 +73,12 @@ export async function POST(
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
-          : { kind: "user", userId: owner.userId, visibility, nsfw: session.nsfw || sourceNsfw },
+          : {
+              kind: "user",
+              userId: owner.userId,
+              visibility,
+              rating: maxRating(sessionRating, sourceRating),
+            },
     },
     card,
   );

@@ -85,7 +85,11 @@ async function CardContent({
                 version: card.version,
               })}
             </p>
-            <CardBadges visibility={card.visibility} nsfw={card.nsfw} />
+            <CardBadges
+              visibility={card.visibility}
+              rating={card.rating}
+              cardSize={card.cardSize}
+            />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">
                 {card.tags.map((tag) => (

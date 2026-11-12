@@ -2,7 +2,7 @@ import { requireUserRequest } from "@/lib/auth/require";
 import { settingsUpdateSchema, updateSettings } from "@/lib/auth/settings";
 import { apiError } from "@/lib/http/responses";
 
-/** Zmiana ustawień własnego konta (język UI, 18+ z potwierdzeniem pełnoletności). */
+/** Zmiana ustawień własnego konta (język UI, +18 z potwierdzeniem pełnoletności, NSFW). */
 export async function PATCH(request: Request): Promise<Response> {
   const auth = await requireUserRequest(request);
   if ("error" in auth) return auth.error;
@@ -16,5 +16,6 @@ export async function PATCH(request: Request): Promise<Response> {
       ? apiError("not_found", 404)
       : apiError("invalid_input", 400);
   }
-  return Response.json({ locale: result.locale, showNsfw: result.showNsfw });
+  const { locale, showAdult, showNsfw } = result;
+  return Response.json({ locale, showAdult, showNsfw });
 }

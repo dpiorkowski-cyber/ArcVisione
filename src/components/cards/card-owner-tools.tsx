@@ -3,15 +3,25 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import {
+  artStyleSchema,
+  artStyles,
+  cardRatingSchema,
+  cardRatings,
+  type ArtStyle,
+  type CardRating,
+} from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
 import type { CardView } from "@/lib/cards/store";
 
 type Mode = "idle" | "edit" | "confirmDelete";
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
 function splitTags(raw: string): string[] {
   return raw
@@ -28,6 +38,7 @@ function splitTags(raw: string): string[] {
  */
 export function CardOwnerTools({ card }: { card: CardView }) {
   const t = useTranslations("CardPage");
+  const c = useTranslations("Categories");
   const format = useFormatter();
   const router = useRouter();
   const ids = useId();
@@ -86,7 +97,11 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     }
   }
 
-  async function changeSettings(settings: { visibility?: "PUBLIC" | "PRIVATE"; nsfw?: boolean }) {
+  async function changeSettings(settings: {
+    visibility?: "PUBLIC" | "PRIVATE";
+    rating?: CardRating;
+    artStyle?: ArtStyle | null;
+  }) {
     const ok = await call(`/api/cards/${card.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -141,7 +156,7 @@ export function CardOwnerTools({ card }: { card: CardView }) {
         </div>
       )}
 
-      {mode === "idle" && (card.canChange.visibility || card.canChange.nsfw) && (
+      {mode === "idle" && (
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {card.canChange.visibility && (
             <div className="flex items-center gap-2">
@@ -155,24 +170,54 @@ export function CardOwnerTools({ card }: { card: CardView }) {
                     visibility: e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC",
                   })
                 }
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
+                className={selectClass}
               >
                 <option value="PUBLIC">{t("visibilityPublic")}</option>
                 <option value="PRIVATE">{t("visibilityPrivate")}</option>
               </select>
             </div>
           )}
-          {card.canChange.nsfw && (
+          {card.canChange.rating && (
             <div className="flex items-center gap-2">
-              <Checkbox
-                id={`${ids}-nsfw`}
-                checked={card.nsfw}
+              <Label htmlFor={`${ids}-rating`}>{t("rating")}</Label>
+              <select
+                id={`${ids}-rating`}
+                value={card.rating}
                 disabled={busy}
-                onCheckedChange={(checked) => void changeSettings({ nsfw: checked === true })}
-              />
-              <Label htmlFor={`${ids}-nsfw`}>{t("nsfwFlag")}</Label>
+                onChange={(e) =>
+                  void changeSettings({ rating: cardRatingSchema.parse(e.target.value) })
+                }
+                className={selectClass}
+              >
+                {cardRatings.map((r) => (
+                  <option key={r} value={r}>
+                    {c(`ratings.${r}`)}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${ids}-style`}>{t("artStyle")}</Label>
+            <select
+              id={`${ids}-style`}
+              value={card.artStyle ?? ""}
+              disabled={busy}
+              onChange={(e) =>
+                void changeSettings({
+                  artStyle: e.target.value ? artStyleSchema.parse(e.target.value) : null,
+                })
+              }
+              className={selectClass}
+            >
+              <option value="">{t("artStyleNone")}</option>
+              {artStyles.map((s) => (
+                <option key={s} value={s}>
+                  {c(`styles.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       )}
 

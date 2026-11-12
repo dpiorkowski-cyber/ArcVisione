@@ -41,7 +41,7 @@ async function Settings() {
   }
   const extra = await db.user.findUnique({
     where: { id: user.id },
-    select: { nsfwConfirmedAt: true },
+    select: { adultConfirmedAt: true },
   });
 
   return (
@@ -54,10 +54,11 @@ async function Settings() {
       </dl>
       <SettingsForm
         locale={user.locale}
+        showAdult={user.showAdult}
         showNsfw={user.showNsfw}
         confirmedAt={
-          extra?.nsfwConfirmedAt
-            ? format.dateTime(extra.nsfwConfirmedAt, { dateStyle: "medium" })
+          extra?.adultConfirmedAt
+            ? format.dateTime(extra.adultConfirmedAt, { dateStyle: "medium" })
             : null
         }
       />

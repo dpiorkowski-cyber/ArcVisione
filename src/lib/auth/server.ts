@@ -66,6 +66,7 @@ function createAuth(secure: boolean) {
         username: { type: "string", required: true, input: true },
         role: { type: "string", required: false, input: false, defaultValue: "USER" },
         status: { type: "string", required: false, input: false, defaultValue: "PENDING" },
+        showAdult: { type: "boolean", required: false, input: false, defaultValue: false },
         showNsfw: { type: "boolean", required: false, input: false, defaultValue: false },
         locale: { type: "string", required: false, input: false, defaultValue: "pl" },
         pendingGuestId: { type: "string", required: false, input: false, returned: false },

@@ -6,7 +6,13 @@ import { loadSession, type LoadedSession, type Owner } from "./store";
 /** Właściciel bieżącego żądania: zalogowany użytkownik albo gość z cookie (albo nikt). */
 export async function currentOwner(): Promise<Owner | null> {
   const user = await getCurrentUser();
-  if (user) return { kind: "user", userId: user.id, nsfwAllowed: user.showNsfw };
+  if (user)
+    return {
+      kind: "user",
+      userId: user.id,
+      adultAllowed: user.showAdult,
+      nsfwAllowed: user.showNsfw,
+    };
   const guestId = await readGuestId();
   return guestId ? { kind: "guest", guestId } : null;
 }

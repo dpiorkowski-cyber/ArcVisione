@@ -276,8 +276,10 @@
     "visibility": "Visibility",
     "visibilityPublic": "Public",
     "visibilityPrivate": "Private",
-    "nsfwFlag": "NSFW card (18+)",
-    "nsfwHidden": "This card is marked 18+. The image is blurred and the content is hidden.",
+    "rating": "Category",
+    "artStyle": "Art style",
+    "artStyleNone": "not set",
+    "nsfwHidden": "This card is marked NSFW. The image is blurred and the content is hidden.",
     "nsfwReveal": "Reveal card",
     "firstMessageBuilder": "First Message Builder",
     "firstMessageBuilderOwn": "The new First Message will be saved to this card.",
@@ -367,8 +369,10 @@
     "username": "Username",
     "email": "Email",
     "language": "Interface language",
-    "showNsfw": "Show 18+ content",
-    "showNsfwHint": "NSFW cards in the gallery and the creator with adult content. Cards are blurred by default and revealed on click.",
+    "showAdult": "Show +18 content",
+    "showAdultHint": "+18 cards: mature themes without erotic content (violence, substances, intimacy within limits). Not blurred.",
+    "showNsfw": "Show NSFW content",
+    "showNsfwHint": "Erotic cards and the NSFW creator (local model only). Images are blurred by default. Requires +18.",
     "confirmedAt": "Age confirmed: {date}",
     "confirmAdult": "I confirm that I am at least 18 years old and want to see adult content.",
     "save": "Save",
@@ -377,7 +381,28 @@
   },
   "CardBadges": {
     "private": "private",
-    "nsfw": "18+"
+    "small": "Small"
+  },
+  "Categories": {
+    "ratings": {
+      "SAFE": "Safe",
+      "ADULT": "+18",
+      "NSFW": "NSFW"
+    },
+    "styles": {
+      "REALISTIC": "Realistic",
+      "SEMI_REALISTIC": "Semi-realistic",
+      "ANIME": "Anime / Manga",
+      "CARTOON": "Cartoon / Comic",
+      "RENDER_3D": "3D render",
+      "PAINTERLY": "Painterly / Illustration",
+      "PIXEL_ART": "Pixel art",
+      "OTHER": "Other"
+    },
+    "sizes": {
+      "BIG": "Big Card",
+      "SMALL": "Small Card"
+    }
   },
   "MyCards": {
     "title": "My cards",

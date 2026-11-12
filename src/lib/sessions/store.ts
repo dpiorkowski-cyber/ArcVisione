@@ -44,11 +44,13 @@ export interface LoadedSession {
 }
 
 /**
- * Właściciel sesji. `nsfwAllowed` = zalogowany z włączonym 18+ (ARCHITECTURE.md 5.1);
- * liczone przy każdym żądaniu, więc wyłączenie 18+ działa od razu także w trwającej sesji.
+ * Właściciel sesji. `adultAllowed` = zalogowany z włączonym +18, `nsfwAllowed` = +18 i NSFW
+ * (ARCHITECTURE.md 5.1, Faza 4.1); liczone przy każdym żądaniu, więc wyłączenie działa od razu
+ * także w trwającej sesji.
  */
 export type Owner =
-  { kind: "guest"; guestId: string } | { kind: "user"; userId: string; nsfwAllowed: boolean };
+  | { kind: "guest"; guestId: string }
+  | { kind: "user"; userId: string; adultAllowed: boolean; nsfwAllowed: boolean };
 
 export function ownerWhere(owner: Owner): { guestId: string } | { userId: string } {
   return owner.kind === "user" ? { userId: owner.userId } : { guestId: owner.guestId };

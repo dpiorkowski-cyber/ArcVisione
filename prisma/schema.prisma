@@ -29,8 +29,10 @@ model User {
   username        String    @unique
   role            String    @default("USER") // USER | ADMIN
   status          String    @default("PENDING") // PENDING | ACTIVE | REJECTED | BLOCKED
-  showNsfw        Boolean   @default(false)
-  nsfwConfirmedAt DateTime?
+  // Faza 4.1: +18 (showAdult) i NSFW (showNsfw, działa tylko razem z showAdult)
+  showAdult        Boolean   @default(false)
+  showNsfw         Boolean   @default(false)
+  adultConfirmedAt DateTime? // potwierdzenie ukończenia 18 lat
   locale          String    @default("pl") // pl | en
   // guest_id przeglądarki z rejestracji: karty gościa przypinane do konta po akceptacji
   pendingGuestId  String?
@@ -119,7 +121,9 @@ model Card {
   description     String
   firstMessage    String
   imagePrompt     String?   // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
-  nsfw            Boolean   @default(false)
+  rating          String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
+  artStyle        String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
+  cardSize        String    @default("BIG") // BIG | SMALL
   imageKey        String?
   tokenEstimate   Int?
   version         Int       @default(1)
@@ -137,7 +141,7 @@ model Card {
   comments   Comment[]
   sessions   CreatorSession[]
 
-  @@index([visibility, status, nsfw, createdAt])
+  @@index([visibility, status, rating, createdAt])
   @@index([searchName])
   @@index([ownerId])
   @@index([guestId])

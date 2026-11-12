@@ -32,12 +32,16 @@ vi.mock("next/server", async (importOriginal) => ({
   connection: async () => {},
 }));
 
-type Who = "guest" | "minor" | "adult" | "author" | "other";
+type Who = "guest" | "minor" | "adultOnly" | "adult" | "author" | "other";
 const cookies: Partial<Record<Who, string>> = {};
 const ids: Record<string, string> = {};
 let db: typeof import("@/lib/db").db;
 
-async function signUpAndIn(username: string, showNsfw: boolean): Promise<string> {
+async function signUpAndIn(
+  username: string,
+  showAdult: boolean,
+  showNsfw = showAdult,
+): Promise<string> {
   const { handleAuthRequest } = await import("@/lib/auth/server");
   const call = (path: string, body: unknown) =>
     handleAuthRequest(
@@ -49,7 +53,7 @@ async function signUpAndIn(username: string, showNsfw: boolean): Promise<string>
     );
   const email = `${username}@test.local`;
   await call("/sign-up/email", { name: username, username, email, password: "password123" });
-  await db.user.update({ where: { email }, data: { status: "ACTIVE", showNsfw } });
+  await db.user.update({ where: { email }, data: { status: "ACTIVE", showAdult, showNsfw } });
   const res = await call("/sign-in/email", { email, password: "password123" });
   const setCookie = res.headers.get("set-cookie") ?? "";
   const token = /av\.session_token=([^;]+)/.exec(setCookie)?.[1];
@@ -67,6 +71,7 @@ beforeAll(async () => {
   await signUpAndIn("root", false);
   cookies.author = await signUpAndIn("author", false);
   cookies.minor = await signUpAndIn("minor", false);
+  cookies.adultOnly = await signUpAndIn("adultonly", true, false);
   cookies.adult = await signUpAndIn("adult", true);
   cookies.other = await signUpAndIn("other", true);
 
@@ -93,7 +98,8 @@ beforeAll(async () => {
     ids[name] = row.id;
     ids[`${name}:image`] = imageKey;
   };
-  await card("nsfw", { nsfw: true });
+  await card("nsfw", { rating: "NSFW" });
+  await card("adult", { rating: "ADULT" });
   await card("private", { visibility: "PRIVATE" });
   await card("public", {});
 });
@@ -135,8 +141,8 @@ async function galleryIds() {
   return (await listGallery(await getViewer(), {})).items.map((i) => i.id);
 }
 
-describe("karta NSFW: gość i użytkownik bez 18+ nie dostają jej żadną drogą", () => {
-  for (const who of ["guest", "minor"] as const) {
+describe("karta NSFW: gość, bez +18 i tylko z +18 nie dostają jej żadną drogą", () => {
+  for (const who of ["guest", "minor", "adultOnly"] as const) {
     it(`${who}: galeria, link, eksport PNG/JSON, obraz (też blur), FM Builder`, async () => {
       as(who);
       expect(await galleryIds()).not.toContain(ids.nsfw);
@@ -160,6 +166,29 @@ describe("karta NSFW: gość i użytkownik bez 18+ nie dostają jej żadną drog
     expect(await imageStatus(ids["nsfw:image"]!, "blur")).toBe(200);
     expect((await fmStart(ids.nsfw!)).status).toBe(201);
   });
+});
+
+describe("karta +18: gość i użytkownik bez +18 nie; z +18 tak (bez NSFW też)", () => {
+  for (const who of ["guest", "minor"] as const) {
+    it(`${who}: galeria, link, eksport, obraz, FM Builder`, async () => {
+      as(who);
+      expect(await galleryIds()).not.toContain(ids.adult);
+      expect(await viewerCard(ids.adult!)).toBeNull();
+      expect((await exportStatus(ids.adult!, "png")).status).toBe(404);
+      expect(await imageStatus(ids["adult:image"]!)).toBe(404);
+      expect((await fmStart(ids.adult!)).status).toBe(404);
+    });
+  }
+
+  for (const who of ["adultOnly", "adult"] as const) {
+    it(`${who}: galeria, link, eksport, obraz`, async () => {
+      as(who);
+      expect(await galleryIds()).toContain(ids.adult);
+      expect(await viewerCard(ids.adult!)).not.toBeNull();
+      expect((await exportStatus(ids.adult!, "png")).status).toBe(200);
+      expect(await imageStatus(ids["adult:image"]!)).toBe(200);
+    });
+  }
 });
 
 describe("karta prywatna: niedostępna dla innego konta", () => {

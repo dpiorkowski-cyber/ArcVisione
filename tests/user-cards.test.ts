@@ -15,6 +15,7 @@ async function makeUser(showNsfw: boolean, role: "USER" | "ADMIN" = "USER") {
       name: "Test",
       role,
       status: "ACTIVE",
+      showAdult: showNsfw,
       showNsfw,
     },
   });
@@ -30,6 +31,7 @@ const asViewer = (userId: string, showNsfw: boolean, role: "USER" | "ADMIN" = "U
   kind: "user",
   userId,
   role,
+  showAdult: showNsfw,
   showNsfw,
 });
 
@@ -54,25 +56,41 @@ describe("NSFW w kreatorze: serwer wymusza off dla gościa i bez 18+", () => {
   });
 
   it("użytkownik bez 18+ z nsfw=on dostaje off", async () => {
-    const s = await sessionFor({ kind: "user", userId: minorId, nsfwAllowed: false }, "on");
+    const s = await sessionFor(
+      { kind: "user", userId: minorId, adultAllowed: false, nsfwAllowed: false },
+      "on",
+    );
     expect(s.params.nsfw).toBe("off");
     expect(s.nsfw).toBe(false);
   });
 
   it("użytkownik z 18+ dostaje on; po wyłączeniu 18+ sesja traci NSFW", async () => {
-    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+    const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s = await sessionFor(owner, "on");
     expect(s.nsfw).toBe(true);
-    const off = await loadSession(s.id, { ...owner, nsfwAllowed: false });
+    const off = await loadSession(s.id, {
+      kind: "user",
+      userId: adultId,
+      adultAllowed: true,
+      nsfwAllowed: false,
+    });
     expect(off?.nsfw).toBe(false);
     expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, nsfw: false }));
   });
 
   it("sesja jest dostępna tylko dla właściciela", async () => {
-    const s = await sessionFor({ kind: "user", userId: adultId, nsfwAllowed: true }, "off");
-    expect(await loadSession(s.id, { kind: "user", userId: minorId, nsfwAllowed: false })).toBe(
-      null,
+    const s = await sessionFor(
+      { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true },
+      "off",
     );
+    expect(
+      await loadSession(s.id, {
+        kind: "user",
+        userId: minorId,
+        adultAllowed: false,
+        nsfwAllowed: false,
+      }),
+    ).toBe(null);
     expect(await loadSession(s.id, { kind: "guest", guestId: randomUUID() })).toBeNull();
   });
 });
@@ -82,7 +100,7 @@ describe("zapis kart zalogowanych", () => {
   let nsfwId = "";
 
   beforeAll(async () => {
-    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+    const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s1 = await sessionFor(owner, "off");
     privateId = await saveSessionCard(
       {
@@ -90,7 +108,7 @@ describe("zapis kart zalogowanych", () => {
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: adultId, visibility: "PRIVATE", nsfw: s1.nsfw },
+        owner: { kind: "user", userId: adultId, visibility: "PRIVATE", rating: "SAFE" },
       },
       fields,
     );
@@ -101,15 +119,20 @@ describe("zapis kart zalogowanych", () => {
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: s2.nsfw },
+        owner: {
+          kind: "user",
+          userId: adultId,
+          visibility: "PUBLIC",
+          rating: s2.nsfw ? "NSFW" : "SAFE",
+        },
       },
       fields,
     );
   });
 
-  it("karta z sesji NSFW ma automatyczną flagę", async () => {
+  it("karta z sesji NSFW ma kategorię NSFW", async () => {
     const row = await db.card.findUniqueOrThrow({ where: { id: nsfwId } });
-    expect(row).toMatchObject({ nsfw: true, visibility: "PUBLIC", ownerId: adultId });
+    expect(row).toMatchObject({ rating: "NSFW", visibility: "PUBLIC", ownerId: adultId });
     expect(row.guestId).toBeNull();
   });
 
@@ -140,7 +163,7 @@ describe("zapis kart zalogowanych", () => {
   });
 });
 
-describe("uprawnienia do widoczności i flagi NSFW", () => {
+describe("uprawnienia do widoczności i kategorii", () => {
   const userCard = (ownerId: string) => ({
     ownerId,
     guestId: null,
@@ -154,39 +177,39 @@ describe("uprawnienia do widoczności i flagi NSFW", () => {
     status: "ACTIVE",
   };
 
-  it("autor: widoczność i NSFW; inny użytkownik: nic", () => {
+  it("autor: widoczność i kategoria; inny użytkownik: nic", () => {
     expect(cardSettingsPermissions(asViewer(adultId, true), userCard(adultId))).toEqual({
       visibility: true,
-      nsfw: true,
+      rating: true,
     });
     expect(cardSettingsPermissions(asViewer(minorId, false), userCard(adultId))).toEqual({
       visibility: false,
-      nsfw: false,
+      rating: false,
     });
   });
 
-  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza NSFW, ale nie prywatność", () => {
+  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza kategorię, ale nie prywatność", () => {
     expect(cardSettingsPermissions({ kind: "guest", guestId: "g" }, guestCard)).toEqual({
       visibility: false,
-      nsfw: false,
+      rating: false,
     });
     expect(cardSettingsPermissions(asViewer(adminId, false, "ADMIN"), guestCard)).toEqual({
       visibility: false,
-      nsfw: true,
+      rating: true,
     });
   });
 });
 
 describe("First Message Builder: karta źródłowa", () => {
   it("sesja z kartą źródłową ma sourceCardId, imię, tagi i obraz w szkicu", async () => {
-    const owner: Owner = { kind: "user", userId: minorId, nsfwAllowed: false };
+    const owner: Owner = { kind: "user", userId: minorId, adultAllowed: false, nsfwAllowed: false };
     const sourceId = await saveSessionCard(
       {
         sessionId: (await sessionFor(owner, "off")).id,
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: minorId, visibility: "PUBLIC", nsfw: false },
+        owner: { kind: "user", userId: minorId, visibility: "PUBLIC", rating: "SAFE" },
       },
       fields,
     );
@@ -219,7 +242,7 @@ describe("First Message Builder: karta źródłowa", () => {
         recipeKey: "first-message",
         recipeVersion: "1",
         forkedFromId: sourceId,
-        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: false },
+        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", rating: "SAFE" },
       },
       fields,
     );

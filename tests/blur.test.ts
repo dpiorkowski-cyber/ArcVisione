@@ -23,9 +23,10 @@ describe("rozmyty wariant obrazu NSFW", () => {
   });
 
   it("rozmyte są tylko karty NSFW oglądane przez kogoś innego niż autor", () => {
-    expect(isBlurred({ nsfw: true, isAuthor: false })).toBe(true);
-    expect(isBlurred({ nsfw: true, isAuthor: true })).toBe(false);
-    expect(isBlurred({ nsfw: false, isAuthor: false })).toBe(false);
+    expect(isBlurred({ rating: "NSFW", isAuthor: false })).toBe(true);
+    expect(isBlurred({ rating: "NSFW", isAuthor: true })).toBe(false);
+    expect(isBlurred({ rating: "ADULT", isAuthor: false })).toBe(false);
+    expect(isBlurred({ rating: "SAFE", isAuthor: false })).toBe(false);
     expect(cardImageUrl("a".repeat(32), { blur: true })).toMatch(/variant=blur$/);
     expect(cardImageUrl(null, { blur: true })).toBe("/default-avatar.png");
   });
