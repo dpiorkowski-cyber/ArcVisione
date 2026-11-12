@@ -8,6 +8,8 @@ export type ApiErrorCode =
   | "unauthorized"
   | "conflict"
   | "rate_limited"
+  /** Kategoria karty ponad uprawnienia konta (Faza 4.1). */
+  | "rating_not_allowed"
   | "busy"
   | "nothing_to_answer"
   | "internal";

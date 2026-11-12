@@ -197,25 +197,29 @@ describe("uprawnienia do widoczności i kategorii", () => {
     status: "ACTIVE",
   };
 
-  it("autor: widoczność i kategoria; inny użytkownik: nic", () => {
+  it("autor: widoczność i kategorie w granicach uprawnień; inny użytkownik: nic", () => {
     expect(cardSettingsPermissions(asViewer(adultId, true), userCard(adultId))).toEqual({
       visibility: true,
-      rating: true,
+      rating: ["SAFE", "ADULT", "NSFW"],
+    });
+    expect(cardSettingsPermissions(asViewer(minorId, false), userCard(minorId))).toEqual({
+      visibility: true,
+      rating: ["SAFE"],
     });
     expect(cardSettingsPermissions(asViewer(minorId, false), userCard(adultId))).toEqual({
       visibility: false,
-      rating: false,
+      rating: [],
     });
   });
 
-  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza kategorię, ale nie prywatność", () => {
+  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza każdą kategorię, ale nie prywatność", () => {
     expect(cardSettingsPermissions({ kind: "guest", guestId: "g" }, guestCard)).toEqual({
       visibility: false,
-      rating: false,
+      rating: [],
     });
     expect(cardSettingsPermissions(asViewer(adminId, false, "ADMIN"), guestCard)).toEqual({
       visibility: false,
-      rating: true,
+      rating: ["SAFE", "ADULT", "NSFW"],
     });
   });
 });

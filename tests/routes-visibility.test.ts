@@ -234,3 +234,49 @@ describe("gość z cookie bez sesji: publiczna karta SFW dostępna", () => {
     expect(await imageStatus(ids["public:image"]!)).toBe(200);
   });
 });
+
+describe("kategoria ponad uprawnienia: 403 rating_not_allowed (bez cichego obniżania)", () => {
+  async function startQuick(nsfw: "off" | "limited" | "on") {
+    const { POST } = await import("@/app/api/sessions/route");
+    return POST(
+      new Request(`${ORIGIN}/api/sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ mode: "quick", params: { concept: "x", nsfw } }),
+      }),
+    );
+  }
+
+  async function patchRating(cardId: string, rating: string) {
+    const { PATCH } = await import("@/app/api/cards/[id]/route");
+    return PATCH(
+      new Request(`${ORIGIN}/api/cards/${cardId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ rating }),
+      }),
+      { params: Promise.resolve({ id: cardId }) },
+    );
+  }
+
+  it("start kreatora: tylko +18 nie zacznie sesji NSFW, zacznie +18; gość tylko Safe", async () => {
+    as("adultOnly");
+    const denied = await startQuick("on");
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+    expect((await startQuick("limited")).status).toBe(201);
+    as("guest");
+    expect((await startQuick("limited")).status).toBe(403);
+    expect((await startQuick("off")).status).toBe(201);
+  });
+
+  it("zmiana kategorii na stronie karty: autor bez +18 nie oznaczy karty jako +18", async () => {
+    as("author");
+    const denied = await patchRating(ids.public!, "ADULT");
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+    expect((await db.card.findUniqueOrThrow({ where: { id: ids.public! } })).rating).toBe("SAFE");
+    // Ta sama kategoria co obecna (np. po wyłączeniu uprawnień) nie jest błędem.
+    expect((await patchRating(ids.nsfw!, "NSFW")).status).toBe(204);
+  });
+});

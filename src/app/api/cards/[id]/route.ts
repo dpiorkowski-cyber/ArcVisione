@@ -13,7 +13,8 @@ import { getViewer } from "@/lib/viewer";
 
 // Edycja i usunięcie karty. Uprawnienia wyłącznie z visibility.ts (canEditCard):
 // gość tylko z tej samej przeglądarki i przed upływem guestEditUntil.
-// Widoczność i kategoria: cardSettingsPermissions (zalogowany autor / admin).
+// Widoczność i kategoria: cardSettingsPermissions (zalogowany autor w granicach swoich
+// uprawnień / admin). Kategoria ponad uprawnienia = 403 rating_not_allowed.
 // Styl grafiki: każdy, kto może edytować kartę.
 
 const bodySchema = z
@@ -42,8 +43,11 @@ export async function PATCH(
   if (fields && (!fields.name.trim() || !fields.description.trim())) {
     return apiError("invalid_input", 400);
   }
-  if ((visibility && !card.canChange.visibility) || (rating && !card.canChange.rating)) {
-    return apiError("not_found", 404);
+  if (visibility && !card.canChange.visibility) return apiError("not_found", 404);
+  if (rating && rating !== card.rating && !card.canChange.rating.includes(rating)) {
+    return card.canChange.rating.length > 0
+      ? apiError("rating_not_allowed", 403)
+      : apiError("not_found", 404);
   }
 
   if (fields) await updateCard(id, fields);

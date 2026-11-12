@@ -64,10 +64,15 @@ async function row(id: string) {
 describe("POST /api/cards", () => {
   it("gość: zawsze PUBLIC i SAFE, styl i rozmiar zapisane, makra nietknięte", async () => {
     owner = { kind: "guest", guestId: randomUUID() };
+    for (const rating of ["ADULT", "NSFW"]) {
+      const denied = await post({ card: fields, rating });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+    }
     const res = await post({
       card: fields,
       visibility: "PRIVATE",
-      rating: "NSFW",
+      rating: "SAFE",
       artStyle: "ANIME",
       cardSize: "SMALL",
     });
@@ -85,13 +90,17 @@ describe("POST /api/cards", () => {
     expect(card.guestEditUntil).not.toBeNull();
   });
 
-  it("użytkownik tylko z +18: NSFW przycięte do +18, prywatna, import", async () => {
+  it("użytkownik tylko z +18: NSFW odrzucone (bez cichego obniżenia), +18 zapisane", async () => {
     owner = { kind: "user", userId, adultAllowed: true, nsfwAllowed: false };
+    const denied = await post({ card: fields, rating: "NSFW" });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+
     const res = await post({
       card: fields,
       source: "import",
       visibility: "PRIVATE",
-      rating: "NSFW",
+      rating: "ADULT",
     });
     const card = await row(((await res.json()) as { id: string }).id);
     expect(card).toMatchObject({

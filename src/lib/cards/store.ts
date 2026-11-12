@@ -92,7 +92,7 @@ export interface CardView {
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
   /** Co oglądający może zmienić poza treścią (visibility.ts: cardSettingsPermissions). */
-  canChange: { visibility: boolean; rating: boolean };
+  canChange: { visibility: boolean; rating: CardRating[] };
 }
 
 /** Kategorie z bazy (String) po walidacji; nieznana ocena = NSFW (bezpieczniej). */

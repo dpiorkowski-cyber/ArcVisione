@@ -4,14 +4,19 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import {
+  RatingPermissionNotice,
+  useRefreshOnFocus,
+} from "@/components/cards/rating-permission-notice";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
-import { cardRatings, intimacyForRating, type CardRating } from "@/lib/cards/rating";
+import { cardRatings, intimacyForRating, ratingAllowed, type CardRating } from "@/lib/cards/rating";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CreatorMode } from "@/lib/recipes/schema";
 
 type FormError =
+  | "rating_not_allowed"
   | "invalid_input"
   | "rate_limited"
   | "forbidden_origin"
@@ -69,7 +74,9 @@ export function StartForm({
   const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
   const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
   const [rating, setRating] = useState<CardRating>("SAFE");
-  const allowed = cardRatings.slice(0, cardRatings.indexOf(ratingAccess.max) + 1);
+  // Niedozwolona kategoria: ostrzeżenie + ustawienia w nowej karcie, start zablokowany.
+  const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
+  useRefreshOnFocus();
   const [source, setSource] = useState<SourceOption | null>(initialSource);
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -91,9 +98,7 @@ export function StartForm({
             ...(source ? {} : { [promptKey]: prompt }),
             chat_language: chatLanguage,
             card_language: cardLanguage,
-            ...(hasNsfw
-              ? { nsfw: intimacyForRating(allowed.includes(rating) ? rating : "SAFE") }
-              : {}),
+            ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
           },
         }),
       });
@@ -101,6 +106,7 @@ export function StartForm({
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setError(
           body.error === "invalid_input" ||
+            body.error === "rating_not_allowed" ||
             body.error === "rate_limited" ||
             body.error === "forbidden_origin" ||
             body.error === "not_found"
@@ -238,12 +244,12 @@ export function StartForm({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("rating.label")}</legend>
           {cardRatings.map((r) => {
-            const enabled = allowed.includes(r);
+            const enabled = ratingAllowed(r, ratingAccess.max);
             return (
               <label
                 key={r}
-                className={`flex items-start gap-2 rounded-lg border p-2 text-sm ${
-                  enabled ? "cursor-pointer" : "opacity-50"
+                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-sm ${
+                  enabled ? "" : "opacity-60"
                 } ${rating === r ? ratingBorder[r] : ""}`}
               >
                 <input
@@ -251,7 +257,6 @@ export function StartForm({
                   name={`${ids}-rating`}
                   value={r}
                   checked={rating === r}
-                  disabled={!enabled}
                   onChange={() => setRating(r)}
                   className="mt-1"
                 />
@@ -273,7 +278,12 @@ export function StartForm({
                   : t("rating.adultOnlyHint")}
             </p>
           )}
-          {rating === "NSFW" && <NsfwWarning />}
+          <RatingPermissionNotice
+            rating={rating}
+            maxRating={ratingAccess.max}
+            guest={ratingAccess.guest}
+          />
+          {rating === "NSFW" && allowed && <NsfwWarning />}
         </fieldset>
       )}
 
@@ -285,7 +295,7 @@ export function StartForm({
 
       <Button
         type="submit"
-        disabled={pending || importing || (!source && !prompt.trim())}
+        disabled={pending || importing || !allowed || (!source && !prompt.trim())}
         className="self-start"
       >
         {pending ? t("submitting") : t("submit")}

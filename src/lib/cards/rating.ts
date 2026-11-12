@@ -47,6 +47,15 @@ export function ratingForIntimacy(level: string | undefined): CardRating {
   return parsed.success ? ratingOf[parsed.data] : "SAFE";
 }
 
+/**
+ * Czy kategoria mieści się w uprawnieniach (`max` = najostrzejsza dozwolona). Kategorii ponad
+ * uprawnienia serwer NIE obniża po cichu, tylko odrzuca zapis (`rating_not_allowed`): treść NSFW
+ * zapisana jako +18 / Safe to złamanie zasad (usunięcie karty, ostrzeżenie albo ban).
+ */
+export function ratingAllowed(rating: CardRating, max: CardRating): boolean {
+  return cardRatings.indexOf(rating) <= cardRatings.indexOf(max);
+}
+
 /** Łagodniejsza z dwóch kategorii (przycięcie do uprawnień). */
 export function minRating(a: CardRating, b: CardRating): CardRating {
   return cardRatings.indexOf(a) <= cardRatings.indexOf(b) ? a : b;

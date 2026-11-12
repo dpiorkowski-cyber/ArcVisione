@@ -81,7 +81,8 @@
       "not_found": "Wybrana karta jest niedostępna.",
       "import_too_large": "Plik jest za duży (maks. 5 MB).",
       "import_no_card": "W pliku nie ma karty postaci (brak Description).",
-      "import_invalid": "Nie udało się odczytać karty z pliku."
+      "import_invalid": "Nie udało się odczytać karty z pliku.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "source": {
       "title": "Źródło karty",
@@ -291,7 +292,8 @@
     "tags": "Tagi (po przecinku)",
     "errors": {
       "expired": "Edycja nie jest już możliwa (minęło 24 h albo karta została usunięta).",
-      "generic": "Nie udało się zapisać zmian."
+      "generic": "Nie udało się zapisać zmian.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna",
@@ -309,7 +311,8 @@
     "expand": "Rozwiń",
     "collapse": "Zwiń",
     "copy": "Kopiuj",
-    "copied": "Skopiowano"
+    "copied": "Skopiowano",
+    "saveRating": "Zapisz kategorię {rating}"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -397,7 +400,9 @@
     "confirmAdult": "Potwierdzam, że mam ukończone 18 lat i chcę widzieć treści dla dorosłych.",
     "save": "Zapisz",
     "saved": "Zapisano.",
-    "error": "Nie udało się zapisać ustawień."
+    "error": "Nie udało się zapisać ustawień.",
+    "returnHint": "Ustawienia otwarte z formularza karty. Po zapisaniu wróć do tamtej karty przeglądarki - Twoja praca jest zachowana.",
+    "returnClose": "Zamknij i wróć do karty"
   },
   "CardBadges": {
     "private": "prywatna",
@@ -423,7 +428,13 @@
       "BIG": "Big Card",
       "SMALL": "Small Card"
     },
-    "nsfwWarning": "NSFW: tylko do tworzenia i roleplayu na lokalnym modelu LLM!"
+    "nsfwWarning": "NSFW: tylko do tworzenia i roleplayu na lokalnym modelu LLM!",
+    "notAllowed": "Nie masz uprawnień do zapisu karty {rating}. Włącz {rating} w ustawieniach konta.",
+    "notAllowedGuest": "Karty {rating} mogą zapisywać tylko zalogowani użytkownicy z włączonym {rating} w ustawieniach konta.",
+    "openSettings": "Otwórz ustawienia konta",
+    "openLogin": "Zaloguj się",
+    "keepProgress": "Otworzy się w nowej karcie przeglądarki. Po zmianie wróć tutaj - wpisane dane zostaną, a uprawnienia odświeżą się same.",
+    "mislabelWarning": "Uwaga: karta z treściami NSFW zapisana jako +18 albo Safe może zostać usunięta, a konto otrzymać ostrzeżenie lub blokadę."
   },
   "MyCards": {
     "title": "Moje karty",
@@ -471,7 +482,8 @@
       "import_too_large": "Plik jest za duży (maks. 5 MB).",
       "import_no_card": "W pliku nie ma karty postaci (brak Description).",
       "import_invalid": "Nie udało się odczytać karty z pliku.",
-      "generic": "Nie udało się zapisać karty. Spróbuj ponownie."
+      "generic": "Nie udało się zapisać karty. Spróbuj ponownie.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     }
   }
 }

@@ -6,7 +6,10 @@ import type { Locale } from "@/i18n/routing";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/viewer";
 
-export default async function SettingsPage({ params }: PageProps<"/[locale]/settings">) {
+export default async function SettingsPage({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/settings">) {
   const { locale } = await params;
   setRequestLocale(locale as Locale);
   const t = await getTranslations("Settings");
@@ -17,13 +20,15 @@ export default async function SettingsPage({ params }: PageProps<"/[locale]/sett
         <h1 className="font-heading text-2xl font-semibold">{t("title")}</h1>
       </header>
       <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
-        <Settings />
+        <Settings searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function Settings() {
+/** `?return=1`: otwarte z formularza karty w nowej karcie przeglądarki (przycisk powrotu). */
+async function Settings({ searchParams }: Pick<PageProps<"/[locale]/settings">, "searchParams">) {
+  const returnable = (await searchParams).return === "1";
   const [user, t, format] = await Promise.all([
     getCurrentUser(),
     getTranslations("Settings"),
@@ -56,6 +61,7 @@ async function Settings() {
         locale={user.locale}
         showAdult={user.showAdult}
         showNsfw={user.showNsfw}
+        returnable={returnable}
         confirmedAt={
           extra?.adultConfirmedAt
             ? format.dateTime(extra.adultConfirmedAt, { dateStyle: "medium" })

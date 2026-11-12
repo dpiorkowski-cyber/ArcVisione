@@ -81,7 +81,8 @@
       "not_found": "The selected card is not available.",
       "import_too_large": "The file is too large (max 5 MB).",
       "import_no_card": "The file has no character card (no Description).",
-      "import_invalid": "Could not read a card from the file."
+      "import_invalid": "Could not read a card from the file.",
+      "rating_not_allowed": "You are not allowed to use the selected card category."
     },
     "source": {
       "title": "Card source",
@@ -291,7 +292,8 @@
     "tags": "Tags (comma-separated)",
     "errors": {
       "expired": "Editing is no longer possible (24 h have passed or the card was deleted).",
-      "generic": "Could not save the changes."
+      "generic": "Could not save the changes.",
+      "rating_not_allowed": "You are not allowed to use the selected card category."
     },
     "visibility": "Visibility",
     "visibilityPublic": "Public",
@@ -309,7 +311,8 @@
     "expand": "Expand",
     "collapse": "Collapse",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "saveRating": "Save category {rating}"
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -397,7 +400,9 @@
     "confirmAdult": "I confirm that I am at least 18 years old and want to see adult content.",
     "save": "Save",
     "saved": "Saved.",
-    "error": "Could not save settings."
+    "error": "Could not save settings.",
+    "returnHint": "Settings opened from a card form. After saving, go back to that browser tab - your work is kept.",
+    "returnClose": "Close and return to the card"
   },
   "CardBadges": {
     "private": "private",
@@ -423,7 +428,13 @@
       "BIG": "Big Card",
       "SMALL": "Small Card"
     },
-    "nsfwWarning": "NSFW: only for creation and roleplay on a local LLM!"
+    "nsfwWarning": "NSFW: only for creation and roleplay on a local LLM!",
+    "notAllowed": "You are not allowed to save a {rating} card. Turn on {rating} in your account settings.",
+    "notAllowedGuest": "{rating} cards can only be saved by signed-in users who turned on {rating} in their account settings.",
+    "openSettings": "Open account settings",
+    "openLogin": "Sign in",
+    "keepProgress": "Opens in a new browser tab. Come back here afterwards - your input stays and permissions refresh automatically.",
+    "mislabelWarning": "Warning: a card with NSFW content saved as +18 or Safe may be removed, and the account may get a warning or a ban."
   },
   "MyCards": {
     "title": "My cards",
@@ -471,7 +482,8 @@
       "import_too_large": "The file is too large (max 5 MB).",
       "import_no_card": "The file contains no character card (no Description).",
       "import_invalid": "Could not read the card from the file.",
-      "generic": "Could not save the card. Please try again."
+      "generic": "Could not save the card. Please try again.",
+      "rating_not_allowed": "You are not allowed to use the selected card category."
     }
   }
 }

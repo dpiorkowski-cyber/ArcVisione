@@ -3,6 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import {
+  RatingPermissionNotice,
+  useRefreshOnFocus,
+} from "@/components/cards/rating-permission-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +17,7 @@ import {
   artStyles,
   cardRatings,
   cardSizes,
+  ratingAllowed,
   type ArtStyle,
   type CardRating,
   type CardSize,
@@ -26,6 +31,7 @@ import { CARD_LIMITS } from "@/lib/cards/schema";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 type FormError =
+  | "rating_not_allowed"
   | "invalid_input"
   | "rate_limited"
   | "image_too_large"
@@ -37,6 +43,7 @@ type FormError =
   | "generic";
 
 const knownErrors = new Set<string>([
+  "rating_not_allowed",
   "invalid_input",
   "rate_limited",
   "image_too_large",
@@ -92,7 +99,9 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const [error, setError] = useState<FormError | null>(null);
   const [imported, setImported] = useState<string | null>(null);
 
-  const allowedRatings = cardRatings.slice(0, cardRatings.indexOf(maxRating) + 1);
+  // Wszystkie kategorie do wyboru; niedozwolona = ostrzeżenie + link do ustawień, zapis zablokowany.
+  const allowed = ratingAllowed(rating, maxRating);
+  useRefreshOnFocus();
 
   // Podgląd obrazu: lokalny URL liczony z pliku, zwalniany przy zmianie.
   const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
@@ -151,7 +160,7 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
     }
   }
 
-  const canSave = name.trim() !== "" && description.trim() !== "" && busy === null;
+  const canSave = name.trim() !== "" && description.trim() !== "" && busy === null && allowed;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -303,10 +312,10 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           <select
             id={`${ids}-rating`}
             value={rating}
-            onChange={(e) => setRating(allowedRatings.find((r) => r === e.target.value) ?? "SAFE")}
+            onChange={(e) => setRating(cardRatings.find((r) => r === e.target.value) ?? "SAFE")}
             className={`${selectClass} ${ratingText[rating]}`}
           >
-            {allowedRatings.map((r) => (
+            {cardRatings.map((r) => (
               <option key={r} value={r}>
                 {c(`ratings.${r}`)}
               </option>
@@ -360,7 +369,8 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
         )}
       </div>
       {ownerKind === "guest" && <p className="text-xs text-muted-foreground">{t("guestHint")}</p>}
-      {rating === "NSFW" && <NsfwWarning />}
+      <RatingPermissionNotice rating={rating} maxRating={maxRating} guest={ownerKind === "guest"} />
+      {rating === "NSFW" && allowed && <NsfwWarning />}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { intimacyLevelSchema } from "@/lib/cards/rating";
+import { intimacyLevelSchema, ratingAllowed, ratingForIntimacy } from "@/lib/cards/rating";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
@@ -7,7 +7,7 @@ import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
-import { createSession, type SourceCard } from "@/lib/sessions/store";
+import { createSession, ownerMaxRating, type SourceCard } from "@/lib/sessions/store";
 import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
@@ -58,8 +58,14 @@ export async function POST(request: Request): Promise<Response> {
     if (p.requirement === "user_prompt" && !value) return apiError("invalid_input", 400);
   }
 
-  // Limit sesji dziennie dotyczy gości; zalogowani (konta akceptowane przez admina) bez limitu.
+  // Kategoria ponad uprawnienia = 403 (formularz pokazuje ostrzeżenie i link do ustawień).
+  // Uprawnienia wyłączone w trakcie sesji obniża dalej createSession / loadSession.
   const owner = await ensureOwner();
+  if (params.nsfw && !ratingAllowed(ratingForIntimacy(params.nsfw), ownerMaxRating(owner))) {
+    return apiError("rating_not_allowed", 403);
+  }
+
+  // Limit sesji dziennie dotyczy gości; zalogowani (konta akceptowane przez admina) bez limitu.
   if (owner.kind === "guest") {
     const allowed = await consumeRateLimit(
       ownerSubject(owner),
@@ -69,7 +75,6 @@ export async function POST(request: Request): Promise<Response> {
     if (!allowed) return apiError("rate_limited", 429);
   }
 
-  // nsfw=on od gościa / bez 18+ jest wymuszane na off w createSession (renderRecipe).
   const id = await createSession(owner, mode, params, source);
   return Response.json({ id }, { status: 201 });
 }

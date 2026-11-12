@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { artStyleSchema, cardRatingSchema, cardSizeSchema, minRating } from "@/lib/cards/rating";
+import {
+  artStyleSchema,
+  cardRatingSchema,
+  cardSizeSchema,
+  ratingAllowed,
+} from "@/lib/cards/rating";
 import { storedFieldsSchema } from "@/lib/cards/schema";
 import { cardVisibilitySchema, createCard } from "@/lib/cards/store";
 import { env } from "@/lib/env";
@@ -13,8 +18,8 @@ import { ownerMaxRating } from "@/lib/sessions/store";
 // Nowa karta bez czatu (Faza 4.1, krok 8): ręczny kreator albo import gotowej karty
 // z SillyTavern (pola odczytane wcześniej przez /api/cards/import). multipart/form-data:
 // `card` (JSON) + opcjonalny `image` (zawsze przez sharp: PNG bez metadanych, bez `chara`).
-// Gość: PUBLIC i SAFE, limit zapisów jak w kreatorze. Zalogowany: kategoria przycięta
-// do uprawnień (bez +18 -> SAFE, bez NSFW -> najwyżej +18).
+// Gość: PUBLIC i SAFE, limit zapisów jak w kreatorze. Kategoria ponad uprawnienia (gość / bez +18:
+// tylko Safe, bez NSFW: najwyżej +18) = 403 `rating_not_allowed`, bez cichego obniżania.
 
 const bodySchema = z.object({
   card: storedFieldsSchema,
@@ -51,6 +56,7 @@ export async function POST(request: Request): Promise<Response> {
   if (image && image.size > MAX_UPLOAD_BYTES) return imageError("too_large");
 
   const owner = await ensureOwner();
+  if (!ratingAllowed(rating, ownerMaxRating(owner))) return apiError("rating_not_allowed", 403);
   const config = env();
   if (owner.kind === "guest") {
     const allowed = await consumeRateLimit(
@@ -88,7 +94,7 @@ export async function POST(request: Request): Promise<Response> {
               kind: "user",
               userId: owner.userId,
               visibility,
-              rating: minRating(rating, ownerMaxRating(owner)),
+              rating,
             },
     },
     card,

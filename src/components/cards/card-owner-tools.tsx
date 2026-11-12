@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import { RatingPermissionNotice, useRefreshOnFocus } from "./rating-permission-notice";
 import {
   artStyleSchema,
   artStyles,
@@ -51,6 +52,11 @@ export function CardOwnerTools({ card }: { card: CardView }) {
   const [imagePrompt, setImagePrompt] = useState(card.imagePrompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kategoria wybrana ponad uprawnienia: nie zapisujemy, tylko pokazujemy ostrzeżenie
+  // z linkiem do ustawień (nowa karta); po powrocie uprawnienia odświeżają się same.
+  const [wantedRating, setWantedRating] = useState<CardRating | null>(null);
+  const maxRating: CardRating = card.canChange.rating.at(-1) ?? "SAFE";
+  useRefreshOnFocus();
 
   const until = card.guestEditUntil
     ? format.dateTime(new Date(card.guestEditUntil), { dateStyle: "medium", timeStyle: "short" })
@@ -71,7 +77,13 @@ export function CardOwnerTools({ card }: { card: CardView }) {
       const res = await fetch(input, init);
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(body.error === "not_found" ? t("errors.expired") : t("errors.generic"));
+        setError(
+          body.error === "not_found"
+            ? t("errors.expired")
+            : body.error === "rating_not_allowed"
+              ? t("errors.rating_not_allowed")
+              : t("errors.generic"),
+        );
         return false;
       }
       return true;
@@ -177,16 +189,22 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               </select>
             </div>
           )}
-          {card.canChange.rating && (
+          {card.canChange.rating.length > 0 && (
             <div className="flex items-center gap-2">
               <Label htmlFor={`${ids}-rating`}>{t("rating")}</Label>
               <select
                 id={`${ids}-rating`}
-                value={card.rating}
+                value={wantedRating ?? card.rating}
                 disabled={busy}
-                onChange={(e) =>
-                  void changeSettings({ rating: cardRatingSchema.parse(e.target.value) })
-                }
+                onChange={(e) => {
+                  const rating = cardRatingSchema.parse(e.target.value);
+                  if (rating === card.rating || card.canChange.rating.includes(rating)) {
+                    setWantedRating(null);
+                    if (rating !== card.rating) void changeSettings({ rating });
+                  } else {
+                    setWantedRating(rating);
+                  }
+                }}
                 className={selectClass}
               >
                 {cardRatings.map((r) => (
@@ -219,6 +237,27 @@ export function CardOwnerTools({ card }: { card: CardView }) {
             </select>
           </div>
         </div>
+      )}
+      {mode === "idle" && wantedRating && card.canChange.rating.includes(wantedRating) && (
+        // Uprawnienia włączone w ustawieniach (nowa karta), strona odświeżona: można zapisać.
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={busy}
+          onClick={() => {
+            void changeSettings({ rating: wantedRating });
+            setWantedRating(null);
+          }}
+        >
+          {t("saveRating", { rating: c(`ratings.${wantedRating}`) })}
+        </Button>
+      )}
+      {mode === "idle" && card.canChange.rating.length > 0 && (
+        <RatingPermissionNotice
+          rating={wantedRating ?? card.rating}
+          maxRating={maxRating}
+          guest={false}
+        />
       )}
 
       {mode === "confirmDelete" && (

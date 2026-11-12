@@ -103,16 +103,18 @@ export function isAuthor(viewer: Viewer, card: Pick<EditableCardFacts, "ownerId"
 /**
  * Zmiana ustawień karty (poza treścią). Widoczność: tylko karta przypisana do konta
  * (karta gościa zostaje PUBLIC - nikt poza autorem-gościem nie widziałby prywatnej).
- * Kategoria: autor może ją zmienić, admin może ją wymusić (także na karcie gościa).
- * Zaostrzenie kategorii zawsze jest bezpieczne, więc autor ma do wyboru wszystkie trzy.
+ * Kategoria: autor - tylko w granicach własnych uprawnień (bez NSFW nie oznaczy karty jako NSFW,
+ * musi najpierw włączyć NSFW w ustawieniach); admin - każdą (także na karcie gościa).
  */
 export function cardSettingsPermissions(
   viewer: Viewer,
   card: EditableCardFacts,
   now = new Date(),
-): { visibility: boolean; rating: boolean } {
+): { visibility: boolean; rating: CardRating[] } {
   if (viewer.kind !== "user" || !canEditCard(viewer, card, now)) {
-    return { visibility: false, rating: false };
+    return { visibility: false, rating: [] };
   }
-  return { visibility: card.ownerId !== null, rating: true };
+  const rating: CardRating[] =
+    viewer.role === "ADMIN" ? ["SAFE", "ADULT", "NSFW"] : allowedRatings(viewer);
+  return { visibility: card.ownerId !== null, rating };
 }

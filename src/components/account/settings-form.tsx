@@ -14,10 +14,18 @@ interface Props {
   showNsfw: boolean;
   /** Sformatowana data potwierdzenia pełnoletności albo null. */
   confirmedAt: string | null;
+  /** Otwarte z formularza karty (nowa karta przeglądarki): podpowiedź i przycisk powrotu. */
+  returnable?: boolean;
 }
 
 /** Ustawienia konta: język, +18 (z potwierdzeniem wieku) i osobno NSFW (wymaga +18). */
-export function SettingsForm({ locale, showAdult, showNsfw, confirmedAt }: Props) {
+export function SettingsForm({
+  locale,
+  showAdult,
+  showNsfw,
+  confirmedAt,
+  returnable = false,
+}: Props) {
   const t = useTranslations("Settings");
   const tLocale = useTranslations("LocaleSwitcher");
   const router = useRouter();
@@ -62,6 +70,9 @@ export function SettingsForm({ locale, showAdult, showNsfw, confirmedAt }: Props
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl border p-4">
+      {returnable && (
+        <p className="rounded-lg border border-primary/50 px-3 py-2 text-sm">{t("returnHint")}</p>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${ids}-locale`}>{t("language")}</Label>
         <select
@@ -136,9 +147,17 @@ export function SettingsForm({ locale, showAdult, showNsfw, confirmedAt }: Props
         </p>
       )}
 
-      <Button type="submit" disabled={!canSave || state === "pending"} className="self-start">
-        {t("save")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!canSave || state === "pending"}>
+          {t("save")}
+        </Button>
+        {returnable && (
+          // Karta otwarta skryptem (window.open) z formularza karty, więc można ją zamknąć.
+          <Button type="button" variant="outline" onClick={() => window.close()}>
+            {t("returnClose")}
+          </Button>
+        )}
+      </div>
     </form>
   );
 }
