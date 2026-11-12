@@ -122,7 +122,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 1 - Recipe Engine + czat z lokalnym LLM
 - [x] Faza 2 - Parser, edytor, eksport
 - [x] Faza 3 - Zapis kart i galeria
-- [ ] Faza 4 - Konta, akceptacja, karty prywatne, NSFW
+- [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [ ] Faza 5 - Własne połączenia API
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
