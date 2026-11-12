@@ -7,6 +7,8 @@ export const storedMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
   createdAt: z.string(),
+  /** Odpowiedź modelu przerwana przyciskiem Stop (fragment). */
+  interrupted: z.boolean().optional(),
 });
 export type StoredMessage = z.infer<typeof storedMessageSchema>;
 export const storedMessagesSchema = z.array(storedMessageSchema);
@@ -43,6 +45,8 @@ export type StreamEvent =
   | { type: "thinking" }
   | { type: "token"; text: string }
   | { type: "done"; message: StoredMessage; context: ContextUsageView; truncated: boolean }
+  /** Przerwane przyciskiem Stop; `message` = zapisany fragment (null, gdy nic nie powstało). */
+  | { type: "stopped"; message: StoredMessage | null; context: ContextUsageView }
   | { type: "error"; code: StreamErrorCode };
 
 export type StreamErrorCode = "timeout" | "provider" | "empty" | "internal";

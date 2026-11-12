@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CardPanel } from "@/components/cards/card-panel";
 import { SaveCardControls } from "@/components/cards/save-card-controls";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
@@ -22,16 +23,20 @@ type Tab = "chat" | "card";
 
 export function CreatorScreen({ session }: { session: SessionView }) {
   const t = useTranslations("Session");
-  const { messages, context, draft, phase, error, truncated, send } = useSessionStream({
-    sessionId: session.id,
-    initialMessages: session.messages,
-    initialContext: session.context,
-  });
+  const { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop } =
+    useSessionStream({
+      sessionId: session.id,
+      initialMessages: session.messages,
+      initialContext: session.context,
+    });
   const card = useCardDraft(session.id, session.draft, messages, {
     loneFirstMessage: session.mode === "first-message",
   });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
+  const [follow, setFollow] = useState(true);
+  const followId = useId();
+  const stopFollowing = useCallback(() => setFollow(false), []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoStarted = useRef(false);
 
@@ -49,6 +54,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     const content = text.trim();
     if (!content || busy) return;
     setInput("");
+    setFollow(true);
     const result = await send(content);
     if (!result?.ok && result?.rejected) setInput(content);
   }
@@ -69,7 +75,15 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-xl font-semibold">{session.recipeTitle}</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor={followId} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id={followId}
+              checked={follow}
+              onCheckedChange={(checked) => setFollow(checked === true)}
+            />
+            {t("follow")}
+          </label>
           <LlmStatusBadge />
           <Link href="/create" className="text-sm underline underline-offset-4">
             {t("newSession")}
@@ -114,17 +128,20 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             draft={draft}
             firstMessageLabel={session.mode === "first-message" ? t("card") : t("concept")}
             onUseAs={moveToCard}
+            follow={follow}
+            onUserScrollUp={stopFollowing}
           />
 
           <div className="flex min-h-6 flex-wrap items-center gap-2">
             <QueueBadge phase={phase} />
             {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
+            {stopped && <p className="text-sm text-amber-600">{t("stopped")}</p>}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {t(`errors.${error}`)}
               </p>
             )}
-            {!busy && awaitingReply && error && (
+            {!busy && awaitingReply && (error || stopped) && (
               <Button size="sm" variant="secondary" onClick={() => void send()}>
                 {t("retry")}
               </Button>
@@ -164,9 +181,21 @@ export function CreatorScreen({ session }: { session: SessionView }) {
                 rows={3}
                 className="flex-1"
               />
-              <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
-                {t("send")}
-              </Button>
+              <div className="flex flex-col gap-2">
+                {busy && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={stopping}
+                    onClick={() => void stop()}
+                  >
+                    {stopping ? t("stopping") : t("stop")}
+                  </Button>
+                )}
+                <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
+                  {t("send")}
+                </Button>
+              </div>
             </form>
           </div>
         </div>

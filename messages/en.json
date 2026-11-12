@@ -19,7 +19,7 @@
   },
   "HomePage": {
     "title": "ArcVisione",
-    "tagline": "An LLM-guided character card creator for SillyTavern.",
+    "tagline": "An LLM-guided character card creator for roleplay in SillyTavern.",
     "cta": "Create a card"
   },
   "NotFound": {
@@ -97,7 +97,12 @@
     "thinking": "The model is thinking…",
     "generating": "The model is writing…",
     "queue": "In queue: position {position}",
-    "truncated": "The reply was cut off by the length limit (max_tokens). Write “continue” to let the model finish.",
+    "truncated": "The reply was cut off by the length limit (max_tokens). Click “Continue” (or write “continue”) to let the model finish.",
+    "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it.",
+    "interrupted": "interrupted",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "follow": "Follow the text",
     "contextWarning": "The conversation uses about {percent}% of the model's context window. Once it fills up, the model starts losing earlier decisions.",
     "newSession": "New card",
     "errors": {

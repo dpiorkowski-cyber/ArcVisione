@@ -39,6 +39,8 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
   const [phase, setPhase] = useState<StreamPhase>({ kind: "idle" });
   const [error, setError] = useState<StreamErrorKey | null>(null);
   const [truncated, setTruncated] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(
@@ -48,6 +50,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
       abortRef.current = controller;
       setError(null);
       setTruncated(false);
+      setStopped(false);
       setDraft("");
       setPhase({ kind: "waiting" });
 
@@ -107,6 +110,15 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
                 setDraft("");
                 finished = true;
                 break;
+              case "stopped": {
+                const partial = event.message;
+                if (partial) setMessages((prev) => [...prev, partial]);
+                setContext(event.context);
+                setStopped(true);
+                setDraft("");
+                finished = true;
+                break;
+              }
               case "error":
                 setError(event.code);
                 setDraft("");
@@ -128,11 +140,25 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
         return { ok: false as const, rejected: false };
       } finally {
         abortRef.current = null;
+        setStopping(false);
         setPhase({ kind: "idle" });
       }
     },
     [sessionId],
   );
 
-  return { messages, context, draft, phase, error, truncated, send };
+  /** Stop: serwer przerywa generację, a strumień kończy się zdarzeniem `stopped`. */
+  const stop = useCallback(async () => {
+    if (!abortRef.current) return;
+    setStopping(true);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/stop`, { method: "POST" });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch {
+      // Awaryjnie: zerwanie połączenia też przerywa generację na serwerze.
+      abortRef.current?.abort();
+    }
+  }, [sessionId]);
+
+  return { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop };
 }

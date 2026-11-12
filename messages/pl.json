@@ -19,7 +19,7 @@
   },
   "HomePage": {
     "title": "ArcVisione",
-    "tagline": "Kreator kart postaci do SillyTavern prowadzony przez LLM.",
+    "tagline": "Kreator kart postaci do RolePlay'u w SillyTavern prowadzony przez LLM.",
     "cta": "Utwórz kartę"
   },
   "NotFound": {
@@ -97,7 +97,12 @@
     "thinking": "Model myśli…",
     "generating": "Model pisze…",
     "queue": "W kolejce: pozycja {position}",
-    "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Napisz „continue”, żeby model dokończył.",
+    "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Kliknij „Kontynuuj” (albo napisz „continue”), żeby model dokończył.",
+    "stopped": "Zatrzymano. Fragment odpowiedzi został zapisany – „Kontynuuj” pozwala go dokończyć.",
+    "interrupted": "przerwano",
+    "stop": "Stop",
+    "stopping": "Zatrzymywanie…",
+    "follow": "Podążaj za tekstem",
     "contextWarning": "Rozmowa zajmuje ok. {percent}% okna kontekstu modelu. Przy zapełnieniu model zacznie gubić wcześniejsze ustalenia.",
     "newSession": "Nowa karta",
     "errors": {

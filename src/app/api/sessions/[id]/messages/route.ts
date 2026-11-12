@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
 import { currentOwner } from "@/lib/sessions/access";
+import { beginGeneration, endGeneration } from "@/lib/sessions/generations";
 import {
   countUserMessages,
   loadSession,
@@ -15,14 +16,12 @@ import type { StoredMessage, StreamErrorCode, StreamEvent } from "@/lib/sessions
 
 // Wysyła wiadomość użytkownika (opcjonalnie) i strumieniuje odpowiedź modelu (SSE).
 // Bez `content`: odpowiedź na ostatnią wiadomość użytkownika (start sesji, ponowienie).
-// Odpowiedź zapisywana raz, po zakończeniu strumienia.
+// Odpowiedź zapisywana raz, po zakończeniu strumienia. Stop (POST .../stop) przerywa
+// generację: fragment odpowiedzi zostaje zapisany jako przerwany (`interrupted`).
 
 const bodySchema = z.object({
   content: z.string().trim().min(1).optional(),
 });
-
-const globalForLocks = globalThis as unknown as { sessionLocks?: Set<string> };
-const locks = (globalForLocks.sessionLocks ??= new Set<string>());
 
 export async function POST(
   request: Request,
@@ -45,7 +44,6 @@ export async function POST(
 
   const session = await loadSession(id, owner);
   if (!session) return apiError("not_found", 404);
-  if (locks.has(id)) return apiError("busy", 409);
 
   const messages = [...session.messages];
   if (content) {
@@ -57,13 +55,16 @@ export async function POST(
     return apiError("nothing_to_answer", 409);
   }
 
-  locks.add(id);
+  const generation = beginGeneration(id);
+  if (!generation) return apiError("busy", 409);
   try {
     if (content) await saveMessages(id, messages);
   } catch (error) {
-    locks.delete(id);
+    endGeneration(id, generation);
     throw error;
   }
+  // Przerwanie: klient się rozłączył albo użytkownik kliknął Stop.
+  const signal = AbortSignal.any([request.signal, generation.signal]);
 
   const system = systemPrompt(session);
   const encoder = new TextEncoder();
@@ -78,14 +79,18 @@ export async function POST(
         }
       };
 
+      let partial = "";
       try {
         const { text, truncated } = await streamChat({
           providerRef: "local",
           recipeKey: session.recipeKey,
           system,
           messages: toChatMessages(messages),
-          signal: request.signal,
-          onEvent: send,
+          signal,
+          onEvent: (event) => {
+            if (event.type === "token") partial += event.text;
+            send(event);
+          },
         });
         const reply: StoredMessage = {
           role: "assistant",
@@ -101,12 +106,31 @@ export async function POST(
           truncated,
         });
       } catch (error) {
-        if (!request.signal.aborted) {
+        if (signal.aborted) {
+          // Stop albo rozłączenie: zapisz fragment, żeby dało się go kontynuować.
+          let updated = messages;
+          let message: StoredMessage | null = null;
+          if (partial.trim()) {
+            message = {
+              role: "assistant",
+              content: partial,
+              createdAt: new Date().toISOString(),
+              interrupted: true,
+            };
+            updated = [...messages, message];
+            await saveMessages(id, updated).catch((e) =>
+              console.error("[sessions/messages] zapis fragmentu", e),
+            );
+          }
+          if (!request.signal.aborted) {
+            send({ type: "stopped", message, context: sessionContext(system, updated) });
+          }
+        } else {
           send({ type: "error", code: errorCode(error) });
           if (!(error instanceof GatewayError)) console.error("[sessions/messages]", error);
         }
       } finally {
-        locks.delete(id);
+        endGeneration(id, generation);
         try {
           controller.close();
         } catch {
