@@ -14,7 +14,7 @@ describe("tryb mock: fixture'y", () => {
     const first = mockReply("quick", "happy", 1);
     const second = mockReply("quick", "happy", 2);
     expect(first).not.toEqual(second);
-    expect(mockReply("quick", "happy", 7)).toEqual(second);
+    expect(mockReply("quick", "happy", 7)).toEqual(mockReply("quick", "happy", 3));
     expect(mockReply("quick", "happy", 0)).toEqual(first);
   });
 

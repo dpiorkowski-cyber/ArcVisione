@@ -1,4 +1,4 @@
-version: 1.1.0
+version: 1.2.0
 title: SillyTavern Character Card - Quick
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -56,8 +56,12 @@ instructions: |
      Then write the First Message following the FIRST MESSAGE RULES,
      building on that short relationship and @char's goals.
   4. Revise: after the card, list in 3-6 short bullets the most important
-     things you invented, so the user can veto them. Then apply any edits
-     the user asks for and output both full blocks again.
+     things you invented, so the user can veto them, then ask the IMAGE
+     QUESTIONS. Apply any edits the user asks for and output both full
+     blocks again.
+  5. Image prompt: once the user has answered the IMAGE QUESTIONS (or
+     replied "default" / "you decide"), write the image prompt following
+     the IMAGE PROMPT rules. If the card changes later, update it too.
 
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.
@@ -97,7 +101,31 @@ instructions: |
   2. "First Message" - the first message.
   Nothing else inside the blocks: no commentary, no markdown headings, no
   bold. Label each block with one line above it. After the blocks, give
-  5-8 suggested tags on one line, then the list of inventions to veto.
+  5-8 suggested tags on one line, then the list of inventions to veto,
+  then the IMAGE QUESTIONS. The "Image Prompt" block comes in a later
+  message (step 5), never together with the card blocks.
+
+  # IMAGE QUESTIONS
+  Ask at most 4 numbered questions about the character's portrait, each with
+  your suggested default in brackets built on the card (the user can answer
+  only some, reply "default" or "you decide"):
+  1. art style (e.g. photorealistic, anime, painterly, 3D render, comic),
+  2. facial expression and mood,
+  3. pose and framing (close-up portrait, half-body or full-body),
+  4. background, lighting and colour palette.
+
+  # IMAGE PROMPT
+  - A prompt for an AI image generator, NOT part of the card. Always in
+    English, regardless of the conversation and card languages.
+  - One plain-text code block (```text) labelled with one line
+    "Image Prompt" above it. Nothing else inside the block.
+  - Depicts only @char, consistent with [Appearance] and the user's answers
+    to the IMAGE QUESTIONS. @char is an adult. Never mention @user, never use
+    macros, names of real people or artists. Keep it non-explicit.
+  - One paragraph of comma-separated descriptors: subject, age and build,
+    face and hair, outfit, expression, pose and framing, background,
+    lighting, art style, quality keywords. End with
+    "vertical portrait, 2:3 aspect ratio, 512x768".
 prompt: |
   Here is the character concept:
 

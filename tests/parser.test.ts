@@ -257,3 +257,21 @@ describe("parser: karta Jadzi (PL) i dodatkowa prośba o prompt obrazu", () => {
     }
   });
 });
+
+describe("parser: scenariusz mock quick/happy z recipe 1.2.0", () => {
+  it("prompt obrazu z trzeciej odpowiedzi trafia do szkicu, karta zostaje", () => {
+    const read = (n: string) => fixture(`quick/happy/${n}.md`);
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: read("01") },
+      { role: "user", content: "you decide everything" },
+      { role: "assistant", content: read("02") },
+      { role: "user", content: "default" },
+      { role: "assistant", content: read("03") },
+    ]);
+    expect(draft.imagePrompt).toMatch(/^Half-body portrait/);
+    expect(draft.imagePrompt).toMatch(/512x768$/);
+    expect(draft.firstMessage).toMatch(/^The storm has finally exhausted itself/);
+    expect(draft.name).toBeTruthy();
+  });
+});
