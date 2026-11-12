@@ -1,0 +1,207 @@
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createIsolatedDatabase } from "./setup/isolated-db";
+
+// "Gotowe, gdy" Fazy 4: prawdziwe route handlery (strona karty = getVisibleCard, eksport,
+// obraz z wariantem blur, FM Builder, Moje karty) wołane jako gość, użytkownik bez 18+,
+// użytkownik z 18+ i inne konto. Sesje Better Auth są prawdziwe; next/headers podmieniony
+// tak, żeby zwracał nagłówki bieżącego "żądania".
+
+createIsolatedDatabase("routes");
+
+const ORIGIN = "http://localhost:3000";
+let current = new Headers();
+
+vi.mock("next/headers", () => ({
+  headers: async () => current,
+  cookies: async () => {
+    const jar = new Map<string, string>();
+    for (const part of (current.get("cookie") ?? "").split(";")) {
+      const eq = part.indexOf("=");
+      if (eq > 0) jar.set(part.slice(0, eq).trim(), decodeURIComponent(part.slice(eq + 1).trim()));
+    }
+    return {
+      get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
+      set: () => {},
+    };
+  },
+}));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: async () => {},
+}));
+
+type Who = "guest" | "minor" | "adult" | "author" | "other";
+const cookies: Partial<Record<Who, string>> = {};
+const ids: Record<string, string> = {};
+let db: typeof import("@/lib/db").db;
+
+async function signUpAndIn(username: string, showNsfw: boolean): Promise<string> {
+  const { handleAuthRequest } = await import("@/lib/auth/server");
+  const call = (path: string, body: unknown) =>
+    handleAuthRequest(
+      new Request(`${ORIGIN}/api/auth${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify(body),
+      }),
+    );
+  const email = `${username}@test.local`;
+  await call("/sign-up/email", { name: username, username, email, password: "password123" });
+  await db.user.update({ where: { email }, data: { status: "ACTIVE", showNsfw } });
+  const res = await call("/sign-in/email", { email, password: "password123" });
+  const setCookie = res.headers.get("set-cookie") ?? "";
+  const token = /av\.session_token=([^;]+)/.exec(setCookie)?.[1];
+  if (!token) throw new Error(`brak sesji dla ${username}`);
+  return `av.session_token=${token}`;
+}
+
+function as(who: Who) {
+  current = new Headers({ origin: ORIGIN, ...(cookies[who] ? { cookie: cookies[who] } : {}) });
+}
+
+beforeAll(async () => {
+  ({ db } = await import("@/lib/db"));
+  // Pierwsze konto zostaje adminem - zakładamy je osobno, żeby testowane konta były USER.
+  await signUpAndIn("root", false);
+  cookies.author = await signUpAndIn("author", false);
+  cookies.minor = await signUpAndIn("minor", false);
+  cookies.adult = await signUpAndIn("adult", true);
+  cookies.other = await signUpAndIn("other", true);
+
+  const author = await db.user.findUniqueOrThrow({ where: { username: "author" } });
+  const { imageStorage, newImageKey } = await import("@/lib/images/storage");
+  const png = await sharp({ create: { width: 512, height: 768, channels: 3, background: "#c33" } })
+    .png()
+    .toBuffer();
+  const card = async (name: string, data: Record<string, unknown>) => {
+    const imageKey = newImageKey();
+    await imageStorage().put(imageKey, png);
+    const row = await db.card.create({
+      data: {
+        ownerId: author.id,
+        visibility: "PUBLIC",
+        name,
+        searchName: name.toLowerCase(),
+        description: `${name} description`,
+        firstMessage: "hi",
+        imageKey,
+        ...data,
+      },
+    });
+    ids[name] = row.id;
+    ids[`${name}:image`] = imageKey;
+  };
+  await card("nsfw", { nsfw: true });
+  await card("private", { visibility: "PRIVATE" });
+  await card("public", {});
+});
+
+async function exportStatus(cardId: string, format: "png" | "json") {
+  const { GET } = await import("@/app/api/cards/[id]/export/route");
+  const res = await GET(new Request(`${ORIGIN}/api/cards/${cardId}/export?format=${format}`), {
+    params: Promise.resolve({ id: cardId }),
+  });
+  return res;
+}
+
+async function imageStatus(key: string, variant?: "blur") {
+  const { GET } = await import("@/app/api/images/[key]/route");
+  const url = `${ORIGIN}/api/images/${key}${variant ? "?variant=blur" : ""}`;
+  return (await GET(new Request(url), { params: Promise.resolve({ key }) })).status;
+}
+
+async function fmStart(cardId: string) {
+  const { POST } = await import("@/app/api/sessions/route");
+  return POST(
+    new Request(`${ORIGIN}/api/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ mode: "first-message", params: {}, sourceCardId: cardId }),
+    }),
+  );
+}
+
+async function viewerCard(cardId: string) {
+  const { getViewer } = await import("@/lib/viewer");
+  const { getVisibleCard } = await import("@/lib/cards/store");
+  return getVisibleCard(await getViewer(), cardId);
+}
+
+async function galleryIds() {
+  const { getViewer } = await import("@/lib/viewer");
+  const { listGallery } = await import("@/lib/cards/store");
+  return (await listGallery(await getViewer(), {})).items.map((i) => i.id);
+}
+
+describe("karta NSFW: gość i użytkownik bez 18+ nie dostają jej żadną drogą", () => {
+  for (const who of ["guest", "minor"] as const) {
+    it(`${who}: galeria, link, eksport PNG/JSON, obraz (też blur), FM Builder`, async () => {
+      as(who);
+      expect(await galleryIds()).not.toContain(ids.nsfw);
+      expect(await viewerCard(ids.nsfw!)).toBeNull();
+      expect((await exportStatus(ids.nsfw!, "png")).status).toBe(404);
+      expect((await exportStatus(ids.nsfw!, "json")).status).toBe(404);
+      expect(await imageStatus(ids["nsfw:image"]!)).toBe(404);
+      expect(await imageStatus(ids["nsfw:image"]!, "blur")).toBe(404);
+      expect((await fmStart(ids.nsfw!)).status).toBe(404);
+    });
+  }
+
+  it("użytkownik z 18+ dostaje kartę, eksport, obraz i rozmyty wariant; FM jako fork", async () => {
+    as("adult");
+    expect(await galleryIds()).toContain(ids.nsfw);
+    expect(await viewerCard(ids.nsfw!)).not.toBeNull();
+    const exported = await exportStatus(ids.nsfw!, "json");
+    expect(exported.status).toBe(200);
+    expect(((await exported.json()) as { data: { creator: string } }).data.creator).toBe("author");
+    expect(await imageStatus(ids["nsfw:image"]!)).toBe(200);
+    expect(await imageStatus(ids["nsfw:image"]!, "blur")).toBe(200);
+    expect((await fmStart(ids.nsfw!)).status).toBe(201);
+  });
+});
+
+describe("karta prywatna: niedostępna dla innego konta", () => {
+  for (const who of ["guest", "minor", "other"] as const) {
+    it(`${who}: link, eksport, obraz, FM Builder, galeria`, async () => {
+      as(who);
+      expect(await galleryIds()).not.toContain(ids.private);
+      expect(await viewerCard(ids.private!)).toBeNull();
+      expect((await exportStatus(ids.private!, "png")).status).toBe(404);
+      expect(await imageStatus(ids["private:image"]!)).toBe(404);
+      expect((await fmStart(ids.private!)).status).toBe(404);
+    });
+  }
+
+  it("autor: link, eksport, obraz, FM Builder i Moje karty", async () => {
+    as("author");
+    expect(await viewerCard(ids.private!)).not.toBeNull();
+    expect((await exportStatus(ids.private!, "png")).status).toBe(200);
+    expect(await imageStatus(ids["private:image"]!)).toBe(200);
+    expect((await fmStart(ids.private!)).status).toBe(201);
+    const { getViewer } = await import("@/lib/viewer");
+    const { listMyCards } = await import("@/lib/cards/store");
+    const mine = (await listMyCards(await getViewer())).map((c) => c.id);
+    expect(mine).toEqual(expect.arrayContaining([ids.private, ids.nsfw, ids.public]));
+  });
+});
+
+describe("konto zablokowane traci dostęp jak gość", () => {
+  it("po blokadzie sesja nie działa (karta NSFW i prywatna niedostępne)", async () => {
+    await db.user.update({ where: { username: "other" }, data: { status: "BLOCKED" } });
+    as("other");
+    expect(await viewerCard(ids.nsfw!)).toBeNull();
+    expect((await exportStatus(ids.nsfw!, "png")).status).toBe(404);
+  });
+});
+
+describe("gość z cookie bez sesji: publiczna karta SFW dostępna", () => {
+  it("link, eksport, obraz", async () => {
+    as("guest");
+    current.set("cookie", `av_guest=${randomUUID()}.forged`);
+    expect(await viewerCard(ids.public!)).not.toBeNull();
+    expect((await exportStatus(ids.public!, "png")).status).toBe(200);
+    expect(await imageStatus(ids["public:image"]!)).toBe(200);
+  });
+});

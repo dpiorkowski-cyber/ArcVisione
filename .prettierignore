@@ -9,3 +9,4 @@ docs
 CLAUDE.md
 AGENTS.md
 autopilot.yml
+tests/fixtures

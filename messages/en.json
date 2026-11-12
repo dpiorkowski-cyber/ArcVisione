@@ -5,7 +5,12 @@
   },
   "Header": {
     "home": "Gallery",
-    "create": "Create a card"
+    "create": "Create a card",
+    "login": "Log in",
+    "register": "Sign up",
+    "logout": "Log out",
+    "myCards": "My cards",
+    "admin": "Admin"
   },
   "LocaleSwitcher": {
     "label": "Language",
@@ -53,7 +58,9 @@
     "cardLanguage": "Card language",
     "nsfw": {
       "label": "Intimacy section (18+)",
-      "guestHint": "Available after signing in and enabling 18+ content in account settings."
+      "guestHint": "Available after signing in and enabling 18+ content in account settings.",
+      "noAdultHint": "Turn on 18+ content in your account settings to use this section.",
+      "adultHint": "A card created with this option will be flagged as NSFW."
     },
     "submit": "Start",
     "submitting": "Creating session…",
@@ -61,7 +68,20 @@
       "invalid_input": "Check the form fields.",
       "rate_limited": "Daily limit of new sessions reached. Try again tomorrow.",
       "forbidden_origin": "Request rejected: unknown site address.",
-      "generic": "Could not create the session. Try again."
+      "generic": "Could not create the session. Try again.",
+      "not_found": "The selected card is not available.",
+      "import_too_large": "The file is too large (max 5 MB).",
+      "import_no_card": "The file has no character card (no Description).",
+      "import_invalid": "Could not read a card from the file."
+    },
+    "source": {
+      "title": "Card source",
+      "myCards": "From my cards",
+      "none": "- paste the Description below -",
+      "selected": "Selected card: {name}.",
+      "clear": "Change",
+      "import": "Import a PNG / JSON file (SillyTavern)",
+      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork)."
     }
   },
   "Session": {
@@ -117,7 +137,11 @@
       "finish": "Finish",
       "youDecide": "You decide",
       "anotherVariant": "Another variant",
-      "moreTension": "More tension"
+      "moreTension": "More tension",
+      "tags": "Tags",
+      "imagePrompt": "Image prompt",
+      "next": "Next",
+      "continue": "Continue"
     }
   },
   "LlmStatus": {
@@ -126,7 +150,8 @@
     "offline": "Model unavailable",
     "busy": "Model busy (queue: {queue})",
     "modelMissing": "The configured model is not available on the server",
-    "checking": "Checking…"
+    "checking": "Checking…",
+    "mock": "mock"
   },
   "Card": {
     "title": "Card",
@@ -189,7 +214,19 @@
     "saveErrors": {
       "rate_limited": "Daily limit of saved cards reached.",
       "generic": "Could not save the card."
-    }
+    },
+    "visibility": "Visibility",
+    "visibilityPublic": "Public (in the gallery)",
+    "visibilityPrivate": "Private (only me)",
+    "nsfwFlagHint": "The creator ran with 18+ content: the card will be saved with an NSFW flag.",
+    "saveCardUser": "Save card",
+    "imagePrompt": "Image generation prompt",
+    "imagePromptPlaceholder": "The creator prepares it at the end of the conversation (512×768, in English).",
+    "imagePromptHint": "ArcVisione only: not included in the PNG/JSON file for SillyTavern.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "askTags": "Ask the model for tags",
+    "askImagePrompt": "Ask the model for an image prompt"
   },
   "Gallery": {
     "search": "Search",
@@ -230,6 +267,124 @@
     "errors": {
       "expired": "Editing is no longer possible (24 h have passed or the card was deleted).",
       "generic": "Could not save the changes."
+    },
+    "visibility": "Visibility",
+    "visibilityPublic": "Public",
+    "visibilityPrivate": "Private",
+    "nsfwFlag": "NSFW card (18+)",
+    "nsfwHidden": "This card is marked 18+. The image is blurred and the content is hidden.",
+    "nsfwReveal": "Reveal card",
+    "firstMessageBuilder": "First Message Builder",
+    "firstMessageBuilderOwn": "The new First Message will be saved to this card.",
+    "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork).",
+    "imagePrompt": "Image generation prompt",
+    "imagePromptHint": "Not part of the SillyTavern file.",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "Auth": {
+    "loginTitle": "Log in",
+    "loginSubtitle": "Log in to save private cards and use account settings.",
+    "registerTitle": "New account",
+    "registerSubtitle": "Your account becomes active once an administrator approves it.",
+    "username": "Username",
+    "usernameHint": "{min}-{max} characters: letters, digits, _ . -",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least {min} characters.",
+    "loginSubmit": "Log in",
+    "registerSubmit": "Sign up",
+    "submitting": "Sending…",
+    "noAccount": "No account yet?",
+    "registerLink": "Sign up",
+    "haveAccount": "Already have an account?",
+    "loginLink": "Log in",
+    "registeredPending": "Account created. It is waiting for administrator approval - try logging in later. Cards you created as a guest in this browser will then be attached to your account.",
+    "registeredAdmin": "Administrator account created (the first account in the app). You can log in now.",
+    "goToLogin": "Go to login",
+    "errors": {
+      "ACCOUNT_PENDING": "Your account is waiting for administrator approval.",
+      "ACCOUNT_REJECTED": "The registration of this account was rejected.",
+      "ACCOUNT_BLOCKED": "This account is blocked.",
+      "INVALID_EMAIL_OR_PASSWORD": "Invalid email or password.",
+      "USER_ALREADY_EXISTS": "An account with this email already exists.",
+      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "An account with this email already exists.",
+      "USERNAME_TAKEN": "This username is taken.",
+      "INVALID_USERNAME": "Invalid username.",
+      "TOO_MANY_REQUESTS": "Too many attempts. Try again in a moment.",
+      "invalid_input": "Check the form fields.",
+      "generic": "Something went wrong. Please try again."
     }
+  },
+  "AdminUsers": {
+    "title": "User accounts",
+    "subtitle": "Approve new accounts, block users and create password reset links.",
+    "pendingCount": "{count, plural, =0 {No accounts waiting for approval.} one {# account is waiting for approval.} other {# accounts are waiting for approval.}}",
+    "username": "Username",
+    "email": "Email",
+    "created": "Created",
+    "status": "Status",
+    "actions": "Actions",
+    "adminRole": "admin",
+    "statuses": {
+      "PENDING": "pending",
+      "ACTIVE": "active",
+      "REJECTED": "rejected",
+      "BLOCKED": "blocked"
+    },
+    "actionLabels": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "block": "Block",
+      "unblock": "Unblock"
+    },
+    "resetLink": "Password reset link",
+    "resetLinkHint": "One-time link valid for 24 h. Send it to the user outside the app.",
+    "error": "The action failed."
+  },
+  "ResetPassword": {
+    "title": "New password",
+    "subtitle": "Set a new password for your account. The link works only once.",
+    "newPassword": "New password",
+    "hint": "At least {min} characters.",
+    "submit": "Save password",
+    "done": "Password changed. All existing sessions have been logged out.",
+    "goToLogin": "Go to login",
+    "error": "The link is invalid or expired, or the password is too short.",
+    "missingToken": "The link has no token. Ask the administrator for a new link."
+  },
+  "Settings": {
+    "title": "Account settings",
+    "loginRequired": "Settings are available after logging in.",
+    "loginLink": "Log in",
+    "username": "Username",
+    "email": "Email",
+    "language": "Interface language",
+    "showNsfw": "Show 18+ content",
+    "showNsfwHint": "NSFW cards in the gallery and the creator with adult content. Cards are blurred by default and revealed on click.",
+    "confirmedAt": "Age confirmed: {date}",
+    "confirmAdult": "I confirm that I am at least 18 years old and want to see adult content.",
+    "save": "Save",
+    "saved": "Saved.",
+    "error": "Could not save settings."
+  },
+  "CardBadges": {
+    "private": "private",
+    "nsfw": "18+"
+  },
+  "MyCards": {
+    "title": "My cards",
+    "subtitle": "Your public and private cards. Edit, delete and change visibility on the card page.",
+    "create": "Create a card",
+    "empty": "You have no cards yet.",
+    "loginRequired": "This page is available after logging in.",
+    "loginLink": "Log in"
+  },
+  "Theme": {
+    "label": "Theme",
+    "dark": "Dark theme",
+    "light": "Light theme"
   }
 }

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { CardPanel } from "@/components/cards/card-panel";
+import { SaveCardControls } from "@/components/cards/save-card-controls";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,7 +27,9 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     initialMessages: session.messages,
     initialContext: session.context,
   });
-  const card = useCardDraft(session.id, session.draft, messages);
+  const card = useCardDraft(session.id, session.draft, messages, {
+    loneFirstMessage: session.mode === "first-message",
+  });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -73,6 +76,13 @@ export function CreatorScreen({ session }: { session: SessionView }) {
           </Link>
         </div>
       </div>
+
+      <SaveCardControls
+        sessionId={session.id}
+        draft={card.draft}
+        ownerKind={session.ownerKind}
+        nsfw={session.nsfw}
+      />
 
       <div role="tablist" className="flex gap-1 lg:hidden">
         {(["chat", "card"] as const).map((id) => (
@@ -174,6 +184,12 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             onEdit={card.edit}
             onAccept={card.accept}
             onImage={card.setImageKey}
+            commands={session.activities}
+            commandsDisabled={busy || awaitingReply}
+            onCommand={(command) => {
+              setTab("chat");
+              void submit(command);
+            }}
           />
         </aside>
       </div>

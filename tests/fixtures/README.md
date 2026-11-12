@@ -20,3 +20,16 @@ Odstępstwa od formatu z recipe widoczne w `quick-final-card-*` (parser musi je 
 - komentarz modelu przed blokami w innym języku (pl) niż karta (en).
 
 Brakuje jeszcze: karty bez ucięcia, linii `Status:` z pełnego kreatora, odpowiedzi First Message Buildera z blokiem.
+
+## Scenariusze trybu mock
+
+`LOCAL_LLM_MODE=mock` (`src/lib/llm/mock.ts`) odtwarza `<recipeKey>/<scenariusz>/01.md, 02.md, ...`,
+jedną odpowiedź na każdą wiadomość użytkownika (po ostatniej powtarza ostatnią).
+Scenariusz wybiera `MOCK_SCENARIO`. Pliki to surowe odpowiedzi - poza Prettierem.
+
+| Katalog                       | Opis                                                                  |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `quick/happy`                 | runda pytań (prawdziwa odpowiedź Orion), potem ręcznie napisana karta |
+| `quick/broken-format`         | jw., ale karta bez bloków ```text i z literalnymi `@user`             |
+| `builder/happy`               | ręcznie: pytania z linią `Status:`, potem szkic Description           |
+| `first-message/happy`         | ręcznie: analiza A/B/C, potem blok First Message                      |

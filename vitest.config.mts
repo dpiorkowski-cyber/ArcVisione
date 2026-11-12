@@ -1,10 +1,10 @@
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 // Testy integracyjne używają osobnej, tymczasowej bazy SQLite (tworzonej od zera
-// z migracji w tests/setup/db.ts), nigdy data/arcvisione.db.
-const testDir = path.join(tmpdir(), "arcvisione-test");
+// z migracji w tests/setup/db.ts), nigdy data/arcvisione.db. Katalog w projekcie
+// (data/ jest w .gitignore), nie w systemowym temp.
+const testDir = path.join(import.meta.dirname, "data", "tmp", "test");
 
 export default defineConfig({
   resolve: {
@@ -14,6 +14,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     globalSetup: ["tests/setup/db.ts"],
+    // Jedna baza SQLite = jeden zapisujący naraz; równoległe pliki testowe powodowały
+    // sporadyczne "Operation has timed out". Testy i tak trwają kilka sekund.
+    fileParallelism: false,
     env: {
       DATABASE_URL: `file:${path.join(testDir, "test.db").replaceAll("\\", "/")}`,
       STORAGE_DIR: path.join(testDir, "images"),

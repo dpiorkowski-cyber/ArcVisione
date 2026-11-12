@@ -119,3 +119,13 @@ describe("przetwarzanie obrazu", () => {
     );
   });
 });
+
+describe("prompt obrazu nie trafia do eksportu SillyTavern", () => {
+  it("cardFieldsSchema odrzuca imagePrompt, więc V2 go nie zawiera", async () => {
+    const { cardFieldsSchema } = await import("@/lib/cards/schema");
+    const fields = cardFieldsSchema.parse({ ...card, imagePrompt: "SECRET IMAGE PROMPT" });
+    expect(fields).not.toHaveProperty("imagePrompt");
+    const json = JSON.stringify(buildCardV2(fields, meta));
+    expect(json).not.toContain("SECRET IMAGE PROMPT");
+  });
+});

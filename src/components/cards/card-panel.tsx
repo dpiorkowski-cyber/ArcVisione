@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "@/i18n/navigation";
+import { CopyButton } from "./copy-button";
 import { lintCard } from "@/lib/cards/draft";
 import {
   CARD_LIMITS,
   type CardDraft,
   type CardFields,
+  type DraftFields,
   type EditableField,
 } from "@/lib/cards/schema";
 import { estimateTokens } from "@/lib/llm/tokens";
@@ -21,9 +22,16 @@ interface Props {
   sessionId: string;
   draft: CardDraft;
   saveState: SaveState;
-  onEdit: <F extends EditableField>(field: F, value: CardFields[F]) => void;
+  onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
   onImage: (imageKey: string) => void;
+  /**
+   * Komendy recipe dostępne w tej sesji (activities). Jeśli recipe ma „tags” / „image prompt”,
+   * przy pustym polu pokazujemy przycisk, który wysyła tę komendę do modelu.
+   */
+  commands?: readonly string[];
+  commandsDisabled?: boolean;
+  onCommand?: (command: string) => void;
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -38,7 +46,17 @@ function splitTags(raw: string): string[] {
 }
 
 /** Edytor karty obok czatu. Edytor, nie czat, jest źródłem prawdy dla eksportu. */
-export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onImage }: Props) {
+export function CardPanel({
+  sessionId,
+  draft,
+  saveState,
+  onEdit,
+  onAccept,
+  onImage,
+  commands = [],
+  commandsDisabled = false,
+  onCommand,
+}: Props) {
   const t = useTranslations("Card");
   const ids = useId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -47,9 +65,6 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
   const [exporting, setExporting] = useState<"png" | "json" | null>(null);
   const [exportError, setExportError] = useState(false);
   const [tagsRaw, setTagsRaw] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
-  const router = useRouter();
 
   const fields: CardFields = {
     name: draft.name,
@@ -110,27 +125,21 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
     }
   }
 
-  async function saveCard() {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/sessions/${sessionId}/card`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card: fields }),
-      });
-      if (!res.ok) {
-        setSaveError(res.status === 429 ? "rate_limited" : "generic");
-        setSaving(false);
-        return;
-      }
-      const { id } = (await res.json()) as { id: string };
-      router.push(`/cards/${id}`);
-    } catch {
-      setSaveError("generic");
-      setSaving(false);
-    }
-  }
+  // Komenda z recipe idzie do modelu w oryginale; tłumaczona jest tylko etykieta przycisku.
+  const askButton = (command: string, show: boolean, label: string) =>
+    show &&
+    onCommand &&
+    commands.includes(command) && (
+      <Button
+        size="xs"
+        variant="outline"
+        className="self-start"
+        disabled={commandsDisabled}
+        onClick={() => onCommand(command)}
+      >
+        {label}
+      </Button>
+    );
 
   const pendingNotice = (field: EditableField) =>
     draft.pending[field] !== undefined && (
@@ -246,6 +255,26 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
           onBlur={() => setTagsRaw(null)}
         />
         {pendingNotice("tags")}
+        {askButton("tags", draft.tags.length === 0, t("askTags"))}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>
+          <CopyButton text={draft.imagePrompt} label={t("copy")} copiedLabel={t("copied")} />
+        </div>
+        <Textarea
+          id={`${ids}-image-prompt`}
+          value={draft.imagePrompt}
+          maxLength={CARD_LIMITS.imagePrompt}
+          rows={4}
+          placeholder={t("imagePromptPlaceholder")}
+          className="font-mono text-xs"
+          onChange={(e) => onEdit("imagePrompt", e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
+        {pendingNotice("imagePrompt")}
+        {askButton("image prompt", !draft.imagePrompt.trim(), t("askImagePrompt"))}
       </div>
 
       {(draft.warnings.length > 0 || issues.length > 0) && (
@@ -282,23 +311,6 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
         {exportError && (
           <p role="alert" className="text-xs text-destructive">
             {t("exportError")}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2 border-t pt-3">
-        <Button
-          variant="secondary"
-          disabled={!canExport || saving}
-          onClick={() => void saveCard()}
-          className="self-start"
-        >
-          {saving ? t("saving") : t("saveCard")}
-        </Button>
-        <p className="text-xs text-muted-foreground">{t("saveHintGuest")}</p>
-        {saveError && (
-          <p role="alert" className="text-xs text-destructive">
-            {t(`saveErrors.${saveError}`)}
           </p>
         )}
       </div>

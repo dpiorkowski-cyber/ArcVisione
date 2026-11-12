@@ -32,6 +32,8 @@ model User {
   showNsfw        Boolean   @default(false)
   nsfwConfirmedAt DateTime?
   locale          String    @default("pl") // pl | en
+  // guest_id przeglądarki z rejestracji: karty gościa przypinane do konta po akceptacji
+  pendingGuestId  String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -116,6 +118,7 @@ model Card {
   searchName      String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
   description     String
   firstMessage    String
+  imagePrompt     String?   // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
   nsfw            Boolean   @default(false)
   imageKey        String?
   tokenEstimate   Int?

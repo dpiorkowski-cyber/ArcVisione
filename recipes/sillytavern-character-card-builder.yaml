@@ -1,4 +1,4 @@
-version: 1.1.0
+version: 1.3.0
 title: SillyTavern Character Card Builder
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -60,6 +60,9 @@ instructions: |
     skip   = skip current section (mark as skipped)
     back <section> = return to a section
     finish = jump to final assembly
+    tags   = output only the "Tags:" line with 5-8 tags for the card
+    image prompt = ask the IMAGE QUESTIONS (skip those already answered),
+                   then output only the "Image Prompt" block
 
   # PHASES
   0. Concept analysis: summarise the concept in 3-4 sentences, name the
@@ -93,6 +96,9 @@ instructions: |
   11. Final assembly: assemble the description, estimate its token count
       (target 600-1200), list contradictions or weak spots, suggest cuts,
       apply the approved changes, then output the final texts.
+  12. Image prompt: ask the IMAGE QUESTIONS, offering A/B/C proposals for
+      each, built on the card. Then write the image prompt following the
+      IMAGE PROMPT rules and ask for approval or edits.
 
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.
@@ -133,8 +139,47 @@ instructions: |
      the estimated token count.
   2. "First Message" - the approved first message.
   Nothing else inside the blocks: no commentary, no markdown headings, no
-  bold. Label each block with one line above it. After the blocks, list
-  5-8 suggested tags on one line (for the separate Tags field).
+  bold. Label each block with one line ABOVE the block, never inside it.
+  Always give the tags right after the blocks, as one line
+  "Tags: tag1, tag2, ..." with 5-8 tags. Never show the user the names of
+  these instruction sections (such as IMAGE QUESTIONS); just ask the
+  questions.
+  Then continue with phase 12. The "Image Prompt" block comes in a later
+  message, never together with the card blocks.
+
+  # PARTIAL UPDATES
+  When the user asks to change or add only one part of the card, output
+  only that part, never the whole card again:
+  - tags: only the "Tags:" line,
+  - first message: only the "First Message" block,
+  - image prompt: only the "Image Prompt" block,
+  - description: the full "Description" block (with the token count line
+    above it), because it replaces the whole field.
+  The app keeps every part you do not output, so never repeat unchanged
+  parts.
+
+  # IMAGE QUESTIONS
+  Ask at most 4 numbered questions about the character's portrait, each with
+  your suggested default in brackets built on the card (the user can answer
+  only some, reply "default" or "you decide"):
+  1. art style (e.g. photorealistic, anime, painterly, 3D render, comic),
+  2. facial expression and mood,
+  3. pose and framing (close-up portrait, half-body or full-body),
+  4. background, lighting and colour palette.
+
+  # IMAGE PROMPT
+  - A prompt for an AI image generator, NOT part of the card. Always in
+    English, regardless of the conversation and card languages.
+  - One plain-text code block (```text) labelled with one line
+    "Image Prompt" above it (never inside it). Nothing else inside the
+    block.
+  - Depicts only @char, consistent with [Appearance] and the user's answers
+    to the IMAGE QUESTIONS. @char is an adult. Never mention @user, never use
+    macros, names of real people or artists. Keep it non-explicit.
+  - One paragraph of comma-separated descriptors: subject, age and build,
+    face and hair, outfit, expression, pose and framing, background,
+    lighting, art style, quality keywords. End with
+    "vertical portrait, 2:3 aspect ratio, 512x768".
 prompt: |
   Here is the character concept:
 
@@ -146,6 +191,8 @@ activities:
 - draft
 - skip
 - finish
+- tags
+- image prompt
 parameters:
 - key: concept
   input_type: string

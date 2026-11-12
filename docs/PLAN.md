@@ -136,6 +136,11 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 - Serwery LLM w tailnecie jako provider (tylko admin).
 - Edycja recipe z panelu admina.
 - Kilka obrazów domyślnych / monogram.
+- Ręczny test na Lemonade szybkiego kreatora 1.4.0 (odłożony przez autora 2026-11-12):
+  pytania o obraz w rundzie 1; karta w 3 krótkich odpowiedziach przez „Dalej” (Description,
+  First Message, tagi + prompt obrazu); nic nie ucięte, a gdy jednak - „Kontynuuj” dopisuje
+  od ostatniego słowa zamiast zaczynać od nowa; tagi i prompt obrazu same w karcie; karta
+  ~30% krótsza niż wcześniej.
 
 ---
 

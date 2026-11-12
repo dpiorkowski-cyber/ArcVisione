@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,6 +37,7 @@ export function CardOwnerTools({ card }: { card: CardView }) {
   const [description, setDescription] = useState(card.description);
   const [firstMessage, setFirstMessage] = useState(card.firstMessage);
   const [tags, setTags] = useState(card.tags.join(", "));
+  const [imagePrompt, setImagePrompt] = useState(card.imagePrompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,7 +76,9 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     const ok = await call(`/api/cards/${card.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card: { name, description, firstMessage, tags: splitTags(tags) } }),
+      body: JSON.stringify({
+        card: { name, description, firstMessage, tags: splitTags(tags), imagePrompt },
+      }),
     });
     if (ok) {
       setMode("idle");
@@ -82,9 +86,18 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     }
   }
 
+  async function changeSettings(settings: { visibility?: "PUBLIC" | "PRIVATE"; nsfw?: boolean }) {
+    const ok = await call(`/api/cards/${card.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    if (ok) router.refresh();
+  }
+
   async function remove() {
     const ok = await call(`/api/cards/${card.id}`, { method: "DELETE" });
-    if (ok) router.push("/");
+    if (ok) router.push(card.canChange.visibility ? "/me/cards" : "/");
   }
 
   async function upload(file: File) {
@@ -128,6 +141,41 @@ export function CardOwnerTools({ card }: { card: CardView }) {
         </div>
       )}
 
+      {mode === "idle" && (card.canChange.visibility || card.canChange.nsfw) && (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          {card.canChange.visibility && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
+              <select
+                id={`${ids}-visibility`}
+                value={card.visibility}
+                disabled={busy}
+                onChange={(e) =>
+                  void changeSettings({
+                    visibility: e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC",
+                  })
+                }
+                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
+              >
+                <option value="PUBLIC">{t("visibilityPublic")}</option>
+                <option value="PRIVATE">{t("visibilityPrivate")}</option>
+              </select>
+            </div>
+          )}
+          {card.canChange.nsfw && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id={`${ids}-nsfw`}
+                checked={card.nsfw}
+                disabled={busy}
+                onCheckedChange={(checked) => void changeSettings({ nsfw: checked === true })}
+              />
+              <Label htmlFor={`${ids}-nsfw`}>{t("nsfwFlag")}</Label>
+            </div>
+          )}
+        </div>
+      )}
+
       {mode === "confirmDelete" && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm">{t("confirmDelete")}</span>
@@ -158,15 +206,10 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
+          {/* Kolejność jak na stronie karty: tagi, Description, First Message, prompt obrazu. */}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
-            <Textarea
-              id={`${ids}-first`}
-              value={firstMessage}
-              rows={8}
-              maxLength={CARD_LIMITS.firstMessage}
-              onChange={(e) => setFirstMessage(e.target.value)}
-            />
+            <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
+            <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
@@ -181,8 +224,25 @@ export function CardOwnerTools({ card }: { card: CardView }) {
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
-            <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
+            <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
+            <Textarea
+              id={`${ids}-first`}
+              value={firstMessage}
+              rows={8}
+              maxLength={CARD_LIMITS.firstMessage}
+              onChange={(e) => setFirstMessage(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>
+            <Textarea
+              id={`${ids}-image-prompt`}
+              value={imagePrompt}
+              rows={4}
+              className="font-mono text-xs"
+              maxLength={CARD_LIMITS.imagePrompt}
+              onChange={(e) => setImagePrompt(e.target.value)}
+            />
           </div>
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={busy || !name.trim() || !description.trim()}>

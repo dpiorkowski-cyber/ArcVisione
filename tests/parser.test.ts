@@ -189,3 +189,189 @@ describe("szkic karty", () => {
     ]);
   });
 });
+
+describe("parser: karta Jadzi (PL) i dodatkowa prośba o prompt obrazu", () => {
+  const card = fixture("quick-final-card-pl-token-line.pl.txt");
+  const imageReply = fixture("quick-followup-image-prompt.pl.txt");
+
+  it("usuwa polską linię z liczbą tokenów z Description i zapamiętuje liczbę", () => {
+    const parsed = parseAssistantMessage(card);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/token/i);
+    expect(parsed.tokenEstimate).toBe(950);
+  });
+
+  it("czyta tagi z etykiety w osobnej linii i z backticków", () => {
+    const parsed = parseAssistantMessage(card);
+    expect(parsed.tags).toEqual([
+      "polski archetyp",
+      "rodzina",
+      "babcia",
+      "nostalgia",
+      "komedia",
+      "życie codzienne",
+      "warm personality",
+      "Slice of Life",
+    ]);
+  });
+
+  it("bloki bez etykiety w odpowiedzi bez Description nie nadpisują First Message", () => {
+    const parsed = parseAssistantMessage(imageReply, card);
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("cały przebieg: First Message z karty zostaje po odpowiedzi z promptami", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: card },
+      { role: "user", content: "przygotuj prompt do obrazu" },
+      { role: "assistant", content: imageReply },
+    ]);
+    expect(draft.firstMessage).toMatch(/^Drzwi|^[A-ZŻŹĆŁŚ"]/);
+    expect(draft.firstMessage).not.toMatch(/^Portrait of/);
+    expect(draft.description).not.toMatch(/token/i);
+  });
+
+  it("FM Builder: blok bez etykiety może być samodzielnym First Message", () => {
+    const parsed = parseAssistantMessage("Proszę:\n```text\nHello {{user}}.\n```", undefined, {
+      loneFirstMessage: true,
+    });
+    expect(parsed.firstMessage).toBe("Hello {{user}}.");
+  });
+
+  it("blok z etykietą Image Prompt trafia do imagePrompt, nie do First Message", () => {
+    const parsed = parseAssistantMessage(
+      "Image Prompt\n```text\nPortrait of an old lady, 2:3, 512x768\n```",
+    );
+    expect(parsed.imagePrompt).toBe("Portrait of an old lady, 2:3, 512x768");
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("linie tokenów w innych wariantach", () => {
+    for (const line of ["~850 tokens", "Estimated tokens: 1,050", "**Token count:** ~700"]) {
+      const parsed = parseAssistantMessage(
+        `Description\n\`\`\`text\n${line}\n[Overview]\nX\n\`\`\``,
+      );
+      expect(parsed.description).toBe("[Overview]\nX");
+    }
+  });
+});
+
+describe("parser: scenariusz mock quick/happy z recipe 1.4.0 (karta w trzech częściach)", () => {
+  it("Description, potem First Message, potem tagi i prompt obrazu składają się w kartę", () => {
+    const read = (n: string) => fixture(`quick/happy/${n}.md`);
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: read("01") },
+      { role: "user", content: "you decide everything" },
+      { role: "assistant", content: read("02") },
+      { role: "user", content: "next" },
+      { role: "assistant", content: read("03") },
+      { role: "user", content: "next" },
+      { role: "assistant", content: read("04") },
+    ]);
+    expect(draft.description).toMatch(/^\[Basic Info\]/);
+    expect(draft.tags.length).toBeGreaterThanOrEqual(5);
+    expect(draft.imagePrompt).toMatch(/^Half-body portrait/);
+    expect(draft.imagePrompt).toMatch(/512x768$/);
+    expect(draft.firstMessage).toMatch(/^The storm has finally exhausted itself/);
+    expect(draft.name).toBeTruthy();
+  });
+});
+
+describe("parser: aktualizacje częściowe (karta Doroty, recipe 1.3.0)", () => {
+  it("etykieta „Image Prompt” wewnątrz bloku: blok rozpoznany, etykieta wycięta", () => {
+    const parsed = parseAssistantMessage(fixture("quick-image-prompt-label-inside.en.txt"));
+    expect(parsed.imagePrompt).toMatch(/^Close-up portrait of a warm/);
+    expect(parsed.imagePrompt).not.toMatch(/Image Prompt/);
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("karta bez tagów: Description i First Message są, tagów brak", () => {
+    const parsed = parseAssistantMessage(fixture("quick-final-card-no-tags.en.txt"));
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.firstMessage).toBeDefined();
+    expect(parsed.tags).toBeUndefined();
+  });
+
+  it("odpowiedź z samą linią „Tags:” (komenda „tags”) uzupełnia tylko tagi", () => {
+    const parsed = parseAssistantMessage("Tags: florist, cozy, slice of life, warm, Polish");
+    expect(parsed.tags).toEqual(["florist", "cozy", "slice of life", "warm", "Polish"]);
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("zwykłe zdanie z przecinkami bez etykiety i bez karty nie jest tagami", () => {
+    expect(parseAssistantMessage("Warm, kind, patient, attentive person.").tags).toBeUndefined();
+  });
+
+  it("etykieta Description w pierwszej linii bloku z licznikiem tokenów pod nią", () => {
+    const parsed = parseAssistantMessage(
+      "```text\nDescription\nEstimated tokens: ~500\n[Overview]\nX\n```",
+    );
+    expect(parsed.description).toBe("[Overview]\nX");
+    expect(parsed.tokenEstimate).toBe(500);
+  });
+
+  it("cały przebieg Doroty: prompt i tagi trafiają do szkicu bez przepisywania karty", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("quick-final-card-no-tags.en.txt") },
+      { role: "user", content: "1. realistic" },
+      { role: "assistant", content: fixture("quick-image-prompt-label-inside.en.txt") },
+      { role: "user", content: "tags" },
+      { role: "assistant", content: "Tags: florist, cozy, slice of life, warm, Polish" },
+    ]);
+    expect(draft.imagePrompt).toMatch(/^Close-up portrait/);
+    expect(draft.tags).toHaveLength(5);
+    expect(draft.description).toMatch(/^\[Overview\]/);
+  });
+});
+
+describe("parser: ucięcie i „continue” (karta „Pani Zbigniewa”)", () => {
+  const truncated = fixture("quick-truncated-18k.en.txt");
+  const restart = fixture("quick-continue-restart.en.txt");
+
+  it("ucięta odpowiedź: Description z ostrzeżeniem truncated", () => {
+    const parsed = parseAssistantMessage(truncated);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.warnings).toContain("truncated");
+  });
+
+  it("model zaczął od nowa: pełny Description zastępuje ucięty, blok „Description:” z prozą to First Message", () => {
+    const parsed = parseAssistantMessage(restart, truncated);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/Token count/);
+    expect(parsed.tokenEstimate).toBe(1150);
+    expect(parsed.firstMessage).toMatch(/^The morning bell above the door/);
+    expect(parsed.firstMessage).not.toMatch(/^Description/);
+    expect(parsed.tags?.length).toBeGreaterThan(3);
+  });
+
+  it("First Message z etykietą „First Message:” wewnątrz bloku", () => {
+    const parsed = parseAssistantMessage(fixture("quick-first-message-label-inside.en.txt"));
+    expect(parsed.firstMessage).toMatch(/^The morning bell/);
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("kontynuacja w środku zdania dokleja się do uciętego Description", () => {
+    const cut = "Description\n```text\n[Overview]\nAnna is a baker who\n";
+    const parsed = parseAssistantMessage(
+      "```text\nloves bread.\n[Speech]\nShort sentences.\n```\n\nFirst Message\n```text\nHi.\n```",
+      cut,
+    );
+    expect(parsed.description).toBe(
+      "[Overview]\nAnna is a baker who loves bread.\n[Speech]\nShort sentences.",
+    );
+    expect(parsed.firstMessage).toBe("Hi.");
+    expect(parsed.warnings).toContain("continuation_merged");
+  });
+
+  it("blok z etykietą First Message po uciętym Description nie jest traktowany jako kontynuacja", () => {
+    const cut = "Description\n```text\n[Overview]\nAnna is a baker who\n";
+    const parsed = parseAssistantMessage("First Message\n```text\nHello there.\n```", cut);
+    expect(parsed.firstMessage).toBe("Hello there.");
+    expect(parsed.description).toBeUndefined();
+  });
+});

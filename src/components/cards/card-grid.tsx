@@ -1,7 +1,8 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { GalleryItem } from "@/lib/cards/store";
-import { cardImageUrl } from "./card-image";
+import { CardBadges } from "./card-badges";
+import { cardImageUrl, isBlurred } from "./card-image";
 
 export function CardGrid({ items }: { items: GalleryItem[] }) {
   return (
@@ -27,7 +28,7 @@ function CardTile({ item }: { item: GalleryItem }) {
       {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={cardImageUrl(item.imageKey)}
+        src={cardImageUrl(item.imageKey, { blur: isBlurred(item) })}
         alt=""
         width={512}
         height={768}
@@ -36,6 +37,7 @@ function CardTile({ item }: { item: GalleryItem }) {
       />
       <div className="flex flex-1 flex-col gap-1 p-2">
         <span className="line-clamp-2 text-sm font-medium">{item.name}</span>
+        <CardBadges visibility={item.visibility} nsfw={item.nsfw} />
         {item.tags.length > 0 && (
           <span className="line-clamp-1 text-xs text-muted-foreground">
             {item.tags.join(" · ")}

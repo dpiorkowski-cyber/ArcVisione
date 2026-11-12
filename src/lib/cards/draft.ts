@@ -1,6 +1,12 @@
 import { estimateTokens } from "@/lib/llm/tokens";
-import { parseAssistantMessage } from "./parser";
-import { editableFields, type CardDraft, type CardFields, type EditableField } from "./schema";
+import { parseAssistantMessage, type ParseOptions } from "./parser";
+import {
+  editableFields,
+  type CardDraft,
+  type CardFields,
+  type DraftFields,
+  type EditableField,
+} from "./schema";
 
 // Łączenie wyników parsera ze szkicem karty. Czyste funkcje (klient i serwer).
 
@@ -30,6 +36,7 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
 export function applyNewMessages(
   draft: CardDraft,
   messages: readonly { role: "user" | "assistant"; content: string }[],
+  options: ParseOptions = {},
 ): CardDraft {
   let next = draft;
   let previousAssistant: string | undefined;
@@ -37,7 +44,7 @@ export function applyNewMessages(
     const m = messages[i];
     if (m.role !== "assistant") continue;
     if (i > draft.parsedThrough) {
-      next = applyParsed(next, parseAssistantMessage(m.content, previousAssistant));
+      next = applyParsed(next, parseAssistantMessage(m.content, previousAssistant, options));
     }
     previousAssistant = m.content;
   }
@@ -47,7 +54,7 @@ export function applyNewMessages(
 export function editField<F extends EditableField>(
   draft: CardDraft,
   field: F,
-  value: CardFields[F],
+  value: DraftFields[F],
 ): CardDraft {
   return { ...draft, [field]: value, edited: { ...draft.edited, [field]: true } };
 }

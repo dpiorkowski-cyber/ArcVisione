@@ -1,5 +1,7 @@
 import { streamText } from "ai";
 import { env } from "@/lib/env";
+import type { RecipeKey } from "@/lib/recipes/schema";
+import { assertMockAllowed, isMockMode, mockReply, streamMockReply } from "./mock";
 import { localModel, localProviderOptions, type ProviderRef } from "./providers";
 import { AsyncQueue } from "./queue";
 
@@ -19,6 +21,8 @@ export type GatewayEvent =
 
 export interface StreamChatOptions {
   providerRef: ProviderRef;
+  /** Recipe sesji; w trybie mock wybiera katalog fixture'ów. */
+  recipeKey: RecipeKey;
   system: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
@@ -81,6 +85,8 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
 
   try {
     onEvent({ type: "start" });
+    if (isMockMode()) return await streamMock(options, idle.reset);
+
     const result = streamText({
       model: localModel(),
       instructions: system,
@@ -134,6 +140,27 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
     idle.clear();
     release();
   }
+}
+
+/** Tryb mock: ta sama kolejka i zdarzenia, odpowiedź z fixture'ów zamiast Lemonade. */
+async function streamMock(options: StreamChatOptions, onToken: () => void): Promise<ChatResult> {
+  const { recipeKey, messages, signal, onEvent } = options;
+  let reply: string;
+  try {
+    assertMockAllowed();
+    const userTurn = messages.filter((m) => m.role === "user").length;
+    reply = mockReply(recipeKey, env().MOCK_SCENARIO, userTurn);
+  } catch (error) {
+    throw new GatewayError(describe(error), "provider");
+  }
+  let text = "";
+  for await (const chunk of streamMockReply(reply, signal)) {
+    onToken();
+    text += chunk;
+    onEvent({ type: "token", text: chunk });
+  }
+  if (!text.trim()) throw new GatewayError("Fixture mock jest pusty", "empty");
+  return { text, truncated: false };
 }
 
 function describe(error: unknown): string {

@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
-import { cardImageUrl } from "@/components/cards/card-image";
+import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
+import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
+import { CopyButton } from "@/components/cards/copy-button";
+import { ExpandableText } from "@/components/cards/expandable-text";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -10,19 +13,25 @@ import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
-export default function CardPage({ params }: PageProps<"/[locale]/cards/[id]">) {
+// Karta NSFW (dla innych niż autor) jest rozmyta: rozmyty obraz z serwera, treść ukryta,
+// dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
+export default function CardPage({ params, searchParams }: PageProps<"/[locale]/cards/[id]">) {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
-      <CardContent params={params} />
+      <CardContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "params">) {
+async function CardContent({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[locale]/cards/[id]">, "params" | "searchParams">) {
   const { locale, id } = await params;
   setRequestLocale(locale as Locale);
   const card = await getVisibleCard(await getViewer(), id);
   if (!card) notFound();
+  const hidden = isBlurred(card) && (await searchParams).reveal !== "1";
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();
@@ -38,7 +47,7 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
           {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={cardImageUrl(card.imageKey)}
+            src={cardImageUrl(card.imageKey, { blur: hidden })}
             alt={t("imageAlt", { name: card.name })}
             width={512}
             height={768}
@@ -56,6 +65,15 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
             </a>
           </div>
           <p className="text-xs text-muted-foreground">{t("downloadHint")}</p>
+          <Link
+            href={{ pathname: "/create/first-message", query: { card: card.id } }}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            {t("firstMessageBuilder")}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
+          </p>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -67,6 +85,7 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
                 version: card.version,
               })}
             </p>
+            <CardBadges visibility={card.visibility} nsfw={card.nsfw} />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">
                 {card.tags.map((tag) => (
@@ -83,21 +102,61 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
             )}
           </header>
 
-          {card.isAuthor && <CardOwnerTools card={card} />}
+          {hidden ? (
+            <section className="flex flex-col items-start gap-3 rounded-xl border border-red-500/40 p-4">
+              <p className="text-sm">{t("nsfwHidden")}</p>
+              <Link
+                href={{ pathname: `/cards/${card.id}`, query: { reveal: "1" } }}
+                className={buttonVariants({ variant: "outline" })}
+                scroll={false}
+              >
+                {t("nsfwReveal")}
+              </Link>
+            </section>
+          ) : (
+            <>
+              {/* Kolejność: tagi (w nagłówku), Description, First Message, prompt obrazu. */}
+              <section className="flex flex-col gap-2">
+                <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
+                <ExpandableText
+                  text={card.description}
+                  className="font-mono text-xs"
+                  expandLabel={t("expand")}
+                  collapseLabel={t("collapse")}
+                />
+              </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
-            <div className="rounded-xl border p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
-              {card.firstMessage || t("empty")}
-            </div>
-          </section>
+              <section className="flex flex-col gap-2">
+                <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
+                <ExpandableText
+                  text={card.firstMessage || t("empty")}
+                  className="text-sm"
+                  expandLabel={t("expand")}
+                  collapseLabel={t("collapse")}
+                />
+              </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
-            <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-              {card.description}
-            </div>
-          </section>
+              {card.imagePrompt && (
+                <section className="flex flex-col gap-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="font-heading text-lg font-semibold">{t("imagePrompt")}</h2>
+                    <CopyButton
+                      text={card.imagePrompt}
+                      label={t("copy")}
+                      copiedLabel={t("copied")}
+                    />
+                  </div>
+                  <div className="rounded-xl border bg-panel p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+                    {card.imagePrompt}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
+                </section>
+              )}
+            </>
+          )}
+
+          {/* Narzędzia autora pod treścią: tagi i teksty karty są na górze. */}
+          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
         </div>
       </div>
     </article>

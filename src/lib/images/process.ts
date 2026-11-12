@@ -37,3 +37,18 @@ export async function processCardImage(input: Buffer): Promise<Buffer> {
     throw new ImageError("invalid");
   }
 }
+
+/**
+ * Rozmyty wariant obrazu karty NSFW (ARCHITECTURE.md 5.8). Robiony na serwerze ze
+ * zmniejszonej kopii, więc pełny obraz nie trafia do przeglądarki przed odsłonięciem.
+ */
+export async function blurredVariant(png: Buffer): Promise<Buffer> {
+  const small = await sharp(png)
+    .resize(CARD_IMAGE_WIDTH / 8, CARD_IMAGE_HEIGHT / 8, { fit: "cover" })
+    .toBuffer();
+  return sharp(small)
+    .resize(CARD_IMAGE_WIDTH / 2, CARD_IMAGE_HEIGHT / 2, { kernel: "cubic" })
+    .blur(12)
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}

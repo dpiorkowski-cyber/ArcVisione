@@ -3,8 +3,9 @@ import { apiError } from "@/lib/http/responses";
 import { sessionFromRequest } from "@/lib/sessions/access";
 import { updateDraft } from "@/lib/sessions/store";
 
-// Zapis szkicu karty z panelu edytora. imageKey ustawia wyłącznie upload obrazu.
-const bodySchema = cardDraftSchema.omit({ imageKey: true });
+// Zapis szkicu karty z panelu edytora. imageKey ustawia wyłącznie upload obrazu,
+// sourceCardId wyłącznie serwer przy tworzeniu sesji.
+const bodySchema = cardDraftSchema.omit({ imageKey: true, sourceCardId: true });
 
 export async function PUT(
   request: Request,
@@ -22,6 +23,7 @@ export async function PUT(
     ...parsed.data,
     parsedThrough,
     imageKey: current.imageKey,
+    sourceCardId: current.sourceCardId,
   }));
   return new Response(null, { status: 204 });
 }

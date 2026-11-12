@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { extractCharaJson } from "./png";
+import { CARD_LIMITS, type CardFields } from "./schema";
+
+// Import karty do First Message Buildera: PNG z chunkiem `chara` albo JSON
+// (Character Card V2 lub V1). Nic nie jest zapisywane - pola trafiają do formularza.
+
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const text = z.string().catch("");
+const fieldsSchema = z.object({
+  name: text,
+  description: text,
+  first_mes: text,
+  tags: z.array(z.unknown()).catch([]),
+});
+const cardJsonSchema = z.union([
+  z.object({ spec: z.literal("chara_card_v2"), data: fieldsSchema }).transform((c) => c.data),
+  fieldsSchema,
+]);
+
+export class ImportError extends Error {
+  constructor(readonly code: "too_large" | "no_card" | "invalid") {
+    super(code);
+    this.name = "ImportError";
+  }
+}
+
+/** JSON karty z pliku PNG (chunk `chara`) albo z pliku JSON. */
+export function cardJsonFromFile(data: Buffer): string {
+  if (data.length > MAX_IMPORT_BYTES) throw new ImportError("too_large");
+  if (data.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    let json: string | null;
+    try {
+      json = extractCharaJson(data);
+    } catch {
+      throw new ImportError("invalid");
+    }
+    if (!json) throw new ImportError("no_card");
+    return json;
+  }
+  return data.toString("utf8");
+}
+
+export function parseImportedCard(data: Buffer): CardFields {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(cardJsonFromFile(data).replace(/^﻿/, ""));
+  } catch (error) {
+    if (error instanceof ImportError) throw error;
+    throw new ImportError("invalid");
+  }
+  const parsed = cardJsonSchema.safeParse(raw);
+  if (!parsed.success) throw new ImportError("invalid");
+  const card = parsed.data;
+  if (!card.description.trim()) throw new ImportError("no_card");
+
+  const tags = card.tags
+    .filter((t): t is string => typeof t === "string")
+    .map((t) => t.trim().slice(0, CARD_LIMITS.tag))
+    .filter(Boolean)
+    .slice(0, CARD_LIMITS.tags);
+  return {
+    name: card.name.trim().slice(0, CARD_LIMITS.name),
+    description: card.description.slice(0, CARD_LIMITS.description),
+    firstMessage: card.first_mes.slice(0, CARD_LIMITS.firstMessage),
+    tags,
+  };
+}

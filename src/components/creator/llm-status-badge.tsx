@@ -8,6 +8,7 @@ interface StatusReport {
   status: "online" | "offline" | "busy";
   queue: number;
   modelAvailable: boolean;
+  mock?: boolean;
 }
 
 const POLL_MS = 30_000;
@@ -58,6 +59,11 @@ export function LlmStatusBadge() {
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
       <span className={cn("inline-block size-2 rounded-full", color)} aria-hidden />
       {text}
+      {report?.mock && (
+        <span className="rounded border border-amber-500 px-1 font-medium text-amber-600 uppercase">
+          {t("mock")}
+        </span>
+      )}
     </span>
   );
 }

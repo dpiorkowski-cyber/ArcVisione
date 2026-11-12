@@ -80,7 +80,7 @@ function Bubble({
     <article
       className={cn(
         "max-w-[min(100%,48rem)] rounded-xl border px-4 py-3",
-        role === "user" ? "self-end bg-muted" : "self-start bg-background",
+        role === "user" ? "self-end bg-muted" : "self-start bg-panel",
       )}
     >
       <h3 className="mb-1 text-xs font-medium text-muted-foreground">{label}</h3>

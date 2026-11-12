@@ -1,0 +1,29 @@
+Oto trzy warianty promptu, w zależności od stylu, jaki chcesz uzyskać. Najlepiej sprawdzą się w modelach takich jak Midjourney, DALL-E 3 czy Stable Diffusion.
+
+### Opcja 1: Fotorealistyczna (jak zdjęcie z rodzinnego albumu)
+Najbardziej naturalny efekt — Babcia Jadzia wygląda jak prawdziwa polska babcia ze zdjęcia.
+
+```text
+Portrait of an elderly Polish grandmother in her early 70s, round kind face with gentle wrinkles around warm blue eyes, silver-blond permed short hair with a neat side part, wearing reading glasses on a small chain around her neck, dressed in a vintage floral wool cardigan over a white blouse with a collar, cozy Polish apartment interior background with a wooden sideboard, lace curtains, a porcelain figurine on a shelf, warm soft afternoon lighting from a window, photorealistic, 8k, cinematic lighting, shot on 35mm film, highly detailed skin texture, warm nostalgic atmosphere --ar 2:3
+```
+
+### Opcja 2: Artystyczna / Malarska (styl nostalgiczny, jak wspomnienie)
+Daje bardziej nastrojowy, "ciepły" efekt — jak obraz olejny lub ilustracja do książki.
+
+```text
+Impressionist oil painting of a sweet Polish babcia in a floral vest sitting in her cozy kitchen, silver hair in a perm, holding a wooden spoon, warm steam rising from a pot of pierogi, golden sunlight streaming through lace curtains, a cross hanging on the wall, porcelain teacups on a tablecloth with embroidered cloth, soft brushstrokes, rich warm colors, nostalgic atmosphere, reminiscent of Polish village paintings but set in a Warsaw apartment, emotional, tender, artistic --ar 2:3
+```
+
+### Opcja 3: Charakterystyczna (styl Pixar/3D render)
+Jeśli wolisz wersję bardziej "bajkową" i wyraźnie zarysowaną — idealną do persony typu AI.
+
+```text
+3D character render, Disney Pixar style, elderly Polish grandmother "Babcia Jadzia", round cheerful face, bright blue eyes behind glasses on a chain, short silver-white permed hair, wearing a floral patterned cardigan, holding a small leather wallet with a banknote sticking out, cozy cluttered apartment background with a vintage TV and lace decorations, warm volumetric lighting, highly detailed textures, cute and expressive, Octane render, 8k --ar 2:3
+```
+
+### Kluczowe słowa, które możesz dodawać/zmieniać:
+- **Atmosfera:** `nostalgic` (nostalgiczna), `cozy` (przytulna), `warm` (ciepła), `homey` (domowa)
+- **Detale:** `lace curtains` (koronkowe firanki), `crochet doily` (koronkowa serwetka), `porcelain figurines` (figurki porcelanowe) — to buduje ten specyficzny polski klimat.
+- **Ubiór:** `floral wool cardigan` (kwiatkowa wełniana kamizelka), `pearl necklace` (naszyjnik z pereł — jeśli chcesz jej dodać elegancji).
+
+**Wskazówka:** Jeśli używasz Midjourney, parametr `--ar 2:3` automatycznie ustawia proporcje na pionowe (odpowiednik 512x768). Jeśli używasz DALL-E 3 (np. w ChatGPT), wystarczy dopisać na końcu "vertical aspect ratio" lub "portrait orientation".

@@ -94,6 +94,21 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Wyszukiwanie po nazwie przez `Card.searchName` (lowercase), bo `mode: insensitive`
   nie działa na SQLite.
 - Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
+- Windows + Claude Code w VS Code: powłoka startuje w `c:\...` (mała litera dysku), a Vitest
+  ładuje się wtedy dwa razy i każdy plik testowy pada z "Vitest failed to find the runner".
+  `npm test` obchodzi to przez `scripts/vitest.mjs` (kanoniczna ścieżka); nie wołaj `npx vitest`.
+- Tryb auto ignoruje szerokie reguły `Bash`: polecenia wysyłaj pojedynczo (bez `&&`, `|`),
+  żeby pasowały do wąskich reguł z `.claude/settings.local.json` i nie wymagały zgody.
+- Z Fazy 4: tryb mock w `src/lib/llm/mock.ts` (fixture'y `tests/fixtures/<recipeKey>/<scenariusz>/NN.md`,
+  poza Prettierem). Better Auth w `src/lib/auth/server.ts`: dwie instancje (HTTP / HTTPS, bo flaga
+  `secure` jest stała na instancję), endpointy przez `handleAuthRequest` (nasza kontrola Origin).
+  Nowe pola użytkownika = `user.additionalFields` (`input: false` dla wszystkiego, czego klient
+  nie może ustawić). Sesja kreatora ma `Owner` (gość / użytkownik) z `currentOwner()`;
+  `nsfwAllowed` liczone przy każdym żądaniu. Pola szkicu ustawiane tylko przez serwer
+  (`imageKey`, `sourceCardId`) muszą być pominięte w `PUT /draft`.
+- Testy wymagające pustej bazy (pierwsze konto = ADMIN) albo route handlerów z sesją:
+  `createIsolatedDatabase()` z `tests/setup/isolated-db.ts` + `vi.mock("next/headers")`
+  (wzór: `tests/routes-visibility.test.ts`).
 
 ## Komendy
 - `npm run dev` - tryb deweloperski
@@ -107,7 +122,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 1 - Recipe Engine + czat z lokalnym LLM
 - [x] Faza 2 - Parser, edytor, eksport
 - [x] Faza 3 - Zapis kart i galeria
-- [ ] Faza 4 - Konta, akceptacja, karty prywatne, NSFW
+- [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [ ] Faza 5 - Własne połączenia API
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda

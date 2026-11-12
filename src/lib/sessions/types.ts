@@ -29,6 +29,10 @@ export interface SessionView {
   messages: StoredMessage[];
   draft: CardDraft;
   recipeKey: string;
+  /** Sesja NSFW (zalogowany z 18+, `nsfw: on`): karta zapisze się z flagą NSFW. */
+  nsfw: boolean;
+  /** Zalogowany może zapisać kartę jako prywatną; gość tylko publiczną. */
+  ownerKind: "guest" | "user";
   context: ContextUsageView;
 }
 
