@@ -5,6 +5,7 @@ import {
   getVisibleCard,
   imageVisibleTo,
   listGallery,
+  listMyCards,
   popularTags,
   saveGuestCard,
   softDeleteCard,
@@ -154,6 +155,21 @@ describe("karty prywatne, usunięte i ukryte", () => {
     }
     expect(await galleryIds(anonymous)).toContain(ids.publicGuest);
   });
+});
+
+describe("Moje karty (Faza 4)", () => {
+  it("tylko karty autora (także prywatne i NSFW); nic dla innych i gości", async () => {
+    const mine = (await listMyCards(author)).map((c) => c.id);
+    expect(mine).toEqual(expect.arrayContaining([ids.nsfw, ids.private]));
+    expect(mine).not.toContain(ids.publicGuest);
+    for (const viewer of [adultUser, minorUser, admin]) {
+      const theirs = (await listMyCards(viewer)).map((c) => c.id);
+      expect(theirs).not.toContain(ids.private);
+      expect(theirs).not.toContain(ids.nsfw);
+    }
+    expect(await listMyCards(viewerA)).toEqual([]);
+  });
+  // Ścieżki HTTP (eksport, obraz + blur, FM Builder, sesja Better Auth): tests/routes-visibility.test.ts
 });
 
 describe("galeria", () => {

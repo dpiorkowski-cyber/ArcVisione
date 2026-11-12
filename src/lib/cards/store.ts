@@ -42,6 +42,7 @@ function searchable(name: string): string {
 
 const cardInclude = {
   tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
+  owner: { select: { username: true } },
 } satisfies Prisma.CardInclude;
 
 type CardRow = Prisma.CardGetPayload<{ include: typeof cardInclude }>;
@@ -64,6 +65,8 @@ export interface CardView {
   isAuthor: boolean;
   visibility: CardVisibility;
   nsfw: boolean;
+  /** Nazwa autora (konto) albo null dla karty gościa. */
+  ownerName: string | null;
   /** Co oglądający może zmienić poza treścią (visibility.ts: cardSettingsPermissions). */
   canChange: { visibility: boolean; nsfw: boolean };
 }
@@ -72,6 +75,7 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
   return {
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
     nsfw: row.nsfw,
+    ownerName: row.owner?.username ?? null,
     canChange: cardSettingsPermissions(viewer, row, now),
     id: row.id,
     name: row.name,

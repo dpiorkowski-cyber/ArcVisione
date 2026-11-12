@@ -29,7 +29,7 @@ export async function GET(
     },
     card.imageKey,
     {
-      creator: GUEST_CREATOR,
+      creator: card.ownerName ?? GUEST_CREATOR,
       characterVersion: String(card.version),
       cardId: card.id,
       recipe: card.sourceRecipe,

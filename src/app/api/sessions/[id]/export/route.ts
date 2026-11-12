@@ -4,6 +4,7 @@ import { GUEST_CREATOR } from "@/lib/cards/export";
 import { cardFieldsSchema } from "@/lib/cards/schema";
 import { apiError } from "@/lib/http/responses";
 import { sessionFromRequest } from "@/lib/sessions/access";
+import { getCurrentUser } from "@/lib/viewer";
 
 // Pobranie karty z aktualnych pól edytora, przed zapisem w galerii.
 // Nic nie jest zapisywane na serwerze. Obraz bierzemy ze szkicu sesji.
@@ -20,7 +21,7 @@ export async function POST(
   const { id } = await params;
   const result = await sessionFromRequest(request, id);
   if ("error" in result) return result.error;
-  const { session } = result;
+  const { session, owner } = result;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
@@ -28,7 +29,8 @@ export async function POST(
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
   return cardDownloadResponse(format, card, session.draft.imageKey, {
-    creator: GUEST_CREATOR,
+    creator:
+      owner.kind === "user" ? ((await getCurrentUser())?.username ?? GUEST_CREATOR) : GUEST_CREATOR,
     characterVersion: "1",
     sessionId: session.id,
     recipe: session.recipeKey,
