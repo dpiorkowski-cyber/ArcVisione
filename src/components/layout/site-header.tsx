@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "./account-menu";
 import { LocaleSwitcher } from "./locale-switcher";
+import { ThemeToggle } from "./theme-toggle";
 
 export function SiteHeader() {
   const t = useTranslations("Header");
@@ -24,6 +25,7 @@ export function SiteHeader() {
             <AccountMenu />
           </Suspense>
           <LocaleSwitcher />
+          <ThemeToggle />
         </nav>
       </div>
     </header>
