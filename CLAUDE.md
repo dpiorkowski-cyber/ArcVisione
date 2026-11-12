@@ -122,9 +122,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   (`/api/sessions/[id]/rating`). Formularze poza kreatorem: `useRefreshOnFocus`.
 - Edycje plików przez `node -e` w Bashu psują backticki (podstawienie komend): skrypty
   jednorazowe zapisuj w `data/tmp/*.mjs` (Write) i uruchamiaj `node data/tmp/...`.
-- `npm run typecheck` (`next typegen`) zapisuje do `.next`: po nim działający `npm start` może
-  zwracać 500 („client reference manifest … does not exist”). Po typecheck zawsze `npm run build`
-  przed (re)startem serwera.
+- Katalog projektu jest synchronizowany przez dysk w chmurze, który przy konflikcie zmienia nazwy
+  folderów na `nazwa (# Name clash <data> <id> #)` (tak zniknęło `.next/server` i `data/tmp/test`).
+  Objaw: 500 „client reference manifest … does not exist”. Najpierw `ls .next` / szukaj
+  „Name clash”; naprawa = `npm run build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
+  `node_modules` i `data/` (baza SQLite!). Po `npm run typecheck` i tak buduj przed restartem.
 - Karty NSFW są rozmyte dla każdego, także dla autora (galeria, Moje karty, strona karty),
   do kliknięcia „Odsłoń grafiki” / „Odsłoń kartę” (`?reveal=1`).
 - `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
