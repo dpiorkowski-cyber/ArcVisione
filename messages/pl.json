@@ -215,7 +215,12 @@
     "visibilityPublic": "Publiczna (w galerii)",
     "visibilityPrivate": "Prywatna (tylko dla mnie)",
     "nsfwFlagHint": "Kreator działał z treściami 18+: karta zapisze się z oznaczeniem NSFW.",
-    "saveCardUser": "Zapisz kartę"
+    "saveCardUser": "Zapisz kartę",
+    "imagePrompt": "Prompt do generowania obrazu",
+    "imagePromptPlaceholder": "Kreator przygotuje go na końcu rozmowy (512×768, po angielsku).",
+    "imagePromptHint": "Tylko w ArcVisione: nie trafia do pliku PNG/JSON dla SillyTavern.",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano"
   },
   "Gallery": {
     "search": "Szukaj",
@@ -265,7 +270,11 @@
     "nsfwReveal": "Odsłoń kartę",
     "firstMessageBuilder": "First Message Builder",
     "firstMessageBuilderOwn": "Nowy First Message zapisze się do tej karty.",
-    "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork)."
+    "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork).",
+    "imagePrompt": "Prompt do generowania obrazu",
+    "imagePromptHint": "Nie jest częścią pliku dla SillyTavern.",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -364,5 +373,10 @@
     "empty": "Nie masz jeszcze żadnych kart.",
     "loginRequired": "Ta strona jest dostępna po zalogowaniu.",
     "loginLink": "Zaloguj się"
+  },
+  "Theme": {
+    "label": "Motyw",
+    "dark": "Ciemny motyw",
+    "light": "Jasny motyw"
   }
 }

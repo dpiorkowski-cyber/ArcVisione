@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "@/i18n/navigation";
+import { CopyButton } from "./copy-button";
 import { lintCard } from "@/lib/cards/draft";
 import {
   CARD_LIMITS,
   type CardDraft,
   type CardFields,
+  type DraftFields,
   type EditableField,
 } from "@/lib/cards/schema";
 import { estimateTokens } from "@/lib/llm/tokens";
@@ -21,12 +22,9 @@ interface Props {
   sessionId: string;
   draft: CardDraft;
   saveState: SaveState;
-  onEdit: <F extends EditableField>(field: F, value: CardFields[F]) => void;
+  onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
   onImage: (imageKey: string) => void;
-  ownerKind: "guest" | "user";
-  /** Sesja NSFW: karta zapisze się z flagą NSFW. */
-  nsfw: boolean;
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -41,16 +39,7 @@ function splitTags(raw: string): string[] {
 }
 
 /** Edytor karty obok czatu. Edytor, nie czat, jest źródłem prawdy dla eksportu. */
-export function CardPanel({
-  sessionId,
-  draft,
-  saveState,
-  onEdit,
-  onAccept,
-  onImage,
-  ownerKind,
-  nsfw,
-}: Props) {
+export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onImage }: Props) {
   const t = useTranslations("Card");
   const ids = useId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,10 +48,6 @@ export function CardPanel({
   const [exporting, setExporting] = useState<"png" | "json" | null>(null);
   const [exportError, setExportError] = useState(false);
   const [tagsRaw, setTagsRaw] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
-  const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
-  const router = useRouter();
 
   const fields: CardFields = {
     name: draft.name,
@@ -120,28 +105,6 @@ export function CardPanel({
       setExportError(true);
     } finally {
       setExporting(null);
-    }
-  }
-
-  async function saveCard() {
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/sessions/${sessionId}/card`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card: fields, visibility }),
-      });
-      if (!res.ok) {
-        setSaveError(res.status === 429 ? "rate_limited" : "generic");
-        setSaving(false);
-        return;
-      }
-      const { id } = (await res.json()) as { id: string };
-      router.push(`/cards/${id}`);
-    } catch {
-      setSaveError("generic");
-      setSaving(false);
     }
   }
 
@@ -261,6 +224,24 @@ export function CardPanel({
         {pendingNotice("tags")}
       </div>
 
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>
+          <CopyButton text={draft.imagePrompt} label={t("copy")} copiedLabel={t("copied")} />
+        </div>
+        <Textarea
+          id={`${ids}-image-prompt`}
+          value={draft.imagePrompt}
+          maxLength={CARD_LIMITS.imagePrompt}
+          rows={4}
+          placeholder={t("imagePromptPlaceholder")}
+          className="font-mono text-xs"
+          onChange={(e) => onEdit("imagePrompt", e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
+        {pendingNotice("imagePrompt")}
+      </div>
+
       {(draft.warnings.length > 0 || issues.length > 0) && (
         <ul className="flex flex-col gap-1 text-xs" aria-label={t("warningsLabel")}>
           {draft.warnings.map((w) => (
@@ -295,40 +276,6 @@ export function CardPanel({
         {exportError && (
           <p role="alert" className="text-xs text-destructive">
             {t("exportError")}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2 border-t pt-3">
-        {ownerKind === "user" && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
-            <select
-              id={`${ids}-visibility`}
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
-              className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-            >
-              <option value="PUBLIC">{t("visibilityPublic")}</option>
-              <option value="PRIVATE">{t("visibilityPrivate")}</option>
-            </select>
-          </div>
-        )}
-        {nsfw && <p className="text-xs text-amber-600">{t("nsfwFlagHint")}</p>}
-        <Button
-          variant="secondary"
-          disabled={!canExport || saving}
-          onClick={() => void saveCard()}
-          className="self-start"
-        >
-          {saving ? t("saving") : ownerKind === "user" ? t("saveCardUser") : t("saveCard")}
-        </Button>
-        {ownerKind === "guest" && (
-          <p className="text-xs text-muted-foreground">{t("saveHintGuest")}</p>
-        )}
-        {saveError && (
-          <p role="alert" className="text-xs text-destructive">
-            {t(`saveErrors.${saveError}`)}
           </p>
         )}
       </div>

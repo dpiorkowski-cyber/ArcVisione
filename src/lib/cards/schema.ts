@@ -9,6 +9,7 @@ export const CARD_LIMITS = {
   firstMessage: 20_000,
   tags: 20,
   tag: 40,
+  imagePrompt: 4_000,
 } as const;
 
 export const cardFieldsSchema = z.object({
@@ -19,7 +20,27 @@ export const cardFieldsSchema = z.object({
 });
 export type CardFields = z.infer<typeof cardFieldsSchema>;
 
-export const editableFields = ["name", "description", "firstMessage", "tags"] as const;
+/**
+ * Pola karty w ArcVisione: to, co trafia do SillyTavern (cardFieldsSchema), plus prompt
+ * do generowania obrazu. imagePrompt NIE jest eksportowany (eksport używa cardFieldsSchema).
+ */
+export const draftFieldsSchema = cardFieldsSchema.extend({
+  imagePrompt: z.string().max(CARD_LIMITS.imagePrompt),
+});
+export type DraftFields = z.infer<typeof draftFieldsSchema>;
+
+/** Treść karty przy zapisie/edycji: imagePrompt opcjonalny (brak = bez zmiany). */
+export const storedFieldsSchema = cardFieldsSchema.extend({
+  imagePrompt: z.string().max(CARD_LIMITS.imagePrompt).optional(),
+});
+
+export const editableFields = [
+  "name",
+  "description",
+  "firstMessage",
+  "tags",
+  "imagePrompt",
+] as const;
 export type EditableField = (typeof editableFields)[number];
 
 export const parseWarningSchema = z.enum([
@@ -41,6 +62,8 @@ export const phaseStatusSchema = z.object({
 export type PhaseStatus = z.infer<typeof phaseStatusSchema>;
 
 export const cardDraftSchema = cardFieldsSchema.extend({
+  /** Starsze szkice nie mają tego pola. */
+  imagePrompt: z.string().max(CARD_LIMITS.imagePrompt).default(""),
   /** Ustawiany wyłącznie przez serwer (upload obrazu). */
   imageKey: z
     .string()
@@ -57,9 +80,10 @@ export const cardDraftSchema = cardFieldsSchema.extend({
     description: z.boolean(),
     firstMessage: z.boolean(),
     tags: z.boolean(),
+    imagePrompt: z.boolean().default(false),
   }),
   /** Wersje modelu dla pól poprawionych ręcznie (do „Zastąp wersją modelu”). */
-  pending: cardFieldsSchema.partial(),
+  pending: draftFieldsSchema.partial(),
   /** Indeks ostatniej przetworzonej wiadomości rozmowy (-1 = żadna). */
   parsedThrough: z.number().int().min(-1),
   tokenEstimate: z.number().int().nonnegative().nullable(),
@@ -74,9 +98,16 @@ export function emptyDraft(): CardDraft {
     description: "",
     firstMessage: "",
     tags: [],
+    imagePrompt: "",
     imageKey: null,
     sourceCardId: null,
-    edited: { name: false, description: false, firstMessage: false, tags: false },
+    edited: {
+      name: false,
+      description: false,
+      firstMessage: false,
+      tags: false,
+      imagePrompt: false,
+    },
     pending: {},
     parsedThrough: -1,
     tokenEstimate: null,

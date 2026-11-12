@@ -215,7 +215,12 @@
     "visibilityPublic": "Public (in the gallery)",
     "visibilityPrivate": "Private (only me)",
     "nsfwFlagHint": "The creator ran with 18+ content: the card will be saved with an NSFW flag.",
-    "saveCardUser": "Save card"
+    "saveCardUser": "Save card",
+    "imagePrompt": "Image generation prompt",
+    "imagePromptPlaceholder": "The creator prepares it at the end of the conversation (512×768, in English).",
+    "imagePromptHint": "ArcVisione only: not included in the PNG/JSON file for SillyTavern.",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "Gallery": {
     "search": "Search",
@@ -265,7 +270,11 @@
     "nsfwReveal": "Reveal card",
     "firstMessageBuilder": "First Message Builder",
     "firstMessageBuilderOwn": "The new First Message will be saved to this card.",
-    "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork)."
+    "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork).",
+    "imagePrompt": "Image generation prompt",
+    "imagePromptHint": "Not part of the SillyTavern file.",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -364,5 +373,10 @@
     "empty": "You have no cards yet.",
     "loginRequired": "This page is available after logging in.",
     "loginLink": "Log in"
+  },
+  "Theme": {
+    "label": "Theme",
+    "dark": "Dark theme",
+    "light": "Light theme"
   }
 }

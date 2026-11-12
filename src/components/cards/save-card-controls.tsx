@@ -1,0 +1,94 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { useRouter } from "@/i18n/navigation";
+import { lintCard } from "@/lib/cards/draft";
+import type { CardDraft } from "@/lib/cards/schema";
+
+interface Props {
+  sessionId: string;
+  draft: CardDraft;
+  ownerKind: "guest" | "user";
+  /** Sesja NSFW: karta zapisze się z flagą NSFW. */
+  nsfw: boolean;
+}
+
+/** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
+export function SaveCardControls({ sessionId, draft, ownerKind, nsfw }: Props) {
+  const t = useTranslations("Card");
+  const ids = useId();
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
+  const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+
+  const card = {
+    name: draft.name,
+    description: draft.description,
+    firstMessage: draft.firstMessage,
+    tags: draft.tags,
+    imagePrompt: draft.imagePrompt,
+  };
+  const issues = lintCard(card);
+  const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");
+
+  async function saveCard() {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/card`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ card, visibility }),
+      });
+      if (!res.ok) {
+        setSaveError(res.status === 429 ? "rate_limited" : "generic");
+        setSaving(false);
+        return;
+      }
+      const { id } = (await res.json()) as { id: string };
+      router.push(`/cards/${id}`);
+    } catch {
+      setSaveError("generic");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3">
+      <div className="flex flex-wrap items-end gap-3">
+        {ownerKind === "user" && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${ids}-visibility`} className="text-xs">
+              {t("visibility")}
+            </Label>
+            <select
+              id={`${ids}-visibility`}
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
+              className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            >
+              <option value="PUBLIC">{t("visibilityPublic")}</option>
+              <option value="PRIVATE">{t("visibilityPrivate")}</option>
+            </select>
+          </div>
+        )}
+        <Button disabled={!canSave || saving} onClick={() => void saveCard()}>
+          {saving ? t("saving") : ownerKind === "user" ? t("saveCardUser") : t("saveCard")}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          {!canSave ? t("exportBlocked") : ownerKind === "guest" ? t("saveHintGuest") : null}
+        </p>
+      </div>
+      {nsfw && <p className="text-xs text-amber-600">{t("nsfwFlagHint")}</p>}
+      {saveError && (
+        <p role="alert" className="text-xs text-destructive">
+          {t(`saveErrors.${saveError}`)}
+        </p>
+      )}
+    </div>
+  );
+}

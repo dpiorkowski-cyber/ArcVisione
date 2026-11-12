@@ -189,3 +189,71 @@ describe("szkic karty", () => {
     ]);
   });
 });
+
+describe("parser: karta Jadzi (PL) i dodatkowa prośba o prompt obrazu", () => {
+  const card = fixture("quick-final-card-pl-token-line.pl.txt");
+  const imageReply = fixture("quick-followup-image-prompt.pl.txt");
+
+  it("usuwa polską linię z liczbą tokenów z Description i zapamiętuje liczbę", () => {
+    const parsed = parseAssistantMessage(card);
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/token/i);
+    expect(parsed.tokenEstimate).toBe(950);
+  });
+
+  it("czyta tagi z etykiety w osobnej linii i z backticków", () => {
+    const parsed = parseAssistantMessage(card);
+    expect(parsed.tags).toEqual([
+      "polski archetyp",
+      "rodzina",
+      "babcia",
+      "nostalgia",
+      "komedia",
+      "życie codzienne",
+      "warm personality",
+      "Slice of Life",
+    ]);
+  });
+
+  it("bloki bez etykiety w odpowiedzi bez Description nie nadpisują First Message", () => {
+    const parsed = parseAssistantMessage(imageReply, card);
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("cały przebieg: First Message z karty zostaje po odpowiedzi z promptami", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: card },
+      { role: "user", content: "przygotuj prompt do obrazu" },
+      { role: "assistant", content: imageReply },
+    ]);
+    expect(draft.firstMessage).toMatch(/^Drzwi|^[A-ZŻŹĆŁŚ"]/);
+    expect(draft.firstMessage).not.toMatch(/^Portrait of/);
+    expect(draft.description).not.toMatch(/token/i);
+  });
+
+  it("FM Builder: blok bez etykiety może być samodzielnym First Message", () => {
+    const parsed = parseAssistantMessage("Proszę:\n```text\nHello {{user}}.\n```", undefined, {
+      loneFirstMessage: true,
+    });
+    expect(parsed.firstMessage).toBe("Hello {{user}}.");
+  });
+
+  it("blok z etykietą Image Prompt trafia do imagePrompt, nie do First Message", () => {
+    const parsed = parseAssistantMessage(
+      "Image Prompt\n```text\nPortrait of an old lady, 2:3, 512x768\n```",
+    );
+    expect(parsed.imagePrompt).toBe("Portrait of an old lady, 2:3, 512x768");
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("linie tokenów w innych wariantach", () => {
+    for (const line of ["~850 tokens", "Estimated tokens: 1,050", "**Token count:** ~700"]) {
+      const parsed = parseAssistantMessage(
+        `Description\n\`\`\`text\n${line}\n[Overview]\nX\n\`\`\``,
+      );
+      expect(parsed.description).toBe("[Overview]\nX");
+    }
+  });
+});

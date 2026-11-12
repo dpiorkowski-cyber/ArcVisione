@@ -3,6 +3,17 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { estimateTokens } from "@/lib/llm/tokens";
 import type { CardFields } from "./schema";
+
+/**
+ * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
+ * imagePrompt undefined = bez zmiany, "" = wyczyszczenie.
+ */
+export type StoredCardFields = CardFields & { imagePrompt?: string };
+
+function imagePromptValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.imagePrompt === undefined) return undefined;
+  return fields.imagePrompt.trim() || null;
+}
 import {
   canEditCard,
   cardSettingsPermissions,
@@ -54,6 +65,8 @@ export interface CardView {
   description: string;
   firstMessage: string;
   tags: string[];
+  /** Prompt do generatora obrazów (nie trafia do eksportu SillyTavern). */
+  imagePrompt: string | null;
   imageKey: string | null;
   version: number;
   createdAt: string;
@@ -82,6 +95,7 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
     description: row.description,
     firstMessage: row.firstMessage,
     tags: row.tags.map((t) => t.tag.name),
+    imagePrompt: row.imagePrompt,
     imageKey: row.imageKey,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -106,7 +120,7 @@ export interface SaveFromSession {
 /** Zapisuje kartę gościa z sesji kreatora (zawsze PUBLIC, bez NSFW) i zamyka sesję. */
 export function saveGuestCard(
   source: SaveFromSession,
-  fields: CardFields,
+  fields: StoredCardFields,
   now = new Date(),
 ): Promise<string> {
   const { guestId, editHours, ...rest } = source;
@@ -132,7 +146,7 @@ export interface SaveSessionCard {
  */
 export async function saveSessionCard(
   source: SaveSessionCard,
-  fields: CardFields,
+  fields: StoredCardFields,
   now = new Date(),
 ): Promise<string> {
   const { owner } = source;
@@ -153,6 +167,7 @@ export async function saveSessionCard(
         searchName: searchable(fields.name),
         description: fields.description.trim(),
         firstMessage: fields.firstMessage.trim(),
+        imagePrompt: imagePromptValue(fields) ?? null,
         imageKey: source.imageKey,
         tokenEstimate: estimateTokens(fields.description),
         sourceRecipe: source.recipeKey,
@@ -178,7 +193,7 @@ export async function saveSessionCard(
 export async function saveSessionToCard(
   sessionId: string,
   cardId: string,
-  fields: CardFields,
+  fields: StoredCardFields,
 ): Promise<void> {
   await updateCard(cardId, fields);
   await db.creatorSession.update({
@@ -211,7 +226,7 @@ export async function getEditableCard(viewer: Viewer, id: string, now = new Date
   return card?.canEdit ? card : null;
 }
 
-export async function updateCard(id: string, fields: CardFields): Promise<void> {
+export async function updateCard(id: string, fields: StoredCardFields): Promise<void> {
   await db.$transaction(async (tx) => {
     await tx.cardTag.deleteMany({ where: { cardId: id } });
     await tx.card.update({
@@ -221,6 +236,7 @@ export async function updateCard(id: string, fields: CardFields): Promise<void> 
         searchName: searchable(fields.name),
         description: fields.description.trim(),
         firstMessage: fields.firstMessage.trim(),
+        imagePrompt: imagePromptValue(fields),
         tokenEstimate: estimateTokens(fields.description),
         version: { increment: 1 },
         tags: tagsCreate(fields.tags),

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
 import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
+import { CopyButton } from "@/components/cards/copy-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -128,6 +129,23 @@ async function CardContent({
                   {card.description}
                 </div>
               </section>
+
+              {card.imagePrompt && (
+                <section className="flex flex-col gap-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="font-heading text-lg font-semibold">{t("imagePrompt")}</h2>
+                    <CopyButton
+                      text={card.imagePrompt}
+                      label={t("copy")}
+                      copiedLabel={t("copied")}
+                    />
+                  </div>
+                  <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+                    {card.imagePrompt}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
+                </section>
+              )}
             </>
           )}
         </div>

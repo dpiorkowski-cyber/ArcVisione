@@ -6,7 +6,7 @@ import {
   saveSessionCard,
   saveSessionToCard,
 } from "@/lib/cards/store";
-import { cardFieldsSchema } from "@/lib/cards/schema";
+import { storedFieldsSchema } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
@@ -20,7 +20,7 @@ import { getViewer } from "@/lib/viewer";
 // cudza zapisuje się jako fork (dziedziczy NSFW źródła; gość nie zrobi forka karty NSFW).
 
 const bodySchema = z.object({
-  card: cardFieldsSchema,
+  card: storedFieldsSchema,
   visibility: cardVisibilitySchema.default("PUBLIC"),
 });
 
@@ -42,7 +42,9 @@ export async function POST(
   if (sourceId) {
     const editable = await getEditableCard(await getViewer(), sourceId);
     if (editable) {
-      await saveSessionToCard(session.id, editable.id, card);
+      // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
+      const imagePrompt = card.imagePrompt?.trim() ? card.imagePrompt : undefined;
+      await saveSessionToCard(session.id, editable.id, { ...card, imagePrompt });
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }

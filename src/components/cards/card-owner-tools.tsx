@@ -37,6 +37,7 @@ export function CardOwnerTools({ card }: { card: CardView }) {
   const [description, setDescription] = useState(card.description);
   const [firstMessage, setFirstMessage] = useState(card.firstMessage);
   const [tags, setTags] = useState(card.tags.join(", "));
+  const [imagePrompt, setImagePrompt] = useState(card.imagePrompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,7 +76,9 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     const ok = await call(`/api/cards/${card.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card: { name, description, firstMessage, tags: splitTags(tags) } }),
+      body: JSON.stringify({
+        card: { name, description, firstMessage, tags: splitTags(tags), imagePrompt },
+      }),
     });
     if (ok) {
       setMode("idle");
@@ -228,6 +231,17 @@ export function CardOwnerTools({ card }: { card: CardView }) {
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-tags`}>{t("tags")}</Label>
             <Input id={`${ids}-tags`} value={tags} onChange={(e) => setTags(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>
+            <Textarea
+              id={`${ids}-image-prompt`}
+              value={imagePrompt}
+              rows={4}
+              className="font-mono text-xs"
+              maxLength={CARD_LIMITS.imagePrompt}
+              onChange={(e) => setImagePrompt(e.target.value)}
+            />
           </div>
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={busy || !name.trim() || !description.trim()}>

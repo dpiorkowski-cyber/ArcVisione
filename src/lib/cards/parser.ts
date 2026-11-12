@@ -12,11 +12,23 @@ export interface ParsedCard {
   tags?: string[];
   tokenEstimate?: number;
   relationshipsTrim?: string;
+  /** Prompt do generatora obrazów (blok „Image Prompt”). Nie trafia do eksportu ST. */
+  imagePrompt?: string;
   phaseStatus?: PhaseStatus;
   warnings: ParseWarning[];
 }
 
-type BlockKind = "description" | "continuation" | "firstMessage" | "relationships" | "unknown";
+export interface ParseOptions {
+  /**
+   * Czy blok bez etykiety może być samodzielnym First Message (bez Description w tej samej
+   * odpowiedzi). Tak tylko w First Message Builderze; w kreatorach taki blok to zwykle
+   * coś innego (np. prompt do obrazu z dodatkowej prośby użytkownika).
+   */
+  loneFirstMessage?: boolean;
+}
+
+type BlockKind =
+  "description" | "continuation" | "firstMessage" | "relationships" | "imagePrompt" | "unknown";
 
 interface Block {
   label: string;
@@ -24,12 +36,12 @@ interface Block {
   closed: boolean;
   tokenEstimate?: number;
   kind: BlockKind;
+  /** Rodzaj wynika z etykiety nad blokiem (a nie tylko z treści). */
+  labeled: boolean;
 }
 
 const FENCE_OPEN = /^\s*```\s*([\w-]*)\s*$/;
 const FENCE_CLOSE = /^\s*```\s*$/;
-const TOKEN_LINE =
-  /^\W*(?:estimated\s+)?(?:token\s+count|tokens?|token\s+estimate|liczba\s+tokenów|szacowana\s+liczba\s+tokenów)\W*[:~≈]?\s*~?\s*(\d[\d,. ]*)\b|^\W*~?\s*(\d[\d,. ]*)\s+tokens?\b/i;
 const SECTION_HEADER = /^\s*\[[^\]\n]{2,60}\]/gm;
 const CONTINUATION_HEADER = /^\s*\[[^\]\n]+\((?:continued|cont\.?|ciąg dalszy)\)\]/i;
 
@@ -46,16 +58,24 @@ function parseNumber(raw: string): number | undefined {
   return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : undefined;
 }
 
+/**
+ * Linia z szacowaną liczbą tokenów, w dowolnym języku i szyku („Estimated tokens: ~850”,
+ * „~850 tokens”, „Szacowany token count: ~950”): krótka linia ze słowem „token” i liczbą.
+ */
 function tokenEstimateOf(line: string): number | undefined {
-  const m = TOKEN_LINE.exec(stripMarkdown(line));
-  if (!m) return undefined;
-  return parseNumber(m[1] ?? m[2] ?? "");
+  const plain = stripMarkdown(line);
+  if (plain.length > 60 || !/token/i.test(plain)) return undefined;
+  const m = /\d[\d,. ]*\d|\d/.exec(plain);
+  return m ? parseNumber(m[0]) : undefined;
 }
 
 function classifyLabel(label: string): BlockKind {
   const l = stripMarkdown(label).toLowerCase();
   // Etykieta to krótka linia, nie zdanie komentarza („Oto gotowa karta i wiadomość…”).
   if (l.length > 40 || /[.!?]$/.test(l)) return "unknown";
+  if (/image\s*prompt|prompt\s+(?:do\s+)?(?:generowania\s+)?(?:obrazu|grafiki)/.test(l)) {
+    return "imagePrompt";
+  }
   if (/first\s*mes|pierwsza\s+wiadomo|wiadomość\s+otwieraj/.test(l)) return "firstMessage";
   if (/relationship|relacj/.test(l)) return "relationships";
   if (/description|opis/.test(l)) return "description";
@@ -122,7 +142,8 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   // Treść z [Overview]/[Basic Info] lub kontynuacją rozstrzyga niezależnie od etykiety.
   const strong = byContent === "continuation" || /^\s*\[(?:Overview|Basic Info)\]/im.test(content);
   const kind = strong ? byContent : byLabel !== "unknown" ? byLabel : byContent;
-  return { label, content, closed, tokenEstimate, kind };
+  const labeled = !strong && byLabel !== "unknown";
+  return { label, content, closed, tokenEstimate, kind, labeled };
 }
 
 function cleanTag(raw: string): string {
@@ -145,21 +166,26 @@ function uniqueTags(items: string[]): string[] {
   return out.slice(0, CARD_LIMITS.tags);
 }
 
+const TAGS_LABEL =
+  /^\W*(?:suggested\s+|sugerowane\s+|proponowane\s+)?(?:tags|tagi|tagy)\W*?:\s*(.*)$/i;
+
 function splitTagList(text: string): string[] {
+  // `tag a` `tag b` (markdown inline code): każdy element w backtickach to jeden tag.
+  const quoted = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()).filter(Boolean);
+  if (quoted.length > 1) return quoted;
   const parts = text.includes(",") ? text.split(",") : text.split(/\s+(?=#)|\s*\|\s*/);
   return parts.map((p) => p.trim()).filter(Boolean);
 }
 
 export function extractTags(outsideLines: string[]): string[] | undefined {
-  // 1) Linia z etykietą „tags”.
-  for (const line of outsideLines) {
-    const m = /^\W*(?:suggested\s+)?(?:tags|tagi|sugerowane\s+tagi)\W*?:\s*(.+)$/i.exec(
-      stripMarkdown(line),
-    );
-    if (m) {
-      const tags = uniqueTags(splitTagList(m[1]));
-      if (tags.length) return tags;
-    }
+  // 1) Linia z etykietą „tags”; tagi w tej samej albo w następnej niepustej linii.
+  for (let i = 0; i < outsideLines.length; i++) {
+    const line = outsideLines[i];
+    if (!TAGS_LABEL.test(stripMarkdown(line))) continue;
+    let rest = line.slice(line.indexOf(":") + 1).trim();
+    if (!stripMarkdown(rest)) rest = outsideLines.slice(i + 1).find((l) => l.trim()) ?? "";
+    const tags = uniqueTags(splitTagList(rest));
+    if (tags.length) return tags;
   }
   // 2) Linia samych krótkich elementów rozdzielonych przecinkami (4-12 sztuk).
   for (const line of outsideLines) {
@@ -227,7 +253,11 @@ export function fixMacros(text: string): { text: string; changed: boolean } {
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
  */
-export function parseAssistantMessage(content: string, previous?: string): ParsedCard {
+export function parseAssistantMessage(
+  content: string,
+  previous?: string,
+  options: ParseOptions = {},
+): ParsedCard {
   const warnings = new Set<ParseWarning>();
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
@@ -242,8 +272,13 @@ export function parseAssistantMessage(content: string, previous?: string): Parse
 
   const description = blocks.find((b) => b.kind === "description");
   const continuation = blocks.find((b) => b.kind === "continuation");
-  const firstMessage = blocks.find((b) => b.kind === "firstMessage" && b !== description);
   const relationships = blocks.find((b) => b.kind === "relationships");
+  const imagePrompt = blocks.find((b) => b.kind === "imagePrompt");
+  // Blok bez etykiety jest First Message tylko obok Description (albo w FM Builderze).
+  const loneAllowed = Boolean(description || continuation || options.loneFirstMessage);
+  const firstMessage = blocks.find(
+    (b) => b.kind === "firstMessage" && b !== description && (b.labeled || loneAllowed),
+  );
 
   if (description) {
     result.description = description.content;
@@ -266,6 +301,7 @@ export function parseAssistantMessage(content: string, previous?: string): Parse
     if (!firstMessage.closed) warnings.add("truncated");
   }
   if (relationships) result.relationshipsTrim = relationships.content;
+  if (imagePrompt) result.imagePrompt = imagePrompt.content.slice(0, CARD_LIMITS.imagePrompt);
 
   if (result.description) {
     const name = extractName(result.description);

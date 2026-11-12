@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptPending, applyNewMessages, editField } from "@/lib/cards/draft";
-import type { CardDraft, CardFields, EditableField } from "@/lib/cards/schema";
+import type { ParseOptions } from "@/lib/cards/parser";
+import type { CardDraft, DraftFields, EditableField } from "@/lib/cards/schema";
 import type { StoredMessage } from "@/lib/sessions/types";
 
 const SAVE_DELAY_MS = 800;
@@ -20,8 +21,13 @@ function serialize(draft: CardDraft): string {
  * Szkic karty: auto-wypełnianie z odpowiedzi modelu, edycja ręczna,
  * zapis na serwer z opóźnieniem (PUT /api/sessions/[id]/draft).
  */
-export function useCardDraft(sessionId: string, initial: CardDraft, messages: StoredMessage[]) {
-  const [draft, setDraft] = useState(() => applyNewMessages(initial, messages));
+export function useCardDraft(
+  sessionId: string,
+  initial: CardDraft,
+  messages: StoredMessage[],
+  parseOptions: ParseOptions = {},
+) {
+  const [draft, setDraft] = useState(() => applyNewMessages(initial, messages, parseOptions));
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastSaved = useRef(serialize(initial));
@@ -32,7 +38,7 @@ export function useCardDraft(sessionId: string, initial: CardDraft, messages: St
   const [seenMessages, setSeenMessages] = useState(messages);
   if (messages !== seenMessages) {
     setSeenMessages(messages);
-    setDraft((d) => applyNewMessages(d, messages));
+    setDraft((d) => applyNewMessages(d, messages, parseOptions));
   }
 
   const flush = useCallback(async () => {
@@ -66,7 +72,7 @@ export function useCardDraft(sessionId: string, initial: CardDraft, messages: St
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const edit = useCallback(<F extends EditableField>(field: F, value: CardFields[F]) => {
+  const edit = useCallback(<F extends EditableField>(field: F, value: DraftFields[F]) => {
     setDraft((d) => editField(d, field, value));
   }, []);
 

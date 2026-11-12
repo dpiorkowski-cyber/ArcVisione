@@ -6,7 +6,7 @@ import {
   updateCard,
   updateCardSettings,
 } from "@/lib/cards/store";
-import { cardFieldsSchema } from "@/lib/cards/schema";
+import { storedFieldsSchema } from "@/lib/cards/schema";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { getViewer } from "@/lib/viewer";
 
@@ -16,7 +16,7 @@ import { getViewer } from "@/lib/viewer";
 
 const bodySchema = z
   .object({
-    card: cardFieldsSchema.optional(),
+    card: storedFieldsSchema.optional(),
     visibility: cardVisibilitySchema.optional(),
     nsfw: z.boolean().optional(),
   })

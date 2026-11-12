@@ -118,6 +118,7 @@ model Card {
   searchName      String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
   description     String
   firstMessage    String
+  imagePrompt     String?   // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
   nsfw            Boolean   @default(false)
   imageKey        String?
   tokenEstimate   Int?
