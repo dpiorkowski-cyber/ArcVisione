@@ -308,5 +308,20 @@
     "goToLogin": "Go to login",
     "error": "The link is invalid or expired, or the password is too short.",
     "missingToken": "The link has no token. Ask the administrator for a new link."
+  },
+  "Settings": {
+    "title": "Account settings",
+    "loginRequired": "Settings are available after logging in.",
+    "loginLink": "Log in",
+    "username": "Username",
+    "email": "Email",
+    "language": "Interface language",
+    "showNsfw": "Show 18+ content",
+    "showNsfwHint": "NSFW cards in the gallery and the creator with adult content. Cards are blurred by default and revealed on click.",
+    "confirmedAt": "Age confirmed: {date}",
+    "confirmAdult": "I confirm that I am at least 18 years old and want to see adult content.",
+    "save": "Save",
+    "saved": "Saved.",
+    "error": "Could not save settings."
   }
 }

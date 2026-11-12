@@ -1,0 +1,120 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { routing, type Locale } from "@/i18n/routing";
+
+interface Props {
+  locale: Locale;
+  showNsfw: boolean;
+  /** Sformatowana data potwierdzenia pełnoletności albo null. */
+  confirmedAt: string | null;
+}
+
+export function SettingsForm({ locale, showNsfw, confirmedAt }: Props) {
+  const t = useTranslations("Settings");
+  const tLocale = useTranslations("LocaleSwitcher");
+  const router = useRouter();
+  const pathname = usePathname();
+  const ids = useId();
+  const [nextLocale, setNextLocale] = useState<Locale>(locale);
+  const [nsfw, setNsfw] = useState(showNsfw);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [state, setState] = useState<"idle" | "pending" | "saved" | "error">("idle");
+
+  const enabling = nsfw && !showNsfw;
+  const canSave = !enabling || adultConfirmed;
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canSave || state === "pending") return;
+    setState("pending");
+    try {
+      const res = await fetch("/api/me/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale: nextLocale,
+          showNsfw: nsfw,
+          ...(enabling ? { confirmAdult: true } : {}),
+        }),
+      });
+      if (!res.ok) {
+        setState("error");
+        return;
+      }
+      setState("saved");
+      setAdultConfirmed(false);
+      if (nextLocale !== locale) router.replace(pathname, { locale: nextLocale });
+      router.refresh();
+    } catch {
+      setState("error");
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-xl border p-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${ids}-locale`}>{t("language")}</Label>
+        <select
+          id={`${ids}-locale`}
+          value={nextLocale}
+          onChange={(e) => setNextLocale(e.target.value as Locale)}
+          className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        >
+          {routing.locales.map((l) => (
+            <option key={l} value={l}>
+              {tLocale(l)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`${ids}-nsfw`}
+            checked={nsfw}
+            onCheckedChange={(checked) => setNsfw(checked === true)}
+          />
+          <Label htmlFor={`${ids}-nsfw`}>{t("showNsfw")}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("showNsfwHint")}</p>
+        {showNsfw && confirmedAt && (
+          <p className="text-xs text-muted-foreground">{t("confirmedAt", { date: confirmedAt })}</p>
+        )}
+        {enabling && (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/50 p-3">
+            <Checkbox
+              id={`${ids}-adult`}
+              checked={adultConfirmed}
+              onCheckedChange={(checked) => setAdultConfirmed(checked === true)}
+            />
+            <Label htmlFor={`${ids}-adult`} className="leading-snug">
+              {t("confirmAdult")}
+            </Label>
+          </div>
+        )}
+      </div>
+
+      {state === "error" && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("error")}
+        </p>
+      )}
+      {state === "saved" && (
+        <p role="status" className="text-sm text-emerald-600">
+          {t("saved")}
+        </p>
+      )}
+
+      <Button type="submit" disabled={!canSave || state === "pending"} className="self-start">
+        {t("save")}
+      </Button>
+    </form>
+  );
+}

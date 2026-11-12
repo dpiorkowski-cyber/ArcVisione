@@ -308,5 +308,20 @@
     "goToLogin": "Przejdź do logowania",
     "error": "Link jest nieważny, wygasł albo hasło jest za krótkie.",
     "missingToken": "Brak tokenu w linku. Poproś administratora o nowy link."
+  },
+  "Settings": {
+    "title": "Ustawienia konta",
+    "loginRequired": "Ustawienia są dostępne po zalogowaniu.",
+    "loginLink": "Zaloguj się",
+    "username": "Nazwa użytkownika",
+    "email": "E-mail",
+    "language": "Język interfejsu",
+    "showNsfw": "Pokaż treści 18+",
+    "showNsfwHint": "Karty NSFW w galerii i kreator z treściami dla dorosłych. Karty są domyślnie rozmyte i odsłaniane kliknięciem.",
+    "confirmedAt": "Pełnoletność potwierdzona: {date}",
+    "confirmAdult": "Potwierdzam, że mam ukończone 18 lat i chcę widzieć treści dla dorosłych.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "error": "Nie udało się zapisać ustawień."
   }
 }

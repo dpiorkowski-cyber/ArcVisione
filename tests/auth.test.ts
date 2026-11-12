@@ -200,3 +200,34 @@ describe("panel admina: statusy kont i reset hasła", () => {
     expect(again.status).toBe(400);
   });
 });
+
+describe("ustawienia konta", () => {
+  it("18+ wymaga potwierdzenia pełnoletności; wyłączenie zawsze możliwe", async () => {
+    const { updateSettings, settingsUpdateSchema } = await import("@/lib/auth/settings");
+    const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@test.local" } });
+
+    expect(await updateSettings(admin.id, { showNsfw: true })).toEqual({
+      ok: false,
+      error: "adult_confirmation_required",
+    });
+    expect((await db.user.findUniqueOrThrow({ where: { id: admin.id } })).showNsfw).toBe(false);
+
+    const now = new Date("2026-11-12T10:00:00Z");
+    expect(await updateSettings(admin.id, { showNsfw: true, confirmAdult: true }, now)).toEqual({
+      ok: true,
+      locale: "pl",
+      showNsfw: true,
+    });
+    const after = await db.user.findUniqueOrThrow({ where: { id: admin.id } });
+    expect(after.nsfwConfirmedAt).toEqual(now);
+
+    expect(await updateSettings(admin.id, { showNsfw: false, locale: "en" })).toEqual({
+      ok: true,
+      locale: "en",
+      showNsfw: false,
+    });
+
+    expect(settingsUpdateSchema.safeParse({ role: "ADMIN" }).success).toBe(false);
+    expect(settingsUpdateSchema.safeParse({ locale: "de" }).success).toBe(false);
+  });
+});
