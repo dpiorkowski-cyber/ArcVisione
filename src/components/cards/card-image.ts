@@ -7,9 +7,10 @@ export function cardImageUrl(imageKey: string | null, { blur = false } = {}): st
 }
 
 /**
- * Karta NSFW oglądana przez kogoś innego niż autor: domyślnie rozmyta (ARCHITECTURE.md 5.8).
- * Karty +18 nie są rozmywane (Faza 4.1).
+ * Karta NSFW: domyślnie rozmyta dla KAŻDEGO, także dla autora (decyzja autora, Faza 4.1),
+ * dopóki oglądający nie kliknie „Odsłoń grafiki” / „Odsłoń kartę” (?reveal=1).
+ * Karty +18 i Safe nie są rozmywane.
  */
-export function isBlurred(card: { rating: CardRating; isAuthor: boolean }): boolean {
-  return isBlurredRating(card.rating) && !card.isAuthor;
+export function isBlurred(card: { rating: CardRating }): boolean {
+  return isBlurredRating(card.rating);
 }

@@ -14,8 +14,8 @@ import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
-// Karta NSFW (dla innych niż autor) jest rozmyta: rozmyty obraz z serwera, treść ukryta,
-// dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
+// Karta NSFW jest rozmyta dla każdego, także dla autora: rozmyty obraz z serwera, treść
+// ukryta, dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
 export default function CardPage({ params, searchParams }: PageProps<"/[locale]/cards/[id]">) {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>

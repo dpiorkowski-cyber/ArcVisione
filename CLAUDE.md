@@ -122,6 +122,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   (`/api/sessions/[id]/rating`). Formularze poza kreatorem: `useRefreshOnFocus`.
 - Edycje plików przez `node -e` w Bashu psują backticki (podstawienie komend): skrypty
   jednorazowe zapisuj w `data/tmp/*.mjs` (Write) i uruchamiaj `node data/tmp/...`.
+- `npm run typecheck` (`next typegen`) zapisuje do `.next`: po nim działający `npm start` może
+  zwracać 500 („client reference manifest … does not exist”). Po typecheck zawsze `npm run build`
+  przed (re)startem serwera.
+- Karty NSFW są rozmyte dla każdego, także dla autora (galeria, Moje karty, strona karty),
+  do kliknięcia „Odsłoń grafiki” / „Odsłoń kartę” (`?reveal=1`).
 - `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
   SQLite przy migracji): sprawdź `Get-NetTCPConnection -LocalPort 3000` i zatrzymaj ten PID.
 

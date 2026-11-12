@@ -50,15 +50,21 @@ async function MyCards({ searchParams }: Pick<PageProps<"/[locale]/me/cards">, "
       </p>
     );
   }
-  // Własne karty nie są rozmywane, więc bez „Odsłoń grafiki”; wszystkie kategorie w panelu.
+  // Własne karty NSFW też są domyślnie rozmyte („Odsłoń grafiki” dla bieżącej strony);
+  // w panelu wszystkie kategorie (autor widzi własne karty każdej kategorii).
   const filters = parseCardFilters(await searchParams);
   const items = await listMyCards(viewer, filters);
   const filtered = filters.ratings !== null || filters.style !== null || filters.size !== null;
   return (
     <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <FilterPanel pathname="/me/cards" filters={filters} ratings={cardRatings} canReveal={false} />
+      <FilterPanel
+        pathname="/me/cards"
+        filters={filters}
+        ratings={cardRatings}
+        canReveal={items.some((item) => item.rating === "NSFW")}
+      />
       {items.length > 0 ? (
-        <CardGrid items={items} />
+        <CardGrid items={items} reveal={filters.reveal} />
       ) : (
         <p className="text-muted-foreground">{filtered ? t("emptyFiltered") : t("empty")}</p>
       )}
