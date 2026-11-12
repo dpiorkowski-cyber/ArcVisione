@@ -44,7 +44,9 @@ export function applyNewMessages(
     const m = messages[i];
     if (m.role !== "assistant") continue;
     if (i > draft.parsedThrough) {
-      next = applyParsed(next, parseAssistantMessage(m.content, previousAssistant, options));
+      const parsed = parseAssistantMessage(m.content, previousAssistant, options);
+      if (options.keepFirstMessage) parsed.firstMessage = undefined;
+      next = applyParsed(next, parsed);
     }
     previousAssistant = m.content;
   }

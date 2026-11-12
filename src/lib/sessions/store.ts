@@ -91,6 +91,8 @@ export async function createSession(
   mode: CreatorMode,
   input: Record<string, string | undefined>,
   source?: SourceCard,
+  /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
+  extra: { firstMessage?: string } = {},
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
@@ -101,8 +103,8 @@ export async function createSession(
   ];
 
   // First Message Builder: wklejony Description od razu trafia do szkicu karty.
-  // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje;
-  // First Message źródła zostaje, dopóki model nie odda skróconego (shorten_first_message).
+  // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje.
+  // First Message nigdy nie jest skracany: szkic dostaje oryginał (źródła albo wklejony).
   const compress = recipeKey === "compressor";
   const draft = emptyDraft();
   const pastedCard = rendered.params.card;
@@ -110,6 +112,7 @@ export async function createSession(
     if (!compress) draft.description = pastedCard;
     draft.name = extractName(pastedCard) ?? "";
   }
+  if (compress && extra.firstMessage) draft.firstMessage = extra.firstMessage;
   if (source) {
     draft.sourceCardId = source.id;
     draft.name = source.name;

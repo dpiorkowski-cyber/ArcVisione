@@ -25,6 +25,11 @@ export interface ParseOptions {
    * coś innego (np. prompt do obrazu z dodatkowej prośby użytkownika).
    */
   loneFirstMessage?: boolean;
+  /**
+   * Odchudzanie karty (kompresor): First Message nigdy nie jest skracany, więc blok
+   * First Message z odpowiedzi modelu nie nadpisuje szkicu (stosowane w `applyNewMessages`).
+   */
+  keepFirstMessage?: boolean;
 }
 
 type BlockKind =

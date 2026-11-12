@@ -92,7 +92,10 @@ async function sessionWithReply(
     { role: "assistant" as const, content: reply, createdAt: new Date().toISOString() },
   ];
   await saveMessages(id, messages);
-  await updateDraft(id, (d) => applyNewMessages(d, messages));
+  // Jak w kreatorze (creator-screen): kompresor nie przyjmuje First Message od modelu.
+  await updateDraft(id, (d) =>
+    applyNewMessages(d, messages, { keepFirstMessage: mode === "compress" }),
+  );
   return id;
 }
 
@@ -134,7 +137,7 @@ describe("Odchudź kartę (kompresor)", () => {
       rating: "ADULT",
       artStyle: "PAINTERLY",
       sourceRecipe: "compressor",
-      // First Message nieskrócony (shorten_first_message off) = First Message źródła.
+      // First Message nigdy nie jest skracany: nowa karta ma First Message źródła.
       firstMessage: "Original opening scene.",
     });
     expect(small.description).toMatch(/^\[Basic Info\] Name: Mira Solenne/);
@@ -145,6 +148,40 @@ describe("Odchudź kartę (kompresor)", () => {
       description: "[Overview] A very long Big description of {{char}} and {{user}}.",
       version: 1,
     });
+  });
+});
+
+describe("First Message nigdy nie jest skracany", () => {
+  it("kompresor: blok First Message od modelu (wbrew recipe) nie nadpisuje oryginału", async () => {
+    // Odpowiedź z blokiem First Message (fixture Small Card) w sesji kompresora.
+    const id = await sessionWithReply("compress", fixture("minimal/happy/01.md"), true);
+    const { loadSession } = await import("@/lib/sessions/store");
+    const { draft } = (await loadSession(id, owner))!;
+    expect(draft.firstMessage).toBe("Original opening scene.");
+    expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
+  });
+
+  it("kompresor z wklejoną kartą: First Message z formularza trafia wprost do szkicu", async () => {
+    const { createSession, loadSession } = await import("@/lib/sessions/store");
+    const id = await createSession(owner, "compress", { card: "[Overview] Pasted." }, undefined, {
+      firstMessage: "Pasted opening scene, full length.",
+    });
+    const session = (await loadSession(id, owner))!;
+    expect(session.draft.firstMessage).toBe("Pasted opening scene, full length.");
+    expect(session.draft.description).toBe("");
+    // Do modelu idzie tylko Description.
+    expect(session.messages[0]!.content).not.toContain("Pasted opening scene");
+  });
+
+  it("recipe: kompresor bez skracania First Message, Small Card z pełnym First Message", async () => {
+    const { getRecipe } = await import("@/lib/recipes/loader");
+    const compressor = getRecipe("compressor");
+    expect(compressor.parameters.map((p) => p.key)).not.toContain("shorten_first_message");
+    expect(compressor.instructions).toContain("Never output a First Message block.");
+    expect(compressor.instructions).not.toMatch(/80-150 words/);
+    const minimal = getRecipe("minimal");
+    expect(minimal.instructions).toContain("150-350 words");
+    expect(minimal.instructions).not.toMatch(/80-150 words/);
   });
 });
 

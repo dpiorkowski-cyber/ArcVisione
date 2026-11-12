@@ -51,7 +51,7 @@
     },
     "compress": {
       "title": "Odchudź kartę (Big → Small)",
-      "description": "Masz dużą kartę? Model zamieni ją w Small Card w formacie tagów, bez wymyślania nowych faktów. Oryginał zostaje bez zmian."
+      "description": "Masz dużą kartę? Model zamieni jej Description w Small Card w formacie tagów, bez wymyślania nowych faktów. First Message zostaje bez zmian, oryginał też."
     }
   },
   "StartForm": {
@@ -102,19 +102,19 @@
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
     },
     "compressCard": {
-      "label": "Karta do odchudzenia",
-      "placeholder": "Wklej Description karty (opcjonalnie z First Message po linii „First Message:”).",
-      "hint": "Model nie zmienia postaci ani nie dodaje faktów - tylko kompresuje do tagów. Wynik zapisze się jako nowa karta Small."
+      "label": "Description karty do odchudzenia",
+      "placeholder": "Wklej Description karty.",
+      "hint": "Model nie zmienia postaci ani nie dodaje faktów - tylko kompresuje Description do tagów. Wynik zapisze się jako nowa karta Small."
     },
     "toggles": {
       "interview": {
         "label": "Najpierw pytania (maks. 3)",
         "hint": "Bez zaznaczenia model od razu pisze kartę i sam uzupełnia luki."
-      },
-      "shorten_first_message": {
-        "label": "Skróć też First Message (80-150 słów)",
-        "hint": "Bez zaznaczenia First Message zostaje bez zmian."
       }
+    },
+    "compressFirstMessage": {
+      "label": "First Message (opcjonalnie)",
+      "hint": "Nie jest skracany ani wysyłany do modelu - trafi bez zmian do nowej karty Small."
     }
   },
   "Session": {
@@ -345,7 +345,7 @@
     "copied": "Skopiowano",
     "saveRating": "Zapisz kategorię {rating}",
     "compress": "Odchudź kartę",
-    "compressHint": "Tworzy nową kartę Small (format tagów, mniej tokenów) jako kopię - ta karta zostaje bez zmian."
+    "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian."
   },
   "Auth": {
     "loginTitle": "Logowanie",

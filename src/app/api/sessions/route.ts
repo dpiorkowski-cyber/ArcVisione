@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { intimacyLevelSchema, ratingAllowed, ratingForIntimacy } from "@/lib/cards/rating";
+import { CARD_LIMITS } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
@@ -21,11 +22,14 @@ const bodySchema = z.object({
     nsfw: intimacyLevelSchema.optional(),
     /** Small Card: najpierw max 3 pytania. */
     interview: z.enum(["on", "off"]).optional(),
-    /** Kompresor: skrócenie First Message. */
-    shorten_first_message: z.enum(["on", "off"]).optional(),
   }),
   /** FM Builder / kompresor: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
   sourceCardId: z.string().min(1).max(64).optional(),
+  /**
+   * Kompresor z wklejoną kartą: jej First Message. Nie idzie do modelu (kompresor nie skraca
+   * First Message), tylko wprost do szkicu nowej karty Small.
+   */
+  firstMessage: z.string().trim().max(CARD_LIMITS.firstMessage).optional(),
 });
 
 /** Tworzy sesję kreatora i zwraca jej id. Pierwszą odpowiedź modelu startuje klient. */
@@ -55,12 +59,8 @@ export async function POST(request: Request): Promise<Response> {
       tags: card.tags,
       imageKey: card.imageKey,
     };
-    // Kompresor dostaje też First Message (recipe: "opcjonalnie razem z First Message").
-    const text =
-      mode === "compress" && card.firstMessage.trim()
-        ? `${card.description}\n\nFirst Message:\n${card.firstMessage}`
-        : card.description;
-    params.card = text.slice(0, 30000);
+    // Kompresor dostaje tylko Description; First Message źródła trafia wprost do szkicu.
+    params.card = card.description.slice(0, 30000);
   }
 
   // Parametr z requirement: user_prompt (koncept albo karta) musi być wypełniony.
@@ -87,6 +87,8 @@ export async function POST(request: Request): Promise<Response> {
     if (!allowed) return apiError("rate_limited", 429);
   }
 
-  const id = await createSession(owner, mode, params, source);
+  const id = await createSession(owner, mode, params, source, {
+    firstMessage: mode === "compress" ? parsed.data.firstMessage : undefined,
+  });
   return Response.json({ id }, { status: 201 });
 }

@@ -42,8 +42,8 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
   const promptKey = promptParam?.key === "card" ? "card" : "concept";
   // Teksty pola: kompresor ma własne (karta do odchudzenia, a nie do sceny otwierającej).
   const promptTextKey = mode === "compress" ? "compressCard" : promptKey;
-  // Przełączniki on/off z recipe (Small Card: pytania, kompresor: skrócenie First Message).
-  const toggles = (["interview", "shorten_first_message"] as const).filter((key) =>
+  // Przełączniki on/off z recipe (Small Card: najpierw pytania).
+  const toggles = (["interview"] as const).filter((key) =>
     recipe.parameters.some((p) => p.key === key),
   );
   const defaultOf = (key: string): RecipeLanguage => {

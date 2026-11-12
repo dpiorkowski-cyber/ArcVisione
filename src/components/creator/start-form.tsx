@@ -49,7 +49,7 @@ interface Props {
   /** Klucz tekstów pola w słowniku (kompresor: `compressCard`). */
   promptTextKey: "concept" | "card" | "compressCard";
   /** Przełączniki on/off z recipe (domyślnie off). */
-  toggles?: readonly ("interview" | "shorten_first_message")[];
+  toggles?: readonly "interview"[];
   hasNsfw: boolean;
   /** Gość: tylko SAFE. Zalogowany: najostrzejsza dozwolona kategoria (serwer i tak weryfikuje). */
   ratingAccess: { guest: boolean; max: CardRating };
@@ -85,6 +85,9 @@ export function StartForm({
   useRefreshOnFocus();
   const [source, setSource] = useState<SourceOption | null>(initialSource);
   const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
+  // Kompresor z wklejoną kartą: First Message osobno (nie idzie do modelu, zostaje bez zmian).
+  const compress = mode === "compress";
+  const [firstMessage, setFirstMessage] = useState("");
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
@@ -101,6 +104,7 @@ export function StartForm({
         body: JSON.stringify({
           mode,
           ...(source ? { sourceCardId: source.id } : {}),
+          ...(compress && !source && firstMessage.trim() ? { firstMessage } : {}),
           params: {
             ...(source ? {} : { [promptKey]: prompt }),
             chat_language: chatLanguage,
@@ -154,13 +158,9 @@ export function StartForm({
         return;
       }
       setSource(null);
-      // Kompresor bierze też First Message (może go skrócić); FM Builder tylko Description.
-      const { description, firstMessage } = body.card;
-      setPrompt(
-        mode === "compress" && firstMessage.trim()
-          ? `${description}\n\nFirst Message:\n${firstMessage}`
-          : description,
-      );
+      setPrompt(body.card.description);
+      // Kompresor: First Message wczytanej karty zostaje bez zmian w nowej karcie Small.
+      if (compress) setFirstMessage(body.card.firstMessage);
     } catch {
       setError("generic");
     } finally {
@@ -238,6 +238,20 @@ export function StartForm({
         />
         <p className="text-xs text-muted-foreground">{t(`${promptTextKey}.hint`)}</p>
       </div>
+
+      {compress && !source && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-first`}>{t("compressFirstMessage.label")}</Label>
+          <Textarea
+            id={`${ids}-first`}
+            value={firstMessage}
+            onChange={(e) => setFirstMessage(e.target.value)}
+            rows={6}
+            maxLength={20000}
+          />
+          <p className="text-xs text-muted-foreground">{t("compressFirstMessage.hint")}</p>
+        </div>
+      )}
 
       {toggles.map((key) => (
         <label key={key} className="flex items-start gap-2 text-sm">

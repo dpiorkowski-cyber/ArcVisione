@@ -51,7 +51,7 @@
     },
     "compress": {
       "title": "Slim down a card (Big → Small)",
-      "description": "Have a large card? The model turns it into a tag-style Small Card without inventing new facts. The original stays unchanged."
+      "description": "Have a large card? The model turns its Description into a tag-style Small Card without inventing new facts. The First Message stays unchanged, and so does the original."
     }
   },
   "StartForm": {
@@ -102,19 +102,19 @@
       "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork)."
     },
     "compressCard": {
-      "label": "Card to slim down",
-      "placeholder": "Paste the card Description (optionally with the First Message after a “First Message:” line).",
-      "hint": "The model does not change the character or add facts - it only compresses it into tags. The result is saved as a new Small card."
+      "label": "Card Description to slim down",
+      "placeholder": "Paste the card Description.",
+      "hint": "The model does not change the character or add facts - it only compresses the Description into tags. The result is saved as a new Small card."
     },
     "toggles": {
       "interview": {
         "label": "Ask questions first (max 3)",
         "hint": "Unchecked: the model writes the card right away and fills the gaps itself."
-      },
-      "shorten_first_message": {
-        "label": "Also shorten the First Message (80-150 words)",
-        "hint": "Unchecked: the First Message stays unchanged."
       }
+    },
+    "compressFirstMessage": {
+      "label": "First Message (optional)",
+      "hint": "Not shortened and not sent to the model - it goes unchanged into the new Small card."
     }
   },
   "Session": {
@@ -345,7 +345,7 @@
     "copied": "Copied",
     "saveRating": "Save category {rating}",
     "compress": "Slim down the card",
-    "compressHint": "Creates a new Small card (tag style, fewer tokens) as a copy - this card stays unchanged."
+    "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged."
   },
   "Auth": {
     "loginTitle": "Log in",

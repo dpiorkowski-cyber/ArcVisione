@@ -1,6 +1,6 @@
-version: 1.1.0
+version: 1.2.0
 title: SillyTavern Character Card - Minimal (Small Card)
-description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, krotki First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
+description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.
   Intimacy line: {{ nsfw }}. Interview: {{ interview }}.
@@ -89,7 +89,8 @@ instructions: |
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.
   - Opening scene written by @char: third person narration, present
-    tense, @char's spoken lines in quotes. 80-150 words.
+    tense, @char's spoken lines in quotes. 150-350 words: the First
+    Message is NOT shortened like the description, it keeps full length.
   - Shows @char's voice and one or two habits from the card.
   - Never speaks, thinks, decides or acts for @user. Never describes
     @user's appearance or feelings.

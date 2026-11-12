@@ -31,6 +31,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     });
   const card = useCardDraft(session.id, session.draft, messages, {
     loneFirstMessage: session.mode === "first-message",
+    keepFirstMessage: session.mode === "compress",
   });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
