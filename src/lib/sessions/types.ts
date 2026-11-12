@@ -40,6 +40,8 @@ export interface SessionView {
    * karta zapisze się w niższej kategorii, UI ostrzega, że trzeba ją pod to zweryfikować.
    */
   requestedRating: CardRating;
+  /** Najostrzejsza kategoria w uprawnieniach właściciela (wybór kategorii przy zapisie). */
+  maxRating: CardRating;
   /** Zalogowany może zapisać kartę jako prywatną; gość tylko publiczną. */
   ownerKind: "guest" | "user";
   context: ContextUsageView;

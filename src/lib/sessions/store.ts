@@ -48,6 +48,8 @@ export interface LoadedSession {
   rating: CardRating;
   /** Kategoria wybrana na starcie sesji (przed przycięciem do bieżących uprawnień). */
   requestedRating: CardRating;
+  /** Najostrzejsza kategoria, jaką właściciel może teraz zapisać (wybór przy zapisie). */
+  maxRating: CardRating;
   ownerKind: Owner["kind"];
 }
 
@@ -154,6 +156,7 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
       ? minRating(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, row.providerRef))
       : "SAFE",
     requestedRating: ratingForIntimacy(params.nsfw),
+    maxRating: ownerMaxRating(owner, row.providerRef),
     ownerKind: owner.kind,
   };
 }
@@ -236,6 +239,7 @@ export function toSessionView(session: LoadedSession): SessionView {
     recipeKey: session.recipeKey,
     rating: session.rating,
     requestedRating: session.requestedRating,
+    maxRating: session.maxRating,
     ownerKind: session.ownerKind,
     context: sessionContext(systemPrompt(session), session.messages),
   };

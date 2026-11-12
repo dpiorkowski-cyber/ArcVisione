@@ -304,10 +304,18 @@ describe("GET /api/sessions/[id]/rating: kategoria obniżona w trakcie sesji", (
       GET(new Request(`${ORIGIN}/api/sessions/${id}/rating`), {
         params: Promise.resolve({ id }),
       });
-    expect(await (await read()).json()).toEqual({ rating: "NSFW", requestedRating: "NSFW" });
+    expect(await (await read()).json()).toEqual({
+      rating: "NSFW",
+      requestedRating: "NSFW",
+      maxRating: "NSFW",
+    });
 
     await db.user.update({ where: { username: "adult" }, data: { showNsfw: false } });
-    expect(await (await read()).json()).toEqual({ rating: "ADULT", requestedRating: "NSFW" });
+    expect(await (await read()).json()).toEqual({
+      rating: "ADULT",
+      requestedRating: "NSFW",
+      maxRating: "ADULT",
+    });
 
     as("adultOnly");
     expect((await read()).status).toBe(404);

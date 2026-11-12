@@ -99,7 +99,7 @@ async function sessionWithReply(
   return id;
 }
 
-async function saveCard(sessionId: string) {
+async function saveCard(sessionId: string, extra: Record<string, unknown> = {}) {
   const { POST } = await import("@/app/api/sessions/[id]/card/route");
   const { loadSession } = await import("@/lib/sessions/store");
   const { draft } = (await loadSession(sessionId, owner))!;
@@ -115,6 +115,7 @@ async function saveCard(sessionId: string) {
           tags: draft.tags,
           imagePrompt: draft.imagePrompt,
         },
+        ...extra,
       }),
     }),
     { params: Promise.resolve({ id: sessionId }) },
@@ -182,6 +183,24 @@ describe("First Message nigdy nie jest skracany", () => {
     const minimal = getRecipe("minimal");
     expect(minimal.instructions).toContain("150-350 words");
     expect(minimal.instructions).not.toMatch(/80-150 words/);
+  });
+});
+
+describe("zapis z kreatora: kategoria i styl wybrane przy zapisie", () => {
+  it("kategoria w uprawnieniach (także niższa) i styl; ponad uprawnienia = 403", async () => {
+    const id = await sessionWithReply("small", fixture("minimal/happy/01.md"));
+    // Konto ma +18 bez NSFW: NSFW przy zapisie odrzucone.
+    const denied = await saveCard(id, { rating: "NSFW" });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+
+    const res = await saveCard(id, { rating: "ADULT", artStyle: "REALISTIC" });
+    expect(res.status).toBe(201);
+    const { db } = await import("@/lib/db");
+    const card = await db.card.findUniqueOrThrow({
+      where: { id: ((await res.json()) as { id: string }).id },
+    });
+    expect(card).toMatchObject({ rating: "ADULT", artStyle: "REALISTIC", cardSize: "SMALL" });
   });
 });
 

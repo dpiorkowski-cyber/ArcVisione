@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { maxRating, ratingAllowed } from "@/lib/cards/rating";
+import { artStyleSchema, cardRatingSchema, maxRating, ratingAllowed } from "@/lib/cards/rating";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { recipeCardSize } from "@/lib/recipes/schema";
 import {
@@ -30,6 +30,13 @@ const bodySchema = z.object({
   visibility: cardVisibilitySchema.default("PUBLIC"),
   /** Potwierdzenie zapisu w kategorii obniżonej w trakcie sesji (uprawnienia wyłączone). */
   confirmDowngrade: z.boolean().default(false),
+  /**
+   * Kategoria wybrana przy zapisie (decyzja autora: każda w uprawnieniach właściciela).
+   * Brak = kategoria sesji. Ponad uprawnienia = 403 rating_not_allowed.
+   */
+  rating: cardRatingSchema.optional(),
+  /** Styl grafiki wybrany przy zapisie; brak = styl karty źródłowej albo nie określono. */
+  artStyle: artStyleSchema.nullable().optional(),
 });
 
 export async function POST(
@@ -43,8 +50,12 @@ export async function POST(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, visibility, confirmDowngrade } = parsed.data;
+  const { card, visibility, confirmDowngrade, artStyle } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
+  const chosenRating = parsed.data.rating ?? session.rating;
+  if (owner.kind === "user" && !ratingAllowed(chosenRating, session.maxRating)) {
+    return apiError("rating_not_allowed", 403);
+  }
 
   // Uprawnienia wyłączone w trakcie sesji (np. NSFW): karta zapisze się w niższej kategorii,
   // ale tylko po jawnym potwierdzeniu - ostrzeżenie w UI może być nieaktualne (widok kreatora
@@ -98,7 +109,7 @@ export async function POST(
         recipeLanguageSchema.safeParse(session.params.card_language).data ??
         source?.language ??
         null,
-      artStyle: source?.artStyle ?? null,
+      artStyle: artStyle !== undefined ? artStyle : (source?.artStyle ?? null),
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
@@ -106,7 +117,8 @@ export async function POST(
               kind: "user",
               userId: owner.userId,
               visibility,
-              rating: maxRating(session.rating, source?.rating ?? "SAFE"),
+              // Fork nigdy nie ma łagodniejszej kategorii niż źródło.
+              rating: maxRating(chosenRating, source?.rating ?? "SAFE"),
             },
     },
     card,

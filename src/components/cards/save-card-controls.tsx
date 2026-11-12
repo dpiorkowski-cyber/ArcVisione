@@ -6,19 +6,36 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "@/i18n/navigation";
 import { lintCard } from "@/lib/cards/draft";
-import { ratingAllowed, type CardRating } from "@/lib/cards/rating";
+import {
+  artStyleSchema,
+  artStyles,
+  cardRatings,
+  ratingAllowed,
+  type ArtStyle,
+  type CardRating,
+} from "@/lib/cards/rating";
 import type { CardDraft } from "@/lib/cards/schema";
-import { CardBadges } from "./card-badges";
 import { NsfwWarning } from "./nsfw-warning";
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
+
+const ratingText: Record<CardRating, string> = {
+  SAFE: "",
+  ADULT: "text-orange-500",
+  NSFW: "text-red-500",
+};
 
 interface Props {
   sessionId: string;
   draft: CardDraft;
   ownerKind: "guest" | "user";
-  /** Kategoria sesji: karta zapisze się z nią (Safe / +18 / NSFW). */
+  /** Kategoria sesji (domyślna kategoria karty). */
   rating: CardRating;
   /** Kategoria wybrana na starcie sesji; wyższa = uprawnienia wyłączone w trakcie sesji. */
   requestedRating: CardRating;
+  /** Najostrzejsza kategoria w uprawnieniach właściciela (wybór przy zapisie). */
+  maxRating: CardRating;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
@@ -31,15 +48,26 @@ export function SaveCardControls(props: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+  const [artStyle, setArtStyle] = useState<ArtStyle | null>(null);
+  // Kategoria wybrana przy zapisie (null = kategoria sesji). Decyzja autora: każda
+  // w uprawnieniach; zaniżenie względem sesji = żółte ostrzeżenie.
+  const [chosen, setChosen] = useState<CardRating | null>(null);
   // Kategoria z odpowiedzi serwera (409 rating_downgraded) ma pierwszeństwo przed propsami:
   // widok kreatora mógł zostać przywrócony bez odświeżenia uprawnień.
   const [fromServer, setFromServer] = useState<{
     rating: CardRating;
     requestedRating: CardRating;
   } | null>(null);
-  const rating = fromServer?.rating ?? props.rating;
+  const sessionRating = fromServer?.rating ?? props.rating;
   const requestedRating = fromServer?.requestedRating ?? props.requestedRating;
-  const downgraded = !ratingAllowed(requestedRating, rating);
+  const downgraded = !ratingAllowed(requestedRating, sessionRating);
+  const allowedRatings = cardRatings.filter((r) => ratingAllowed(r, props.maxRating));
+  // Wybór ponad aktualne uprawnienia (np. po ich wyłączeniu) wraca do kategorii sesji.
+  const rating =
+    ownerKind === "user" && chosen && ratingAllowed(chosen, props.maxRating)
+      ? chosen
+      : sessionRating;
+  const lowered = !ratingAllowed(sessionRating, rating);
 
   const card = {
     name: draft.name,
@@ -58,7 +86,13 @@ export function SaveCardControls(props: Props) {
       const res = await fetch(`/api/sessions/${sessionId}/card`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card, visibility, confirmDowngrade }),
+        body: JSON.stringify({
+          card,
+          visibility,
+          confirmDowngrade,
+          artStyle,
+          ...(ownerKind === "user" ? { rating } : {}),
+        }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
@@ -88,6 +122,43 @@ export function SaveCardControls(props: Props) {
       <div className="flex flex-wrap items-end gap-3">
         {ownerKind === "user" && (
           <div className="flex flex-col gap-1">
+            <Label htmlFor={`${ids}-rating`} className="text-xs">
+              {t("rating")}
+            </Label>
+            <select
+              id={`${ids}-rating`}
+              value={rating}
+              onChange={(e) => setChosen(cardRatings.find((r) => r === e.target.value) ?? null)}
+              className={`${selectClass} ${ratingText[rating]}`}
+            >
+              {allowedRatings.map((r) => (
+                <option key={r} value={r}>
+                  {c(`ratings.${r}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${ids}-style`} className="text-xs">
+            {t("artStyle")}
+          </Label>
+          <select
+            id={`${ids}-style`}
+            value={artStyle ?? ""}
+            onChange={(e) => setArtStyle(artStyleSchema.safeParse(e.target.value).data ?? null)}
+            className={selectClass}
+          >
+            <option value="">{t("artStyleNone")}</option>
+            {artStyles.map((s) => (
+              <option key={s} value={s}>
+                {c(`styles.${s}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {ownerKind === "user" && (
+          <div className="flex flex-col gap-1">
             <Label htmlFor={`${ids}-visibility`} className="text-xs">
               {t("visibility")}
             </Label>
@@ -95,7 +166,7 @@ export function SaveCardControls(props: Props) {
               id={`${ids}-visibility`}
               value={visibility}
               onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
-              className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
+              className={selectClass}
             >
               <option value="PUBLIC">{t("visibilityPublic")}</option>
               <option value="PRIVATE">{t("visibilityPrivate")}</option>
@@ -115,11 +186,6 @@ export function SaveCardControls(props: Props) {
           {!canSave ? t("exportBlocked") : ownerKind === "guest" ? t("saveHintGuest") : null}
         </p>
       </div>
-      {rating !== "SAFE" && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          {t("ratingHint")} <CardBadges visibility="PUBLIC" rating={rating} />
-        </p>
-      )}
       {downgraded && (
         <p
           role="alert"
@@ -127,10 +193,23 @@ export function SaveCardControls(props: Props) {
         >
           {t("ratingDowngraded", {
             requested: c(`ratings.${requestedRating}`),
-            rating: c(`ratings.${rating}`),
+            rating: c(`ratings.${sessionRating}`),
           })}{" "}
           {/* Obniżenie zawsze kończy się na SAFE albo ADULT. */}
-          {rating === "SAFE" ? t("ratingDowngradedCheckSafe") : t("ratingDowngradedCheckAdult")}
+          {sessionRating === "SAFE"
+            ? t("ratingDowngradedCheckSafe")
+            : t("ratingDowngradedCheckAdult")}
+        </p>
+      )}
+      {lowered && (
+        <p
+          role="alert"
+          className="rounded-lg border border-amber-500/60 px-3 py-2 text-sm text-amber-600 dark:text-amber-400"
+        >
+          {t("ratingLowered", {
+            session: c(`ratings.${sessionRating}`),
+            rating: c(`ratings.${rating}`),
+          })}
         </p>
       )}
       {rating === "NSFW" && <NsfwWarning />}

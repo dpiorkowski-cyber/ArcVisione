@@ -46,6 +46,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
   const [ratings, setRatings] = useState({
     rating: session.rating,
     requestedRating: session.requestedRating,
+    maxRating: session.maxRating,
   });
   useEffect(() => {
     const refresh = () => {
@@ -53,7 +54,10 @@ export function CreatorScreen({ session }: { session: SessionView }) {
       fetch(`/api/sessions/${session.id}/rating`)
         .then((res) => (res.ok ? (res.json() as Promise<typeof ratings>) : null))
         .then((next) => {
-          if (next) setRatings({ rating: next.rating, requestedRating: next.requestedRating });
+          if (next) {
+            const { rating, requestedRating, maxRating } = next;
+            setRatings({ rating, requestedRating, maxRating });
+          }
         })
         .catch(() => {});
     };
@@ -126,6 +130,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         ownerKind={session.ownerKind}
         rating={ratings.rating}
         requestedRating={ratings.requestedRating}
+        maxRating={ratings.maxRating}
       />
 
       <div role="tablist" className="flex gap-1 lg:hidden">

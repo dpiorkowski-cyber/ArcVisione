@@ -273,7 +273,11 @@
     "ratingDowngraded": "Uprawnienia do kategorii {requested} zostały wyłączone w trakcie tej sesji: karta zapisze się jako {rating}, a model od teraz pisze w granicach {rating}.",
     "ratingDowngradedCheckSafe": "Przed zapisem zweryfikuj kartę pod wymogi Safe: usuń sekcję Intimacy i wszystkie treści dla dorosłych.",
     "ratingDowngradedCheckAdult": "Przed zapisem zweryfikuj kartę pod wymogi +18: sekcja Intimacy bez dosłownych opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele.",
-    "saveDowngraded": "Zweryfikowałem - zapisz jako {rating}"
+    "saveDowngraded": "Zweryfikowałem - zapisz jako {rating}",
+    "rating": "Kategoria",
+    "artStyle": "Styl grafiki",
+    "artStyleNone": "nie określono",
+    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
   },
   "Gallery": {
     "search": "Szukaj",

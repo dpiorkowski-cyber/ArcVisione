@@ -11,6 +11,6 @@ export async function GET(
   const { id } = await params;
   const result = await sessionFromRequest(request, id, { checkOrigin: false });
   if ("error" in result) return result.error;
-  const { rating, requestedRating } = result.session;
-  return Response.json({ rating, requestedRating });
+  const { rating, requestedRating, maxRating } = result.session;
+  return Response.json({ rating, requestedRating, maxRating });
 }
