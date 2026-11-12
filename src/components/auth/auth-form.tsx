@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Link, useRouter } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -71,7 +72,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       });
       const data = (await res.json().catch(() => ({}))) as {
         code?: string;
-        user?: { status?: string };
+        user?: { status?: string; locale?: string };
       };
       if (!res.ok) {
         setError(toError(data.code, res.status));
@@ -83,7 +84,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         setPending(false);
         return;
       }
-      router.push("/");
+      // Język UI z ustawień konta.
+      const locale = routing.locales.find((l) => l === data.user?.locale);
+      router.push("/", locale ? { locale } : undefined);
       router.refresh();
     } catch {
       setError("generic");
