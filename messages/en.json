@@ -58,7 +58,9 @@
     "cardLanguage": "Card language",
     "nsfw": {
       "label": "Intimacy section (18+)",
-      "guestHint": "Available after signing in and enabling 18+ content in account settings."
+      "guestHint": "Available after signing in and enabling 18+ content in account settings.",
+      "noAdultHint": "Turn on 18+ content in your account settings to use this section.",
+      "adultHint": "A card created with this option will be flagged as NSFW."
     },
     "submit": "Start",
     "submitting": "Creating session…",
@@ -195,7 +197,12 @@
     "saveErrors": {
       "rate_limited": "Daily limit of saved cards reached.",
       "generic": "Could not save the card."
-    }
+    },
+    "visibility": "Visibility",
+    "visibilityPublic": "Public (in the gallery)",
+    "visibilityPrivate": "Private (only me)",
+    "nsfwFlagHint": "The creator ran with 18+ content: the card will be saved with an NSFW flag.",
+    "saveCardUser": "Save card"
   },
   "Gallery": {
     "search": "Search",
@@ -236,7 +243,11 @@
     "errors": {
       "expired": "Editing is no longer possible (24 h have passed or the card was deleted).",
       "generic": "Could not save the changes."
-    }
+    },
+    "visibility": "Visibility",
+    "visibilityPublic": "Public",
+    "visibilityPrivate": "Private",
+    "nsfwFlag": "NSFW card (18+)"
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -323,5 +334,17 @@
     "save": "Save",
     "saved": "Saved.",
     "error": "Could not save settings."
+  },
+  "CardBadges": {
+    "private": "private",
+    "nsfw": "18+"
+  },
+  "MyCards": {
+    "title": "My cards",
+    "subtitle": "Your public and private cards. Edit, delete and change visibility on the card page.",
+    "create": "Create a card",
+    "empty": "You have no cards yet.",
+    "loginRequired": "This page is available after logging in.",
+    "loginLink": "Log in"
   }
 }

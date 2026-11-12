@@ -20,9 +20,8 @@ import {
   type StoredMessage,
 } from "./types";
 
-// Sesje kreatora (CreatorSession). Dostęp tylko dla właściciela (guest_id;
-// od Fazy 4 także userId). Wiadomość system nie jest zapisywana: renderuje się
-// ją z recipe i zapisanych parametrów.
+// Sesje kreatora (CreatorSession). Dostęp tylko dla właściciela (guest_id albo userId).
+// Wiadomość system nie jest zapisywana: renderuje się ją z recipe i zapisanych parametrów.
 
 const paramsSchema = z.record(z.string(), z.string());
 
@@ -39,10 +38,24 @@ export interface LoadedSession {
   params: Record<string, string>;
   messages: StoredMessage[];
   draft: CardDraft;
+  /** Sesja z `nsfw: on`, a właściciel nadal ma włączone 18+ (dla gościa zawsze false). */
+  nsfw: boolean;
+  ownerKind: Owner["kind"];
 }
 
-export interface Owner {
-  guestId: string;
+/**
+ * Właściciel sesji. `nsfwAllowed` = zalogowany z włączonym 18+ (ARCHITECTURE.md 5.1);
+ * liczone przy każdym żądaniu, więc wyłączenie 18+ działa od razu także w trwającej sesji.
+ */
+export type Owner =
+  { kind: "guest"; guestId: string } | { kind: "user"; userId: string; nsfwAllowed: boolean };
+
+export function ownerWhere(owner: Owner): { guestId: string } | { userId: string } {
+  return owner.kind === "user" ? { userId: owner.userId } : { guestId: owner.guestId };
+}
+
+function nsfwAllowed(owner: Owner): boolean {
+  return owner.kind === "user" && owner.nsfwAllowed;
 }
 
 export async function createSession(
@@ -52,8 +65,8 @@ export async function createSession(
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
-  // Faza 1: każdy jest gościem, więc NSFW zawsze wyłączone.
-  const rendered = renderRecipe(recipe, input, { nsfwAllowed: false });
+  // Gość i użytkownik bez 18+: nsfw wymuszone na off (niezależnie od formularza).
+  const rendered = renderRecipe(recipe, input, { nsfwAllowed: nsfwAllowed(owner) });
   const messages: StoredMessage[] = [
     { role: "user", content: rendered.firstUserMessage, createdAt: new Date().toISOString() },
   ];
@@ -68,7 +81,7 @@ export async function createSession(
 
   const row = await db.creatorSession.create({
     data: {
-      guestId: owner.guestId,
+      ...ownerWhere(owner),
       recipeKey,
       recipeVersion: recipe.version,
       params: JSON.stringify(rendered.params),
@@ -84,16 +97,19 @@ export async function createSession(
 
 export async function loadSession(id: string, owner: Owner): Promise<LoadedSession | null> {
   const row = await db.creatorSession.findFirst({
-    where: { id, guestId: owner.guestId, status: "ACTIVE" },
+    where: { id, ...ownerWhere(owner), status: "ACTIVE" },
   });
   if (!row) return null;
+  const params = paramsSchema.parse(JSON.parse(row.params));
   return {
     id: row.id,
     recipeKey: recipeKeySchema.parse(row.recipeKey),
     recipeVersion: row.recipeVersion,
-    params: paramsSchema.parse(JSON.parse(row.params)),
+    params,
     messages: storedMessagesSchema.parse(JSON.parse(row.messages)),
     draft: parseDraft(row.draft),
+    nsfw: params.nsfw === "on" && nsfwAllowed(owner),
+    ownerKind: owner.kind,
   };
 }
 
@@ -122,10 +138,10 @@ export async function updateDraft(
   });
 }
 
-/** Czy gość ma sesję, której szkic używa danego obrazu (kontrola dostępu do obrazów). */
+/** Czy właściciel ma sesję, której szkic używa danego obrazu (kontrola dostępu do obrazów). */
 export async function ownsImage(owner: Owner, imageKey: string): Promise<boolean> {
   const count = await db.creatorSession.count({
-    where: { guestId: owner.guestId, draft: { contains: `"imageKey":"${imageKey}"` } },
+    where: { ...ownerWhere(owner), draft: { contains: `"imageKey":"${imageKey}"` } },
   });
   return count > 0;
 }
@@ -133,7 +149,7 @@ export async function ownsImage(owner: Owner, imageKey: string): Promise<boolean
 /** Karta utworzona z zakończonej sesji (do przekierowania ze starego linku kreatora). */
 export async function finishedSessionCardId(id: string, owner: Owner): Promise<string | null> {
   const row = await db.creatorSession.findFirst({
-    where: { id, guestId: owner.guestId, status: "FINISHED" },
+    where: { id, ...ownerWhere(owner), status: "FINISHED" },
     select: { cardId: true },
   });
   return row?.cardId ?? null;
@@ -149,7 +165,7 @@ export async function saveMessages(id: string, messages: StoredMessage[]): Promi
 /** Prompt systemowy sesji, wyrenderowany z recipe i zapisanych parametrów. */
 export function systemPrompt(session: LoadedSession): string {
   const recipe = getRecipe(session.recipeKey);
-  const params = resolveParams(recipe, session.params, { nsfwAllowed: false });
+  const params = resolveParams(recipe, session.params, { nsfwAllowed: session.nsfw });
   return renderTemplate(recipe.instructions, params);
 }
 
@@ -173,6 +189,8 @@ export function toSessionView(session: LoadedSession): SessionView {
     messages: session.messages,
     draft: session.draft,
     recipeKey: session.recipeKey,
+    nsfw: session.nsfw,
+    ownerKind: session.ownerKind,
     context: sessionContext(systemPrompt(session), session.messages),
   };
 }

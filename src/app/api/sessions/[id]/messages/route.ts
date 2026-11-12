@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { readGuestId } from "@/lib/guest";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
+import { currentOwner } from "@/lib/sessions/access";
 import {
   countUserMessages,
   loadSession,
@@ -32,8 +32,8 @@ export async function POST(
   if (forbidden) return forbidden;
 
   const { id } = await params;
-  const guestId = await readGuestId();
-  if (!guestId) return apiError("not_found", 404);
+  const owner = await currentOwner();
+  if (!owner) return apiError("not_found", 404);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
@@ -43,7 +43,7 @@ export async function POST(
     return apiError("invalid_input", 400);
   }
 
-  const session = await loadSession(id, { guestId });
+  const session = await loadSession(id, owner);
   if (!session) return apiError("not_found", 404);
   if (locks.has(id)) return apiError("busy", 409);
 

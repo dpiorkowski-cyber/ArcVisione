@@ -24,6 +24,9 @@ interface Props {
   onEdit: <F extends EditableField>(field: F, value: CardFields[F]) => void;
   onAccept: (field: EditableField) => void;
   onImage: (imageKey: string) => void;
+  ownerKind: "guest" | "user";
+  /** Sesja NSFW: karta zapisze się z flagą NSFW. */
+  nsfw: boolean;
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -38,7 +41,16 @@ function splitTags(raw: string): string[] {
 }
 
 /** Edytor karty obok czatu. Edytor, nie czat, jest źródłem prawdy dla eksportu. */
-export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onImage }: Props) {
+export function CardPanel({
+  sessionId,
+  draft,
+  saveState,
+  onEdit,
+  onAccept,
+  onImage,
+  ownerKind,
+  nsfw,
+}: Props) {
   const t = useTranslations("Card");
   const ids = useId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -49,6 +61,7 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
   const [tagsRaw, setTagsRaw] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
+  const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
   const router = useRouter();
 
   const fields: CardFields = {
@@ -117,7 +130,7 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
       const res = await fetch(`/api/sessions/${sessionId}/card`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card: fields }),
+        body: JSON.stringify({ card: fields, visibility }),
       });
       if (!res.ok) {
         setSaveError(res.status === 429 ? "rate_limited" : "generic");
@@ -287,15 +300,32 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
       </div>
 
       <div className="flex flex-col gap-2 border-t pt-3">
+        {ownerKind === "user" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
+            <select
+              id={`${ids}-visibility`}
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
+              className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            >
+              <option value="PUBLIC">{t("visibilityPublic")}</option>
+              <option value="PRIVATE">{t("visibilityPrivate")}</option>
+            </select>
+          </div>
+        )}
+        {nsfw && <p className="text-xs text-amber-600">{t("nsfwFlagHint")}</p>}
         <Button
           variant="secondary"
           disabled={!canExport || saving}
           onClick={() => void saveCard()}
           className="self-start"
         >
-          {saving ? t("saving") : t("saveCard")}
+          {saving ? t("saving") : ownerKind === "user" ? t("saveCardUser") : t("saveCard")}
         </Button>
-        <p className="text-xs text-muted-foreground">{t("saveHintGuest")}</p>
+        {ownerKind === "guest" && (
+          <p className="text-xs text-muted-foreground">{t("saveHintGuest")}</p>
+        )}
         {saveError && (
           <p role="alert" className="text-xs text-destructive">
             {t(`saveErrors.${saveError}`)}

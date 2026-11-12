@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -82,9 +83,18 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     }
   }
 
+  async function changeSettings(settings: { visibility?: "PUBLIC" | "PRIVATE"; nsfw?: boolean }) {
+    const ok = await call(`/api/cards/${card.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    if (ok) router.refresh();
+  }
+
   async function remove() {
     const ok = await call(`/api/cards/${card.id}`, { method: "DELETE" });
-    if (ok) router.push("/");
+    if (ok) router.push(card.canChange.visibility ? "/me/cards" : "/");
   }
 
   async function upload(file: File) {
@@ -125,6 +135,41 @@ export function CardOwnerTools({ card }: { card: CardView }) {
           <Button size="sm" variant="destructive" onClick={() => setMode("confirmDelete")}>
             {t("delete")}
           </Button>
+        </div>
+      )}
+
+      {mode === "idle" && (card.canChange.visibility || card.canChange.nsfw) && (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          {card.canChange.visibility && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
+              <select
+                id={`${ids}-visibility`}
+                value={card.visibility}
+                disabled={busy}
+                onChange={(e) =>
+                  void changeSettings({
+                    visibility: e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC",
+                  })
+                }
+                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              >
+                <option value="PUBLIC">{t("visibilityPublic")}</option>
+                <option value="PRIVATE">{t("visibilityPrivate")}</option>
+              </select>
+            </div>
+          )}
+          {card.canChange.nsfw && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id={`${ids}-nsfw`}
+                checked={card.nsfw}
+                disabled={busy}
+                onCheckedChange={(checked) => void changeSettings({ nsfw: checked === true })}
+              />
+              <Label htmlFor={`${ids}-nsfw`}>{t("nsfwFlag")}</Label>
+            </div>
+          )}
         </div>
       )}
 

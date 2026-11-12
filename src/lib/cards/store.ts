@@ -5,6 +5,7 @@ import { estimateTokens } from "@/lib/llm/tokens";
 import type { CardFields } from "./schema";
 import {
   canEditCard,
+  cardSettingsPermissions,
   galleryCardsWhere,
   isAuthor,
   visibleCardsWhere,
@@ -61,10 +62,17 @@ export interface CardView {
   sourceRecipeVersion: string | null;
   canEdit: boolean;
   isAuthor: boolean;
+  visibility: CardVisibility;
+  nsfw: boolean;
+  /** Co oglądający może zmienić poza treścią (visibility.ts: cardSettingsPermissions). */
+  canChange: { visibility: boolean; nsfw: boolean };
 }
 
 function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
   return {
+    visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
+    nsfw: row.nsfw,
+    canChange: cardSettingsPermissions(viewer, row, now),
     id: row.id,
     name: row.name,
     description: row.description,
@@ -92,18 +100,49 @@ export interface SaveFromSession {
 }
 
 /** Zapisuje kartę gościa z sesji kreatora (zawsze PUBLIC, bez NSFW) i zamyka sesję. */
-export async function saveGuestCard(
+export function saveGuestCard(
   source: SaveFromSession,
   fields: CardFields,
   now = new Date(),
 ): Promise<string> {
+  const { guestId, editHours, ...rest } = source;
+  return saveSessionCard({ ...rest, owner: { kind: "guest", guestId, editHours } }, fields, now);
+}
+
+export interface SaveSessionCard {
+  sessionId: string;
+  imageKey: string | null;
+  recipeKey: string;
+  recipeVersion: string;
+  owner:
+    | { kind: "guest"; guestId: string; editHours: number }
+    | { kind: "user"; userId: string; visibility: CardVisibility; nsfw: boolean };
+}
+
+/**
+ * Zapisuje kartę z sesji kreatora i zamyka sesję.
+ * Gość: zawsze PUBLIC i nsfw=false (wymuszone tutaj), edycja przez `editHours`.
+ * Zalogowany: PUBLIC albo PRIVATE; flaga NSFW z sesji (`nsfw: on` przy włączonym 18+).
+ */
+export async function saveSessionCard(
+  source: SaveSessionCard,
+  fields: CardFields,
+  now = new Date(),
+): Promise<string> {
+  const { owner } = source;
+  const ownership =
+    owner.kind === "guest"
+      ? {
+          guestId: owner.guestId,
+          guestEditUntil: new Date(now.getTime() + owner.editHours * 3_600_000),
+          visibility: "PUBLIC",
+          nsfw: false,
+        }
+      : { ownerId: owner.userId, visibility: owner.visibility, nsfw: owner.nsfw };
   return db.$transaction(async (tx) => {
     const card = await tx.card.create({
       data: {
-        guestId: source.guestId,
-        guestEditUntil: new Date(now.getTime() + source.editHours * 3_600_000),
-        visibility: "PUBLIC",
-        nsfw: false,
+        ...ownership,
         name: fields.name.trim(),
         searchName: searchable(fields.name),
         description: fields.description.trim(),
@@ -161,6 +200,22 @@ export async function updateCard(id: string, fields: CardFields): Promise<void> 
   });
 }
 
+export interface CardSettings {
+  visibility?: CardVisibility;
+  nsfw?: boolean;
+}
+
+/** Zmiana widoczności / flagi NSFW. Uprawnienia sprawdza wywołujący (cardSettingsPermissions). */
+export async function updateCardSettings(id: string, settings: CardSettings): Promise<void> {
+  await db.card.update({
+    where: { id },
+    data: {
+      ...(settings.visibility ? { visibility: settings.visibility } : {}),
+      ...(settings.nsfw !== undefined ? { nsfw: settings.nsfw } : {}),
+    },
+  });
+}
+
 export async function setCardImage(id: string, imageKey: string): Promise<string | null> {
   return db.$transaction(async (tx) => {
     const { imageKey: previous } = await tx.card.findUniqueOrThrow({
@@ -207,6 +262,21 @@ export interface GalleryItem {
   imageKey: string | null;
   createdAt: string;
   isAuthor: boolean;
+  visibility: CardVisibility;
+  nsfw: boolean;
+}
+
+function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
+  return {
+    id: row.id,
+    name: row.name,
+    tags: row.tags.map((t) => t.tag.name),
+    imageKey: row.imageKey,
+    createdAt: row.createdAt.toISOString(),
+    isAuthor: isAuthor(viewer, row),
+    visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
+    nsfw: row.nsfw,
+  };
 }
 
 export async function listGallery(viewer: Viewer, query: GalleryQuery) {
@@ -229,15 +299,20 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
     skip: (page - 1) * GALLERY_PAGE_SIZE,
     take: GALLERY_PAGE_SIZE,
   });
-  const items: GalleryItem[] = rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    tags: row.tags.map((t) => t.tag.name),
-    imageKey: row.imageKey,
-    createdAt: row.createdAt.toISOString(),
-    isAuthor: isAuthor(viewer, row),
-  }));
+  const items = rows.map((row) => toGalleryItem(row, viewer));
   return { items, total, page, pageCount };
+}
+
+/** "Moje karty": aktywne karty zalogowanego użytkownika (publiczne, prywatne, NSFW). */
+export async function listMyCards(viewer: Viewer, take = 200): Promise<GalleryItem[]> {
+  if (viewer.kind !== "user") return [];
+  const rows = await db.card.findMany({
+    where: { AND: [visibleCardsWhere(viewer), { ownerId: viewer.userId }] },
+    include: cardInclude,
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    take,
+  });
+  return rows.map((row) => toGalleryItem(row, viewer));
 }
 
 /** Najczęstsze tagi wśród kart widocznych w galerii. */

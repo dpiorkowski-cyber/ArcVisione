@@ -58,7 +58,9 @@
     "cardLanguage": "Język karty",
     "nsfw": {
       "label": "Sekcja Intimacy (18+)",
-      "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta."
+      "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta.",
+      "noAdultHint": "Włącz treści 18+ w ustawieniach konta, żeby korzystać z tej sekcji.",
+      "adultHint": "Karta utworzona z tą opcją zostanie oznaczona jako NSFW."
     },
     "submit": "Rozpocznij",
     "submitting": "Tworzenie sesji…",
@@ -195,7 +197,12 @@
     "saveErrors": {
       "rate_limited": "Osiągnięto dzienny limit zapisanych kart.",
       "generic": "Nie udało się zapisać karty."
-    }
+    },
+    "visibility": "Widoczność",
+    "visibilityPublic": "Publiczna (w galerii)",
+    "visibilityPrivate": "Prywatna (tylko dla mnie)",
+    "nsfwFlagHint": "Kreator działał z treściami 18+: karta zapisze się z oznaczeniem NSFW.",
+    "saveCardUser": "Zapisz kartę"
   },
   "Gallery": {
     "search": "Szukaj",
@@ -236,7 +243,11 @@
     "errors": {
       "expired": "Edycja nie jest już możliwa (minęło 24 h albo karta została usunięta).",
       "generic": "Nie udało się zapisać zmian."
-    }
+    },
+    "visibility": "Widoczność",
+    "visibilityPublic": "Publiczna",
+    "visibilityPrivate": "Prywatna",
+    "nsfwFlag": "Karta NSFW (18+)"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -323,5 +334,17 @@
     "save": "Zapisz",
     "saved": "Zapisano.",
     "error": "Nie udało się zapisać ustawień."
+  },
+  "CardBadges": {
+    "private": "prywatna",
+    "nsfw": "18+"
+  },
+  "MyCards": {
+    "title": "Moje karty",
+    "subtitle": "Twoje karty publiczne i prywatne. Edycja, usuwanie i widoczność - na stronie karty.",
+    "create": "Utwórz kartę",
+    "empty": "Nie masz jeszcze żadnych kart.",
+    "loginRequired": "Ta strona jest dostępna po zalogowaniu.",
+    "loginLink": "Zaloguj się"
   }
 }

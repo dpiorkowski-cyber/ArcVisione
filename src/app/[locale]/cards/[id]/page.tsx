@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { cardImageUrl } from "@/components/cards/card-image";
+import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
@@ -67,6 +68,7 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
                 version: card.version,
               })}
             </p>
+            <CardBadges visibility={card.visibility} nsfw={card.nsfw} />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">
                 {card.tags.map((tag) => (
@@ -83,7 +85,7 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
             )}
           </header>
 
-          {card.isAuthor && <CardOwnerTools card={card} />}
+          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
 
           <section className="flex flex-col gap-2">
             <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>

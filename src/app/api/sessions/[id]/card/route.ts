@@ -1,15 +1,19 @@
 import { z } from "zod";
-import { saveGuestCard } from "@/lib/cards/store";
+import { cardVisibilitySchema, saveSessionCard } from "@/lib/cards/store";
 import { cardFieldsSchema } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
-import { sessionFromRequest } from "@/lib/sessions/access";
+import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
 
 // Zapis karty z kreatora. Gość: zawsze PUBLIC i bez NSFW (wymuszone na serwerze),
-// edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Sesja zostaje zamknięta.
+// edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
+// flaga NSFW automatycznie z sesji (`nsfw: on` przy włączonym 18+). Sesja zostaje zamknięta.
 
-const bodySchema = z.object({ card: cardFieldsSchema });
+const bodySchema = z.object({
+  card: cardFieldsSchema,
+  visibility: cardVisibilitySchema.default("PUBLIC"),
+});
 
 export async function POST(
   request: Request,
@@ -22,25 +26,29 @@ export async function POST(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card } = parsed.data;
+  const { card, visibility } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
   const config = env();
-  const allowed = await consumeRateLimit(
-    `guest:${owner.guestId}`,
-    "card_save",
-    config.GUEST_CARD_SAVES_PER_DAY,
-  );
-  if (!allowed) return apiError("rate_limited", 429);
+  if (owner.kind === "guest") {
+    const allowed = await consumeRateLimit(
+      ownerSubject(owner),
+      "card_save",
+      config.GUEST_CARD_SAVES_PER_DAY,
+    );
+    if (!allowed) return apiError("rate_limited", 429);
+  }
 
-  const cardId = await saveGuestCard(
+  const cardId = await saveSessionCard(
     {
       sessionId: session.id,
-      guestId: owner.guestId,
       imageKey: session.draft.imageKey,
       recipeKey: session.recipeKey,
       recipeVersion: session.recipeVersion,
-      editHours: config.GUEST_EDIT_HOURS,
+      owner:
+        owner.kind === "guest"
+          ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
+          : { kind: "user", userId: owner.userId, visibility, nsfw: session.nsfw },
     },
     card,
   );

@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { ensureGuestId } from "@/lib/guest";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
+import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
 import { createSession } from "@/lib/sessions/store";
 
 const bodySchema = z.object({
@@ -35,14 +35,18 @@ export async function POST(request: Request): Promise<Response> {
     if (p.requirement === "user_prompt" && !value) return apiError("invalid_input", 400);
   }
 
-  const guestId = await ensureGuestId();
-  const allowed = await consumeRateLimit(
-    `guest:${guestId}`,
-    "session_start",
-    env().GUEST_SESSIONS_PER_DAY,
-  );
-  if (!allowed) return apiError("rate_limited", 429);
+  // Limit sesji dziennie dotyczy gości; zalogowani (konta akceptowane przez admina) bez limitu.
+  const owner = await ensureOwner();
+  if (owner.kind === "guest") {
+    const allowed = await consumeRateLimit(
+      ownerSubject(owner),
+      "session_start",
+      env().GUEST_SESSIONS_PER_DAY,
+    );
+    if (!allowed) return apiError("rate_limited", 429);
+  }
 
-  const id = await createSession({ guestId }, mode, params);
+  // nsfw=on od gościa / bez 18+ jest wymuszane na off w createSession (renderRecipe).
+  const id = await createSession(owner, mode, params);
   return Response.json({ id }, { status: 201 });
 }

@@ -174,6 +174,8 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             onEdit={card.edit}
             onAccept={card.accept}
             onImage={card.setImageKey}
+            ownerKind={session.ownerKind}
+            nsfw={session.nsfw}
           />
         </aside>
       </div>

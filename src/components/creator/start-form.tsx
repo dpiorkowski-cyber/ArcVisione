@@ -17,6 +17,8 @@ interface Props {
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
   hasNsfw: boolean;
+  /** Kto wypełnia formularz: gość, zalogowany bez 18+, zalogowany z 18+ (serwer i tak weryfikuje). */
+  nsfwAccess: "guest" | "no-adult" | "adult";
   defaultChatLanguage: RecipeLanguage;
   defaultCardLanguage: RecipeLanguage;
 }
@@ -25,6 +27,7 @@ export function StartForm({
   mode,
   promptKey,
   hasNsfw,
+  nsfwAccess,
   defaultChatLanguage,
   defaultCardLanguage,
 }: Props) {
@@ -34,6 +37,7 @@ export function StartForm({
   const [prompt, setPrompt] = useState("");
   const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
   const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
+  const [nsfw, setNsfw] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
 
@@ -52,7 +56,7 @@ export function StartForm({
             [promptKey]: prompt,
             chat_language: chatLanguage,
             card_language: cardLanguage,
-            ...(hasNsfw ? { nsfw: "off" } : {}),
+            ...(hasNsfw ? { nsfw: nsfw && nsfwAccess === "adult" ? "on" : "off" } : {}),
           },
         }),
       });
@@ -110,12 +114,26 @@ export function StartForm({
       {hasNsfw && (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <Checkbox id={`${ids}-nsfw`} checked={false} disabled />
-            <Label htmlFor={`${ids}-nsfw`} className="text-muted-foreground">
+            <Checkbox
+              id={`${ids}-nsfw`}
+              checked={nsfwAccess === "adult" && nsfw}
+              disabled={nsfwAccess !== "adult"}
+              onCheckedChange={(checked) => setNsfw(checked === true)}
+            />
+            <Label
+              htmlFor={`${ids}-nsfw`}
+              className={nsfwAccess === "adult" ? undefined : "text-muted-foreground"}
+            >
               {t("nsfw.label")}
             </Label>
           </div>
-          <p className="text-xs text-muted-foreground">{t("nsfw.guestHint")}</p>
+          <p className="text-xs text-muted-foreground">
+            {nsfwAccess === "guest"
+              ? t("nsfw.guestHint")
+              : nsfwAccess === "no-adult"
+                ? t("nsfw.noAdultHint")
+                : t("nsfw.adultHint")}
+          </p>
         </div>
       )}
 

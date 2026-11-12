@@ -1,0 +1,178 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import { getVisibleCard, listGallery, listMyCards, saveSessionCard } from "@/lib/cards/store";
+import { cardSettingsPermissions, type Viewer } from "@/lib/cards/visibility";
+import { db } from "@/lib/db";
+import { createSession, loadSession, systemPrompt, type Owner } from "@/lib/sessions/store";
+
+// Faza 4: sesje i karty zalogowanych (prywatne, NSFW z kreatora, "Moje karty").
+
+async function makeUser(showNsfw: boolean, role: "USER" | "ADMIN" = "USER") {
+  const u = await db.user.create({
+    data: {
+      email: `${randomUUID()}@test.local`,
+      username: randomUUID(),
+      name: "Test",
+      role,
+      status: "ACTIVE",
+      showNsfw,
+    },
+  });
+  return u.id;
+}
+
+const fields = { name: "Mira", description: "desc {{user}}", firstMessage: "hi", tags: ["x"] };
+
+let adultId = "";
+let minorId = "";
+let adminId = "";
+const asViewer = (userId: string, showNsfw: boolean, role: "USER" | "ADMIN" = "USER"): Viewer => ({
+  kind: "user",
+  userId,
+  role,
+  showNsfw,
+});
+
+beforeAll(async () => {
+  adultId = await makeUser(true);
+  minorId = await makeUser(false);
+  adminId = await makeUser(false, "ADMIN");
+});
+
+async function sessionFor(owner: Owner, nsfw: "on" | "off") {
+  const id = await createSession(owner, "quick", { concept: "c", nsfw });
+  const loaded = await loadSession(id, owner);
+  if (!loaded) throw new Error("brak sesji");
+  return loaded;
+}
+
+describe("NSFW w kreatorze: serwer wymusza off dla gościa i bez 18+", () => {
+  it("gość z nsfw=on dostaje sesję z nsfw=off", async () => {
+    const s = await sessionFor({ kind: "guest", guestId: randomUUID() }, "on");
+    expect(s.params.nsfw).toBe("off");
+    expect(s.nsfw).toBe(false);
+  });
+
+  it("użytkownik bez 18+ z nsfw=on dostaje off", async () => {
+    const s = await sessionFor({ kind: "user", userId: minorId, nsfwAllowed: false }, "on");
+    expect(s.params.nsfw).toBe("off");
+    expect(s.nsfw).toBe(false);
+  });
+
+  it("użytkownik z 18+ dostaje on; po wyłączeniu 18+ sesja traci NSFW", async () => {
+    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+    const s = await sessionFor(owner, "on");
+    expect(s.nsfw).toBe(true);
+    const off = await loadSession(s.id, { ...owner, nsfwAllowed: false });
+    expect(off?.nsfw).toBe(false);
+    expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, nsfw: false }));
+  });
+
+  it("sesja jest dostępna tylko dla właściciela", async () => {
+    const s = await sessionFor({ kind: "user", userId: adultId, nsfwAllowed: true }, "off");
+    expect(await loadSession(s.id, { kind: "user", userId: minorId, nsfwAllowed: false })).toBe(
+      null,
+    );
+    expect(await loadSession(s.id, { kind: "guest", guestId: randomUUID() })).toBeNull();
+  });
+});
+
+describe("zapis kart zalogowanych", () => {
+  let privateId = "";
+  let nsfwId = "";
+
+  beforeAll(async () => {
+    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+    const s1 = await sessionFor(owner, "off");
+    privateId = await saveSessionCard(
+      {
+        sessionId: s1.id,
+        imageKey: null,
+        recipeKey: "quick",
+        recipeVersion: "1",
+        owner: { kind: "user", userId: adultId, visibility: "PRIVATE", nsfw: s1.nsfw },
+      },
+      fields,
+    );
+    const s2 = await sessionFor(owner, "on");
+    nsfwId = await saveSessionCard(
+      {
+        sessionId: s2.id,
+        imageKey: null,
+        recipeKey: "quick",
+        recipeVersion: "1",
+        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: s2.nsfw },
+      },
+      fields,
+    );
+  });
+
+  it("karta z sesji NSFW ma automatyczną flagę", async () => {
+    const row = await db.card.findUniqueOrThrow({ where: { id: nsfwId } });
+    expect(row).toMatchObject({ nsfw: true, visibility: "PUBLIC", ownerId: adultId });
+    expect(row.guestId).toBeNull();
+  });
+
+  it("prywatna karta: tylko autor (i admin); poza galerią", async () => {
+    expect(await getVisibleCard(asViewer(adultId, true), privateId)).not.toBeNull();
+    expect(await getVisibleCard(asViewer(adminId, false, "ADMIN"), privateId)).not.toBeNull();
+    expect(await getVisibleCard(asViewer(minorId, false), privateId)).toBeNull();
+    expect(await getVisibleCard({ kind: "guest", guestId: null }, privateId)).toBeNull();
+    const { items } = await listGallery(asViewer(adultId, true), { q: "mira" });
+    expect(items.map((i) => i.id)).not.toContain(privateId);
+  });
+
+  it("karta NSFW: niewidoczna dla gościa i bez 18+", async () => {
+    expect(await getVisibleCard({ kind: "guest", guestId: null }, nsfwId)).toBeNull();
+    expect(await getVisibleCard(asViewer(minorId, false), nsfwId)).toBeNull();
+  });
+
+  it("Moje karty: prywatne i NSFW autora, nic dla gościa ani innych", async () => {
+    const mine = (await listMyCards(asViewer(adultId, true))).map((c) => c.id);
+    expect(mine).toEqual(expect.arrayContaining([privateId, nsfwId]));
+    expect(await listMyCards(asViewer(minorId, false))).toEqual([]);
+    expect(await listMyCards({ kind: "guest", guestId: randomUUID() })).toEqual([]);
+  });
+
+  it("autor po wyłączeniu 18+ nadal widzi własną kartę NSFW w Moich kartach", async () => {
+    const mine = (await listMyCards(asViewer(adultId, false))).map((c) => c.id);
+    expect(mine).toContain(nsfwId);
+  });
+});
+
+describe("uprawnienia do widoczności i flagi NSFW", () => {
+  const userCard = (ownerId: string) => ({
+    ownerId,
+    guestId: null,
+    guestEditUntil: null,
+    status: "ACTIVE",
+  });
+  const guestCard = {
+    ownerId: null,
+    guestId: "g",
+    guestEditUntil: new Date(Date.now() + 3_600_000),
+    status: "ACTIVE",
+  };
+
+  it("autor: widoczność i NSFW; inny użytkownik: nic", () => {
+    expect(cardSettingsPermissions(asViewer(adultId, true), userCard(adultId))).toEqual({
+      visibility: true,
+      nsfw: true,
+    });
+    expect(cardSettingsPermissions(asViewer(minorId, false), userCard(adultId))).toEqual({
+      visibility: false,
+      nsfw: false,
+    });
+  });
+
+  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza NSFW, ale nie prywatność", () => {
+    expect(cardSettingsPermissions({ kind: "guest", guestId: "g" }, guestCard)).toEqual({
+      visibility: false,
+      nsfw: false,
+    });
+    expect(cardSettingsPermissions(asViewer(adminId, false, "ADMIN"), guestCard)).toEqual({
+      visibility: false,
+      nsfw: true,
+    });
+  });
+});

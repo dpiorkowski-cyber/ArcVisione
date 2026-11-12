@@ -76,3 +76,19 @@ export function isAuthor(viewer: Viewer, card: Pick<EditableCardFacts, "ownerId"
   if (viewer.kind === "user") return card.ownerId === viewer.userId;
   return viewer.guestId !== null && card.guestId === viewer.guestId;
 }
+
+/**
+ * Zmiana ustawień karty (poza treścią). Widoczność: tylko karta przypisana do konta
+ * (karta gościa zostaje PUBLIC - nikt poza autorem-gościem nie widziałby prywatnej).
+ * Flaga NSFW: autor może ją zmienić, admin może ją wymusić (także na karcie gościa).
+ */
+export function cardSettingsPermissions(
+  viewer: Viewer,
+  card: EditableCardFacts,
+  now = new Date(),
+): { visibility: boolean; nsfw: boolean } {
+  if (viewer.kind !== "user" || !canEditCard(viewer, card, now)) {
+    return { visibility: false, nsfw: false };
+  }
+  return { visibility: card.ownerId !== null, nsfw: true };
+}

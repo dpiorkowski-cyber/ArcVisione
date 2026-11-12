@@ -1,13 +1,26 @@
 import { z } from "zod";
-import { getEditableCard, softDeleteCard, updateCard } from "@/lib/cards/store";
+import {
+  cardVisibilitySchema,
+  getEditableCard,
+  softDeleteCard,
+  updateCard,
+  updateCardSettings,
+} from "@/lib/cards/store";
 import { cardFieldsSchema } from "@/lib/cards/schema";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { getViewer } from "@/lib/viewer";
 
 // Edycja i usunięcie karty. Uprawnienia wyłącznie z visibility.ts (canEditCard):
 // gość tylko z tej samej przeglądarki i przed upływem guestEditUntil.
+// Widoczność i flaga NSFW: cardSettingsPermissions (zalogowany autor / admin).
 
-const bodySchema = z.object({ card: cardFieldsSchema });
+const bodySchema = z
+  .object({
+    card: cardFieldsSchema.optional(),
+    visibility: cardVisibilitySchema.optional(),
+    nsfw: z.boolean().optional(),
+  })
+  .refine((b) => b.card || b.visibility || b.nsfw !== undefined);
 
 export async function PATCH(
   request: Request,
@@ -22,10 +35,16 @@ export async function PATCH(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const fields = parsed.data.card;
-  if (!fields.name.trim() || !fields.description.trim()) return apiError("invalid_input", 400);
+  const { card: fields, visibility, nsfw } = parsed.data;
+  if (fields && (!fields.name.trim() || !fields.description.trim())) {
+    return apiError("invalid_input", 400);
+  }
+  if ((visibility && !card.canChange.visibility) || (nsfw !== undefined && !card.canChange.nsfw)) {
+    return apiError("not_found", 404);
+  }
 
-  await updateCard(id, fields);
+  if (fields) await updateCard(id, fields);
+  if (visibility || nsfw !== undefined) await updateCardSettings(id, { visibility, nsfw });
   return new Response(null, { status: 204 });
 }
 

@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
-import { use } from "react";
+import { Suspense, use } from "react";
 import { StartForm } from "@/components/creator/start-form";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModes, creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
+import { getCurrentUser } from "@/lib/viewer";
 
 export function generateStaticParams() {
   return creatorModes.map((mode) => ({ mode }));
@@ -47,13 +48,24 @@ export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]
         <h1 className="font-heading text-2xl font-semibold">{t(`${modeKeys[mode]}.title`)}</h1>
         <p className="text-muted-foreground">{t(`${modeKeys[mode]}.description`)}</p>
       </header>
-      <StartForm
-        mode={mode}
-        promptKey={promptKey}
-        hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
-        defaultChatLanguage={uiLanguageName[locale as Locale] ?? defaultOf("chat_language")}
-        defaultCardLanguage={defaultOf("card_language")}
-      />
+      {/* Dostęp do NSFW zależy od sesji użytkownika (dane dynamiczne). */}
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
+        <StartFormForViewer
+          mode={mode}
+          promptKey={promptKey}
+          hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
+          defaultChatLanguage={uiLanguageName[locale as Locale] ?? defaultOf("chat_language")}
+          defaultCardLanguage={defaultOf("card_language")}
+        />
+      </Suspense>
     </section>
   );
+}
+
+async function StartFormForViewer(
+  props: Omit<React.ComponentProps<typeof StartForm>, "nsfwAccess">,
+) {
+  const user = await getCurrentUser();
+  const nsfwAccess = !user ? "guest" : user.showNsfw ? "adult" : "no-adult";
+  return <StartForm {...props} nsfwAccess={nsfwAccess} />;
 }

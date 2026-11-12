@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { imageVisibleTo } from "@/lib/cards/store";
 import { apiError } from "@/lib/http/responses";
 import { IMAGE_KEY, imageStorage } from "@/lib/images/storage";
+import { currentOwner } from "@/lib/sessions/access";
 import { ownsImage } from "@/lib/sessions/store";
 import { getViewer } from "@/lib/viewer";
 
@@ -18,11 +19,11 @@ export async function GET(
   if (!IMAGE_KEY.test(key)) return apiError("not_found", 404);
 
   const viewer = await getViewer();
-  const allowed =
-    (await imageVisibleTo(viewer, key)) ||
-    (viewer.kind === "guest" &&
-      viewer.guestId !== null &&
-      (await ownsImage({ guestId: viewer.guestId }, key)));
+  let allowed = await imageVisibleTo(viewer, key);
+  if (!allowed) {
+    const owner = await currentOwner();
+    allowed = owner !== null && (await ownsImage(owner, key));
+  }
   if (!allowed) return apiError("not_found", 404);
 
   const data = await imageStorage().get(key);
