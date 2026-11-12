@@ -94,6 +94,16 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Wyszukiwanie po nazwie przez `Card.searchName` (lowercase), bo `mode: insensitive`
   nie działa na SQLite.
 - Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
+- Z Fazy 4: tryb mock w `src/lib/llm/mock.ts` (fixture'y `tests/fixtures/<recipeKey>/<scenariusz>/NN.md`,
+  poza Prettierem). Better Auth w `src/lib/auth/server.ts`: dwie instancje (HTTP / HTTPS, bo flaga
+  `secure` jest stała na instancję), endpointy przez `handleAuthRequest` (nasza kontrola Origin).
+  Nowe pola użytkownika = `user.additionalFields` (`input: false` dla wszystkiego, czego klient
+  nie może ustawić). Sesja kreatora ma `Owner` (gość / użytkownik) z `currentOwner()`;
+  `nsfwAllowed` liczone przy każdym żądaniu. Pola szkicu ustawiane tylko przez serwer
+  (`imageKey`, `sourceCardId`) muszą być pominięte w `PUT /draft`.
+- Testy wymagające pustej bazy (pierwsze konto = ADMIN) albo route handlerów z sesją:
+  `createIsolatedDatabase()` z `tests/setup/isolated-db.ts` + `vi.mock("next/headers")`
+  (wzór: `tests/routes-visibility.test.ts`).
 
 ## Komendy
 - `npm run dev` - tryb deweloperski
