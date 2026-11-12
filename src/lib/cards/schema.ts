@@ -46,6 +46,11 @@ export const cardDraftSchema = cardFieldsSchema.extend({
     .string()
     .regex(/^[a-f0-9]{32}$/)
     .nullable(),
+  /**
+   * First Message Builder: karta źródłowa (wybrana z "Moich kart" / galerii, sprawdzona
+   * przez visibility.ts). Ustawiana wyłącznie przez serwer przy tworzeniu sesji.
+   */
+  sourceCardId: z.string().max(64).nullable().default(null),
   /** Pola poprawione ręcznie: parser ich nie nadpisuje. */
   edited: z.object({
     name: z.boolean(),
@@ -70,6 +75,7 @@ export function emptyDraft(): CardDraft {
     firstMessage: "",
     tags: [],
     imageKey: null,
+    sourceCardId: null,
     edited: { name: false, description: false, firstMessage: false, tags: false },
     pending: {},
     parsedThrough: -1,

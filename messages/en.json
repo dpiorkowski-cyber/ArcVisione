@@ -68,7 +68,20 @@
       "invalid_input": "Check the form fields.",
       "rate_limited": "Daily limit of new sessions reached. Try again tomorrow.",
       "forbidden_origin": "Request rejected: unknown site address.",
-      "generic": "Could not create the session. Try again."
+      "generic": "Could not create the session. Try again.",
+      "not_found": "The selected card is not available.",
+      "import_too_large": "The file is too large (max 5 MB).",
+      "import_no_card": "The file has no character card (no Description).",
+      "import_invalid": "Could not read a card from the file."
+    },
+    "source": {
+      "title": "Card source",
+      "myCards": "From my cards",
+      "none": "- paste the Description below -",
+      "selected": "Selected card: {name}.",
+      "clear": "Change",
+      "import": "Import a PNG / JSON file (SillyTavern)",
+      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork)."
     }
   },
   "Session": {
@@ -249,7 +262,10 @@
     "visibilityPrivate": "Private",
     "nsfwFlag": "NSFW card (18+)",
     "nsfwHidden": "This card is marked 18+. The image is blurred and the content is hidden.",
-    "nsfwReveal": "Reveal card"
+    "nsfwReveal": "Reveal card",
+    "firstMessageBuilder": "First Message Builder",
+    "firstMessageBuilderOwn": "The new First Message will be saved to this card.",
+    "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork)."
   },
   "Auth": {
     "loginTitle": "Log in",

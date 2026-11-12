@@ -114,6 +114,8 @@ export interface SaveSessionCard {
   imageKey: string | null;
   recipeKey: string;
   recipeVersion: string;
+  /** First Message Builder na cudzej karcie: nowa karta jako fork. */
+  forkedFromId?: string | null;
   owner:
     | { kind: "guest"; guestId: string; editHours: number }
     | { kind: "user"; userId: string; visibility: CardVisibility; nsfw: boolean };
@@ -151,6 +153,7 @@ export async function saveSessionCard(
         tokenEstimate: estimateTokens(fields.description),
         sourceRecipe: source.recipeKey,
         sourceRecipeVer: source.recipeVersion,
+        forkedFromId: source.forkedFromId ?? null,
         createdAt: now,
         tags: tagsCreate(fields.tags),
       },
@@ -162,6 +165,28 @@ export async function saveSessionCard(
     });
     return card.id;
   });
+}
+
+/**
+ * First Message Builder na własnej (edytowalnej) karcie: zapis do tej karty i zamknięcie
+ * sesji. Uprawnienia sprawdza wywołujący (getEditableCard).
+ */
+export async function saveSessionToCard(
+  sessionId: string,
+  cardId: string,
+  fields: CardFields,
+): Promise<void> {
+  await updateCard(cardId, fields);
+  await db.creatorSession.update({
+    where: { id: sessionId },
+    data: { status: "FINISHED", cardId },
+  });
+}
+
+/** Flaga NSFW karty niezależnie od widoczności (fork dziedziczy NSFW źródła). */
+export async function cardIsNsfw(id: string): Promise<boolean> {
+  const row = await db.card.findUnique({ where: { id }, select: { nsfw: true } });
+  return row?.nsfw ?? false;
 }
 
 export async function getVisibleCard(

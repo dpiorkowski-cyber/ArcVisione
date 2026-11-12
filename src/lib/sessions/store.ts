@@ -58,10 +58,20 @@ function nsfwAllowed(owner: Owner): boolean {
   return owner.kind === "user" && owner.nsfwAllowed;
 }
 
+/** Karta źródłowa First Message Buildera (już sprawdzona przez visibility.ts). */
+export interface SourceCard {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  imageKey: string | null;
+}
+
 export async function createSession(
   owner: Owner,
   mode: CreatorMode,
   input: Record<string, string | undefined>,
+  source?: SourceCard,
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
@@ -77,6 +87,12 @@ export async function createSession(
   if (pastedCard) {
     draft.description = pastedCard;
     draft.name = extractName(pastedCard) ?? "";
+  }
+  if (source) {
+    draft.sourceCardId = source.id;
+    draft.name = source.name;
+    draft.tags = source.tags;
+    draft.imageKey = source.imageKey;
   }
 
   const row = await db.creatorSession.create({

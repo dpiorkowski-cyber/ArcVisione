@@ -2,13 +2,14 @@ import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { Suspense, use } from "react";
-import { StartForm } from "@/components/creator/start-form";
+import { StartForm, type SourceOption } from "@/components/creator/start-form";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModes, creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
-import { getCurrentUser } from "@/lib/viewer";
+import { getVisibleCard, listMyCards } from "@/lib/cards/store";
+import { getCurrentUser, getViewer } from "@/lib/viewer";
 
 export function generateStaticParams() {
   return creatorModes.map((mode) => ({ mode }));
@@ -19,7 +20,7 @@ const modeKeys = { full: "full", quick: "quick", "first-message": "firstMessage"
 // Język rozmowy domyślnie = język UI (nazwa po angielsku, bo trafia do modelu).
 const uiLanguageName: Record<Locale, RecipeLanguage> = { pl: "Polish", en: "English" };
 
-export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]">) {
+export default function StartPage({ params, searchParams }: PageProps<"/[locale]/create/[mode]">) {
   const { locale, mode: rawMode } = use(params);
   setRequestLocale(locale as Locale);
   const t = useTranslations("Modes");
@@ -51,6 +52,7 @@ export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]
       {/* Dostęp do NSFW zależy od sesji użytkownika (dane dynamiczne). */}
       <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
         <StartFormForViewer
+          searchParams={searchParams}
           mode={mode}
           promptKey={promptKey}
           hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
@@ -62,10 +64,36 @@ export default function StartPage({ params }: PageProps<"/[locale]/create/[mode]
   );
 }
 
-async function StartFormForViewer(
-  props: Omit<React.ComponentProps<typeof StartForm>, "nsfwAccess">,
-) {
+type FormProps = React.ComponentProps<typeof StartForm>;
+
+async function StartFormForViewer({
+  searchParams,
+  ...props
+}: Omit<FormProps, "nsfwAccess" | "sourceOptions" | "initialSource"> &
+  Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
   const nsfwAccess = !user ? "guest" : user.showNsfw ? "adult" : "no-adult";
-  return <StartForm {...props} nsfwAccess={nsfwAccess} />;
+
+  // First Message Builder: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
+  let sourceOptions: SourceOption[] = [];
+  let initialSource: SourceOption | null = null;
+  if (props.mode === "first-message") {
+    const viewer = await getViewer();
+    sourceOptions = (await listMyCards(viewer)).map(({ id, name }) => ({ id, name }));
+    const cardParam = (await searchParams).card;
+    const cardId = Array.isArray(cardParam) ? cardParam[0] : cardParam;
+    if (cardId) {
+      const card = await getVisibleCard(viewer, cardId.slice(0, 64));
+      if (card) initialSource = { id: card.id, name: card.name };
+    }
+  }
+
+  return (
+    <StartForm
+      {...props}
+      nsfwAccess={nsfwAccess}
+      sourceOptions={sourceOptions}
+      initialSource={initialSource}
+    />
+  );
 }

@@ -68,7 +68,20 @@
       "invalid_input": "Sprawdź pola formularza.",
       "rate_limited": "Osiągnięto dzienny limit nowych sesji. Spróbuj jutro.",
       "forbidden_origin": "Żądanie odrzucone: nieznany adres strony.",
-      "generic": "Nie udało się utworzyć sesji. Spróbuj ponownie."
+      "generic": "Nie udało się utworzyć sesji. Spróbuj ponownie.",
+      "not_found": "Wybrana karta jest niedostępna.",
+      "import_too_large": "Plik jest za duży (maks. 5 MB).",
+      "import_no_card": "W pliku nie ma karty postaci (brak Description).",
+      "import_invalid": "Nie udało się odczytać karty z pliku."
+    },
+    "source": {
+      "title": "Źródło karty",
+      "myCards": "Z moich kart",
+      "none": "- wklej Description poniżej -",
+      "selected": "Wybrana karta: {name}.",
+      "clear": "Zmień",
+      "import": "Import pliku PNG / JSON (SillyTavern)",
+      "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
     }
   },
   "Session": {
@@ -249,7 +262,10 @@
     "visibilityPrivate": "Prywatna",
     "nsfwFlag": "Karta NSFW (18+)",
     "nsfwHidden": "Karta oznaczona jako 18+. Obraz jest rozmyty, a treść ukryta.",
-    "nsfwReveal": "Odsłoń kartę"
+    "nsfwReveal": "Odsłoń kartę",
+    "firstMessageBuilder": "First Message Builder",
+    "firstMessageBuilderOwn": "Nowy First Message zapisze się do tej karty.",
+    "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork)."
   },
   "Auth": {
     "loginTitle": "Logowanie",

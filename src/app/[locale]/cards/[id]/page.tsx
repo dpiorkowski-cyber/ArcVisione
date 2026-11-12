@@ -63,6 +63,15 @@ async function CardContent({
             </a>
           </div>
           <p className="text-xs text-muted-foreground">{t("downloadHint")}</p>
+          <Link
+            href={{ pathname: "/create/first-message", query: { card: card.id } }}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            {t("firstMessageBuilder")}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
+          </p>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

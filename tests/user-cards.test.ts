@@ -176,3 +176,55 @@ describe("uprawnienia do widoczności i flagi NSFW", () => {
     });
   });
 });
+
+describe("First Message Builder: karta źródłowa", () => {
+  it("sesja z kartą źródłową ma sourceCardId, imię, tagi i obraz w szkicu", async () => {
+    const owner: Owner = { kind: "user", userId: minorId, nsfwAllowed: false };
+    const sourceId = await saveSessionCard(
+      {
+        sessionId: (await sessionFor(owner, "off")).id,
+        imageKey: null,
+        recipeKey: "quick",
+        recipeVersion: "1",
+        owner: { kind: "user", userId: minorId, visibility: "PUBLIC", nsfw: false },
+      },
+      fields,
+    );
+    const id = await createSession(
+      owner,
+      "first-message",
+      { card: fields.description },
+      {
+        id: sourceId,
+        name: "Mira",
+        description: fields.description,
+        tags: ["x"],
+        imageKey: "a".repeat(32),
+      },
+    );
+    const s = await loadSession(id, owner);
+    expect(s?.draft).toMatchObject({
+      sourceCardId: sourceId,
+      name: "Mira",
+      tags: ["x"],
+      imageKey: "a".repeat(32),
+      description: fields.description,
+    });
+    expect(s?.params.card).toBe(fields.description);
+
+    const forkId = await saveSessionCard(
+      {
+        sessionId: id,
+        imageKey: null,
+        recipeKey: "first-message",
+        recipeVersion: "1",
+        forkedFromId: sourceId,
+        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: false },
+      },
+      fields,
+    );
+    expect((await db.card.findUniqueOrThrow({ where: { id: forkId } })).forkedFromId).toBe(
+      sourceId,
+    );
+  });
+});
