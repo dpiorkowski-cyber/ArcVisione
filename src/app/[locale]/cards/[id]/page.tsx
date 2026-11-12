@@ -116,17 +116,18 @@ async function CardContent({
             </section>
           ) : (
             <>
+              {/* Kolejność: tagi (w nagłówku), Description, First Message, prompt obrazu. */}
               <section className="flex flex-col gap-2">
-                <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
-                <div className="rounded-xl border p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
-                  {card.firstMessage || t("empty")}
+                <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
+                <div className="rounded-xl border bg-panel p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+                  {card.description}
                 </div>
               </section>
 
               <section className="flex flex-col gap-2">
-                <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
-                <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-                  {card.description}
+                <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
+                <div className="rounded-xl border bg-panel p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                  {card.firstMessage || t("empty")}
                 </div>
               </section>
 
@@ -140,7 +141,7 @@ async function CardContent({
                       copiedLabel={t("copied")}
                     />
                   </div>
-                  <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+                  <div className="rounded-xl border bg-panel p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
                     {card.imagePrompt}
                   </div>
                   <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>

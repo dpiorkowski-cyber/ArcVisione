@@ -148,7 +148,7 @@ export function StartForm({
                 onChange={(e) =>
                   setSource(sourceOptions.find((o) => o.id === e.target.value) ?? null)
                 }
-                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
               >
                 <option value="">{t("source.none")}</option>
                 {initialSource && !sourceOptions.some((o) => o.id === initialSource.id) && (
@@ -279,7 +279,7 @@ function LanguageField({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value as RecipeLanguage)}
-        className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
       >
         {recipeLanguages.map((l) => (
           <option key={l.value} value={l.value}>

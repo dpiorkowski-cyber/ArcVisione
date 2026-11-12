@@ -94,6 +94,9 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Wyszukiwanie po nazwie przez `Card.searchName` (lowercase), bo `mode: insensitive`
   nie działa na SQLite.
 - Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
+- Windows + Claude Code w VS Code: powłoka startuje w `c:\...` (mała litera dysku), a Vitest
+  ładuje się wtedy dwa razy i każdy plik testowy pada z "Vitest failed to find the runner".
+  Testy uruchamiaj po `cd "/c/Users/.../ArcVisione - Roleplay Character Card Creator"`.
 - Z Fazy 4: tryb mock w `src/lib/llm/mock.ts` (fixture'y `tests/fixtures/<recipeKey>/<scenariusz>/NN.md`,
   poza Prettierem). Better Auth w `src/lib/auth/server.ts`: dwie instancje (HTTP / HTTPS, bo flaga
   `secure` jest stała na instancję), endpointy przez `handleAuthRequest` (nasza kontrola Origin).
