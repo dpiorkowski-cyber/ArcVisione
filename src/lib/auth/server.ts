@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
@@ -16,6 +17,8 @@ import {
 // Better Auth (email + hasło). Konta do akceptacji admina, pierwsze konto = ADMIN.
 // Flaga `secure` ciasteczek zależy od protokołu żądania (HTTPS przez tailscale serve,
 // HTTP w LAN), a Better Auth ustala ją raz na instancję - stąd dwie instancje.
+
+export const RESET_TOKEN_TTL_SECONDS = 60 * 60 * 24;
 
 const LOOPBACK_ORIGINS = ["http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"];
 
@@ -53,6 +56,9 @@ function createAuth(secure: boolean) {
       autoSignIn: false,
       minPasswordLength: PASSWORD_MIN,
       maxPasswordLength: PASSWORD_MAX,
+      // Reset hasła przez link wygenerowany przez admina (bez wysyłki maili w etapie LAN).
+      resetPasswordTokenExpiresIn: RESET_TOKEN_TTL_SECONDS,
+      revokeSessionsOnPasswordReset: true,
     },
     user: {
       additionalFields: {
@@ -129,4 +135,16 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     if (forbidden) return forbidden;
   }
   return authFor(request.headers).handler(request);
+}
+
+/** Token resetu hasła w formacie Better Auth (`reset-password:<token>` w tabeli Verification). */
+export async function createPasswordResetToken(userId: string): Promise<string> {
+  const ctx = await authFor(new Headers()).$context;
+  const token = randomBytes(24).toString("base64url");
+  await ctx.internalAdapter.createVerificationValue({
+    identifier: `reset-password:${token}`,
+    value: userId,
+    expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_SECONDS * 1000),
+  });
+  return token;
 }

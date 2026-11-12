@@ -139,3 +139,64 @@ describe("Better Auth: rejestracja i logowanie", () => {
     expect(res.headers.get("set-cookie")).toMatch(/__Secure-av\.session_token=.*Secure/i);
   });
 });
+
+describe("panel admina: statusy kont i reset hasła", () => {
+  it("przejścia statusów", async () => {
+    const { nextStatus } = await import("@/lib/auth/admin");
+    expect(nextStatus("approve", "PENDING")).toBe("ACTIVE");
+    expect(nextStatus("reject", "PENDING")).toBe("REJECTED");
+    expect(nextStatus("reject", "ACTIVE")).toBeNull();
+    expect(nextStatus("unblock", "BLOCKED")).toBe("ACTIVE");
+    expect(nextStatus("approve", "BLOCKED")).toBeNull();
+  });
+
+  it("akceptacja, blokada (z wylogowaniem), bez zmian własnego konta i adminów", async () => {
+    const { changeUserStatus } = await import("@/lib/auth/admin");
+    const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@test.local" } });
+    expect((await register("carol", "carol@test.local")).status).toBe(200);
+    const carol = await db.user.findUniqueOrThrow({ where: { email: "carol@test.local" } });
+
+    expect(await changeUserStatus(admin.id, carol.id, "approve")).toEqual({
+      ok: true,
+      status: "ACTIVE",
+    });
+    expect((await login("carol@test.local")).status).toBe(200);
+    expect(await db.session.count({ where: { userId: carol.id } })).toBe(1);
+
+    expect(await changeUserStatus(admin.id, carol.id, "block")).toMatchObject({ ok: true });
+    expect(await db.session.count({ where: { userId: carol.id } })).toBe(0);
+
+    expect(await changeUserStatus(admin.id, admin.id, "block")).toEqual({
+      ok: false,
+      error: "self",
+    });
+    expect(await changeUserStatus(carol.id, admin.id, "block")).toEqual({
+      ok: false,
+      error: "admin_target",
+    });
+    expect(await changeUserStatus(admin.id, "missing", "approve")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  it("link resetu: nowe hasło działa, token jednorazowy, stare sesje wylogowane", async () => {
+    const { createPasswordResetToken } = await import("@/lib/auth/server");
+    const { changeUserStatus } = await import("@/lib/auth/admin");
+    const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@test.local" } });
+    const carol = await db.user.findUniqueOrThrow({ where: { email: "carol@test.local" } });
+    await changeUserStatus(admin.id, carol.id, "unblock");
+    expect((await login("carol@test.local")).status).toBe(200);
+
+    const token = await createPasswordResetToken(carol.id);
+    const reset = await post("/reset-password", { token, newPassword: "new-password-1" });
+    expect(reset.status).toBe(200);
+    expect(await db.session.count({ where: { userId: carol.id } })).toBe(0);
+
+    expect((await login("carol@test.local")).status).toBe(401);
+    expect((await login("carol@test.local", "new-password-1")).status).toBe(200);
+
+    const again = await post("/reset-password", { token, newPassword: "other-password-2" });
+    expect(again.status).toBe(400);
+  });
+});

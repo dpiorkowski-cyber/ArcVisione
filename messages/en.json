@@ -271,5 +271,42 @@
       "invalid_input": "Check the form fields.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "AdminUsers": {
+    "title": "User accounts",
+    "subtitle": "Approve new accounts, block users and create password reset links.",
+    "pendingCount": "{count, plural, =0 {No accounts waiting for approval.} one {# account is waiting for approval.} other {# accounts are waiting for approval.}}",
+    "username": "Username",
+    "email": "Email",
+    "created": "Created",
+    "status": "Status",
+    "actions": "Actions",
+    "adminRole": "admin",
+    "statuses": {
+      "PENDING": "pending",
+      "ACTIVE": "active",
+      "REJECTED": "rejected",
+      "BLOCKED": "blocked"
+    },
+    "actionLabels": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "block": "Block",
+      "unblock": "Unblock"
+    },
+    "resetLink": "Password reset link",
+    "resetLinkHint": "One-time link valid for 24 h. Send it to the user outside the app.",
+    "error": "The action failed."
+  },
+  "ResetPassword": {
+    "title": "New password",
+    "subtitle": "Set a new password for your account. The link works only once.",
+    "newPassword": "New password",
+    "hint": "At least {min} characters.",
+    "submit": "Save password",
+    "done": "Password changed. All existing sessions have been logged out.",
+    "goToLogin": "Go to login",
+    "error": "The link is invalid or expired, or the password is too short.",
+    "missingToken": "The link has no token. Ask the administrator for a new link."
   }
 }

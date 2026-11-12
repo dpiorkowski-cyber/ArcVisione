@@ -5,6 +5,8 @@ export type ApiErrorCode =
   | "forbidden_origin"
   | "invalid_input"
   | "not_found"
+  | "unauthorized"
+  | "conflict"
   | "rate_limited"
   | "busy"
   | "nothing_to_answer"

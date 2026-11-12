@@ -271,5 +271,42 @@
       "invalid_input": "Sprawdź pola formularza.",
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
     }
+  },
+  "AdminUsers": {
+    "title": "Konta użytkowników",
+    "subtitle": "Akceptacja nowych kont, blokady i linki resetu hasła.",
+    "pendingCount": "{count, plural, =0 {Brak kont do akceptacji.} one {# konto czeka na akceptację.} few {# konta czekają na akceptację.} other {# kont czeka na akceptację.}}",
+    "username": "Nazwa",
+    "email": "E-mail",
+    "created": "Utworzone",
+    "status": "Status",
+    "actions": "Akcje",
+    "adminRole": "admin",
+    "statuses": {
+      "PENDING": "oczekuje",
+      "ACTIVE": "aktywne",
+      "REJECTED": "odrzucone",
+      "BLOCKED": "zablokowane"
+    },
+    "actionLabels": {
+      "approve": "Akceptuj",
+      "reject": "Odrzuć",
+      "block": "Zablokuj",
+      "unblock": "Odblokuj"
+    },
+    "resetLink": "Link resetu hasła",
+    "resetLinkHint": "Jednorazowy link ważny 24 h. Przekaż go użytkownikowi poza aplikacją.",
+    "error": "Nie udało się wykonać akcji."
+  },
+  "ResetPassword": {
+    "title": "Nowe hasło",
+    "subtitle": "Ustaw nowe hasło do konta. Link działa tylko raz.",
+    "newPassword": "Nowe hasło",
+    "hint": "Co najmniej {min} znaków.",
+    "submit": "Zapisz hasło",
+    "done": "Hasło zmienione. Wszystkie dotychczasowe sesje zostały wylogowane.",
+    "goToLogin": "Przejdź do logowania",
+    "error": "Link jest nieważny, wygasł albo hasło jest za krótkie.",
+    "missingToken": "Brak tokenu w linku. Poproś administratora o nowy link."
   }
 }
