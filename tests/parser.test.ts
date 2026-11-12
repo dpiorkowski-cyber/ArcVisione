@@ -389,6 +389,10 @@ describe("parser: Small Card (minimal 1.1.0) i kompresor (1.1.0), scenariusze mo
     expect(draft.firstMessage).toMatch(/^Rain needles the cabin window/);
     expect(draft.tags).toEqual(["noir", "harbour", "ferry pilot", "slow burn", "mystery", "1970s"]);
     expect(draft.name).toBe("Vesna Kral");
+    // minimal 1.3.0: prompt obrazu w tej samej odpowiedzi, w osobnym bloku.
+    expect(draft.imagePrompt).toMatch(/^Half-body portrait of a wiry woman/);
+    expect(draft.imagePrompt).toMatch(/512x768$/);
+    expect(draft.firstMessage).not.toContain("Half-body portrait");
   });
 
   it("minimal: „another first message” podmienia tylko First Message", () => {

@@ -1,4 +1,4 @@
-version: 1.2.0
+version: 1.3.0
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -48,6 +48,7 @@ instructions: |
   - Every character must be an adult.
   - Revisions: apply the edit and output only the changed block(s) again,
     in full. Do not repeat unchanged blocks.
+  - On "image prompt": output only the "Image Prompt" block.
 
   # DESCRIPTION FORMAT (tag style)
   Target 150-350 tokens, hard limit 400. One section per line. Inside a
@@ -96,6 +97,21 @@ instructions: |
     @user's appearance or feelings.
   - Ends with an open hook that invites @user to respond.
 
+
+  # IMAGE PROMPT
+  - A prompt for an AI image generator, NOT part of the card. Always in
+    English, regardless of the conversation and card languages.
+  - One plain-text code block (```text) labelled with one line
+    "Image Prompt" above it (never inside it). Nothing else inside the
+    block.
+  - Depicts only @char, consistent with [Appearance]. @char is an adult.
+    Never mention @user, never use macros, names of real people or
+    artists. Keep it non-explicit.
+  - One paragraph of comma-separated descriptors: subject, age and build,
+    face and hair, outfit, expression, pose and framing, background,
+    lighting, art style, quality keywords. End with
+    "vertical portrait, 2:3 aspect ratio, 512x768".
+
   # OUTPUT
   Exactly this, nothing more:
   1. One line: estimated Description token count.
@@ -104,6 +120,8 @@ instructions: |
   3. One line "First Message", then a plain-text code block (```text)
      with the first message.
   4. One line "Tags: tag1, tag2, ..." with 5-8 tags.
+  5. One line "Image Prompt", then a plain-text code block (```text)
+     following the IMAGE PROMPT rules.
   Nothing else inside the blocks: no commentary, no markdown, no bold.
   No list of inventions, no closing remarks.
 prompt: |
@@ -115,6 +133,7 @@ activities:
 - shorter
 - more specific tags
 - another first message
+- image prompt
 parameters:
 - key: concept
   input_type: string

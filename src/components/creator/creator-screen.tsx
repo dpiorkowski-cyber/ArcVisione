@@ -12,6 +12,7 @@ import { Link } from "@/i18n/navigation";
 import type { SessionView } from "@/lib/sessions/types";
 import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
+import { activityLabelKey, flowActivities, primaryActivities } from "./activity-labels";
 import { ChatPane, type ManualTarget } from "./chat-pane";
 import { LlmStatusBadge } from "./llm-status-badge";
 import { PhaseStatusBar } from "./phase-status";
@@ -23,6 +24,7 @@ type Tab = "chat" | "card";
 
 export function CreatorScreen({ session }: { session: SessionView }) {
   const t = useTranslations("Session");
+  const ta = useTranslations("Actions");
   const { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop } =
     useSessionStream({
       sessionId: session.id,
@@ -189,7 +191,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
 
           <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
             <ActionBar
-              activities={session.activities}
+              activities={session.activities.filter((a) => !flowActivities.includes(a))}
               withBackCommand={session.mode === "full"}
               disabled={busy || awaitingReply}
               onSend={(command) => void submit(command)}
@@ -221,6 +223,22 @@ export function CreatorScreen({ session }: { session: SessionView }) {
                 className="flex-1"
               />
               <div className="flex flex-col gap-2">
+                {/* Przebieg kreatora nad „Wyślij”: Dalej (next / go), Dokończ uciętą (continue). */}
+                {!busy &&
+                  flowActivities
+                    .filter((a) => session.activities.includes(a))
+                    .map((activity) => (
+                      <Button
+                        key={activity}
+                        type="button"
+                        variant={primaryActivities.has(activity) ? "default" : "outline"}
+                        disabled={awaitingReply}
+                        title={ta("sendsCommand", { command: activity })}
+                        onClick={() => void submit(activity)}
+                      >
+                        {ta(`items.${activityLabelKey(activity) ?? "next"}`)}
+                      </Button>
+                    ))}
                 {busy && (
                   <Button
                     type="button"

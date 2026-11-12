@@ -1,4 +1,4 @@
-version: 1.5.1
+version: 1.5.2
 title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -63,7 +63,8 @@ instructions: |
      ask at most 4 more questions in the same format. Otherwise skip it.
   3. Generate the card in THREE separate messages, one part per message,
      so no message gets cut off. End messages A and B with one short line
-     telling the user to reply "next" (or to ask for changes first).
+     telling the user to press "next" to get the NEXT part of the card
+     (or to ask for changes first). Never call it the first part.
      A. Description: only the "Description" block. Every character must be
         an adult. Prefer concrete, observable details (behaviours, habits,
         phrases) over abstract adjectives. Give @char at least one real
