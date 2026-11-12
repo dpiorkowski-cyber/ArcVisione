@@ -286,7 +286,8 @@
     "prev": "← Poprzednia",
     "next": "Następna →",
     "page": "Strona {page} z {pages}",
-    "yours": "Twoja"
+    "yours": "Twoja",
+    "guestAuthor": "gość"
   },
   "Filters": {
     "title": "Filtry",
@@ -305,7 +306,7 @@
     "downloadPng": "Pobierz PNG",
     "downloadJson": "Pobierz JSON",
     "downloadHint": "PNG z osadzoną kartą – przeciągnij do SillyTavern.",
-    "meta": "Dodano {date} · wersja {version}",
+    "meta": "Dodano {date} · {author} · wersja {version}",
     "firstMessage": "First Message",
     "description": "Description",
     "empty": "(puste)",
@@ -345,7 +346,8 @@
     "copied": "Skopiowano",
     "saveRating": "Zapisz kategorię {rating}",
     "compress": "Odchudź kartę",
-    "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian."
+    "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian.",
+    "guestAuthor": "gość"
   },
   "Auth": {
     "loginTitle": "Logowanie",

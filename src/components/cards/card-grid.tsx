@@ -45,9 +45,13 @@ function CardTile({ item, reveal }: { item: GalleryItem; reveal: boolean }) {
           </span>
         )}
         <span className="mt-auto flex items-center justify-between gap-1 text-xs text-muted-foreground">
-          <time dateTime={item.createdAt}>
-            {format.dateTime(new Date(item.createdAt), { dateStyle: "medium" })}
-          </time>
+          <span className="min-w-0 truncate">
+            <time dateTime={item.createdAt}>
+              {format.dateTime(new Date(item.createdAt), { dateStyle: "medium" })}
+            </time>
+            {" · "}
+            {item.ownerName ?? t("guestAuthor")}
+          </span>
           {item.isAuthor && <span className="rounded bg-secondary px-1">{t("yours")}</span>}
         </span>
       </div>

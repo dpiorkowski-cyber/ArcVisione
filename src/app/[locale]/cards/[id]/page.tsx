@@ -43,6 +43,9 @@ async function CardContent({
         ← {t("back")}
       </Link>
 
+      {/* Narzędzia autora („To Twoja karta”) na samej górze strony. */}
+      {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
+
       <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
           {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
@@ -94,6 +97,7 @@ async function CardContent({
             <p className="text-sm text-muted-foreground">
               {t("meta", {
                 date: format.dateTime(new Date(card.createdAt), { dateStyle: "medium" }),
+                author: card.ownerName ?? t("guestAuthor"),
                 version: card.version,
               })}
             </p>
@@ -172,9 +176,6 @@ async function CardContent({
               )}
             </>
           )}
-
-          {/* Narzędzia autora pod treścią: tagi i teksty karty są na górze. */}
-          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
         </div>
       </div>
     </article>

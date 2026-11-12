@@ -371,6 +371,8 @@ export interface GalleryItem {
   rating: CardRating;
   artStyle: ArtStyle | null;
   cardSize: CardSize;
+  /** Nazwa autora (konto) albo null dla karty gościa. */
+  ownerName: string | null;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
@@ -383,6 +385,7 @@ function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
     isAuthor: isAuthor(viewer, row),
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
     ...cardCategories(row),
+    ownerName: row.owner?.username ?? null,
   };
 }
 

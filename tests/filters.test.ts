@@ -93,6 +93,14 @@ describe("filtry w galerii i Moich kartach", () => {
     expect(await gallery(owner, { rating: "NSFW" })).toEqual([ids.nsfwanime]);
   });
 
+  it("kafelki galerii mają nazwę autora", async () => {
+    const { items } = await listGallery(owner, { q: run });
+    const { db } = await import("@/lib/db");
+    const { username } = await db.user.findUniqueOrThrow({ where: { id: ownerId } });
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.ownerName === username)).toBe(true);
+  });
+
   it("Moje karty z filtrami", async () => {
     const mine = (await listMyCards(owner, parseCardFilters({ rating: "NSFW" }))).map((c) => c.id);
     expect(mine).toEqual([ids.nsfwanime]);

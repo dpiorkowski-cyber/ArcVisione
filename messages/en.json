@@ -286,7 +286,8 @@
     "prev": "← Previous",
     "next": "Next →",
     "page": "Page {page} of {pages}",
-    "yours": "Yours"
+    "yours": "Yours",
+    "guestAuthor": "guest"
   },
   "Filters": {
     "title": "Filters",
@@ -305,7 +306,7 @@
     "downloadPng": "Download PNG",
     "downloadJson": "Download JSON",
     "downloadHint": "PNG with an embedded card – drag it into SillyTavern.",
-    "meta": "Added {date} · version {version}",
+    "meta": "Added {date} · {author} · version {version}",
     "firstMessage": "First Message",
     "description": "Description",
     "empty": "(empty)",
@@ -345,7 +346,8 @@
     "copied": "Copied",
     "saveRating": "Save category {rating}",
     "compress": "Slim down the card",
-    "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged."
+    "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged.",
+    "guestAuthor": "guest"
   },
   "Auth": {
     "loginTitle": "Log in",
