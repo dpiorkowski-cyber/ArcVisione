@@ -272,7 +272,8 @@
     "askImagePrompt": "Poproś model o prompt obrazu",
     "ratingDowngraded": "Uprawnienia do kategorii {requested} zostały wyłączone w trakcie tej sesji: karta zapisze się jako {rating}, a model od teraz pisze w granicach {rating}.",
     "ratingDowngradedCheckSafe": "Przed zapisem zweryfikuj kartę pod wymogi Safe: usuń sekcję Intimacy i wszystkie treści dla dorosłych.",
-    "ratingDowngradedCheckAdult": "Przed zapisem zweryfikuj kartę pod wymogi +18: sekcja Intimacy bez dosłownych opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele."
+    "ratingDowngradedCheckAdult": "Przed zapisem zweryfikuj kartę pod wymogi +18: sekcja Intimacy bez dosłownych opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele.",
+    "saveDowngraded": "Zweryfikowałem - zapisz jako {rating}"
   },
   "Gallery": {
     "search": "Szukaj",

@@ -22,15 +22,24 @@ interface Props {
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
-export function SaveCardControls({ sessionId, draft, ownerKind, rating, requestedRating }: Props) {
+export function SaveCardControls(props: Props) {
+  const { sessionId, draft, ownerKind } = props;
   const c = useTranslations("Categories");
-  const downgraded = !ratingAllowed(requestedRating, rating);
   const t = useTranslations("Card");
   const ids = useId();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+  // Kategoria z odpowiedzi serwera (409 rating_downgraded) ma pierwszeństwo przed propsami:
+  // widok kreatora mógł zostać przywrócony bez odświeżenia uprawnień.
+  const [fromServer, setFromServer] = useState<{
+    rating: CardRating;
+    requestedRating: CardRating;
+  } | null>(null);
+  const rating = fromServer?.rating ?? props.rating;
+  const requestedRating = fromServer?.requestedRating ?? props.requestedRating;
+  const downgraded = !ratingAllowed(requestedRating, rating);
 
   const card = {
     name: draft.name,
@@ -42,17 +51,27 @@ export function SaveCardControls({ sessionId, draft, ownerKind, rating, requeste
   const issues = lintCard(card);
   const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");
 
-  async function saveCard() {
+  async function saveCard(confirmDowngrade: boolean) {
     setSaving(true);
     setSaveError(null);
     try {
       const res = await fetch(`/api/sessions/${sessionId}/card`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ card, visibility }),
+        body: JSON.stringify({ card, visibility, confirmDowngrade }),
       });
       if (!res.ok) {
-        setSaveError(res.status === 429 ? "rate_limited" : "generic");
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          rating?: CardRating;
+          requestedRating?: CardRating;
+        };
+        if (body.error === "rating_downgraded" && body.rating && body.requestedRating) {
+          // Serwer wymaga potwierdzenia: pokaż ostrzeżenie i przycisk „Zapisz jako …”.
+          setFromServer({ rating: body.rating, requestedRating: body.requestedRating });
+        } else {
+          setSaveError(res.status === 429 ? "rate_limited" : "generic");
+        }
         setSaving(false);
         return;
       }
@@ -83,8 +102,14 @@ export function SaveCardControls({ sessionId, draft, ownerKind, rating, requeste
             </select>
           </div>
         )}
-        <Button disabled={!canSave || saving} onClick={() => void saveCard()}>
-          {saving ? t("saving") : ownerKind === "user" ? t("saveCardUser") : t("saveCard")}
+        <Button disabled={!canSave || saving} onClick={() => void saveCard(downgraded)}>
+          {saving
+            ? t("saving")
+            : downgraded
+              ? t("saveDowngraded", { rating: c(`ratings.${rating}`) })
+              : ownerKind === "user"
+                ? t("saveCardUser")
+                : t("saveCard")}
         </Button>
         <p className="text-xs text-muted-foreground">
           {!canSave ? t("exportBlocked") : ownerKind === "guest" ? t("saveHintGuest") : null}

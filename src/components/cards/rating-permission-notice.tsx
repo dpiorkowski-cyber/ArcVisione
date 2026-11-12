@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "@/i18n/navigation";
 import { ratingAllowed, type CardRating } from "@/lib/cards/rating";
@@ -14,10 +14,14 @@ import { ratingAllowed, type CardRating } from "@/lib/cards/rating";
 /** Odświeża dane serwera (np. uprawnienia) po powrocie do karty; stan klienta zostaje. */
 export function useRefreshOnFocus() {
   const router = useRouter();
+  const mounted = useRef(false);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
+    // Powrót na stronę w tej samej karcie (widok przywrócony ze stanem): odśwież od razu.
+    if (mounted.current) refresh();
+    mounted.current = true;
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {

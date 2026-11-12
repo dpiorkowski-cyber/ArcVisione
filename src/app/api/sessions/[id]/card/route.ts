@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { maxRating } from "@/lib/cards/rating";
+import { maxRating, ratingAllowed } from "@/lib/cards/rating";
 import { recipeCardSize } from "@/lib/recipes/schema";
 import {
   sourceCardFacts,
@@ -27,6 +27,8 @@ import { getViewer } from "@/lib/viewer";
 const bodySchema = z.object({
   card: storedFieldsSchema,
   visibility: cardVisibilitySchema.default("PUBLIC"),
+  /** Potwierdzenie zapisu w kategorii obniżonej w trakcie sesji (uprawnienia wyłączone). */
+  confirmDowngrade: z.boolean().default(false),
 });
 
 export async function POST(
@@ -40,8 +42,22 @@ export async function POST(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, visibility } = parsed.data;
+  const { card, visibility, confirmDowngrade } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
+
+  // Uprawnienia wyłączone w trakcie sesji (np. NSFW): karta zapisze się w niższej kategorii,
+  // ale tylko po jawnym potwierdzeniu - ostrzeżenie w UI może być nieaktualne (widok kreatora
+  // przywrócony bez odświeżenia). 409 niesie kategorie, żeby UI pokazał ostrzeżenie.
+  if (!ratingAllowed(session.requestedRating, session.rating) && !confirmDowngrade) {
+    return Response.json(
+      {
+        error: "rating_downgraded",
+        rating: session.rating,
+        requestedRating: session.requestedRating,
+      },
+      { status: 409 },
+    );
+  }
 
   const sourceId = session.draft.sourceCardId;
   if (sourceId && session.recipeKey !== "compressor") {

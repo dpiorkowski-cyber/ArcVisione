@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
@@ -30,9 +31,13 @@ async function CardContent({
 }: Pick<PageProps<"/[locale]/cards/[id]">, "params" | "searchParams">) {
   const { locale, id } = await params;
   setRequestLocale(locale as Locale);
+  // Dane per żądanie: najpierw dynamiczne wejścia, potem `new Date()` w getVisibleCard
+  // (inaczej prerender zgłasza „unstable value new Date()”).
+  const { reveal } = await searchParams;
+  await connection();
   const card = await getVisibleCard(await getViewer(), id);
   if (!card) notFound();
-  const hidden = isBlurred(card) && (await searchParams).reveal !== "1";
+  const hidden = isBlurred(card) && reveal !== "1";
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();

@@ -42,6 +42,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
   const autoStarted = useRef(false);
   // Kategoria sesji odświeżana po powrocie do karty przeglądarki (np. z ustawień konta):
   // wyłączenie NSFW / +18 w trakcie sesji obniża kategorię, a panel zapisu ostrzega o tym.
+  const ratingsMounted = useRef(false);
   const [ratings, setRatings] = useState({
     rating: session.rating,
     requestedRating: session.requestedRating,
@@ -56,6 +57,10 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         })
         .catch(() => {});
     };
+    // Powrót na stronę w tej samej karcie (Next.js przywraca widok ze stanem, efekty
+    // uruchamiają się ponownie): odśwież od razu; przy pierwszym montażu dane są świeże.
+    if (ratingsMounted.current) refresh();
+    ratingsMounted.current = true;
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {

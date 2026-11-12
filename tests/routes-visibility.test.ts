@@ -311,5 +311,34 @@ describe("GET /api/sessions/[id]/rating: kategoria obniżona w trakcie sesji", (
 
     as("adultOnly");
     expect((await read()).status).toBe(404);
+
+    // Zapis karty z obniżonej sesji: bez potwierdzenia 409 z kategoriami (UI pokazuje
+    // ostrzeżenie), z potwierdzeniem zapis jako +18 (nigdy NSFW bez uprawnień).
+    as("adult");
+    const { POST: saveCard } = await import("@/app/api/sessions/[id]/card/route");
+    const save = (confirmDowngrade?: boolean) =>
+      saveCard(
+        new Request(`${ORIGIN}/api/sessions/${id}/card`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: ORIGIN },
+          body: JSON.stringify({
+            card: { name: "Sarge", description: "[Basic Info] x", firstMessage: "", tags: [] },
+            ...(confirmDowngrade === undefined ? {} : { confirmDowngrade }),
+          }),
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+    const denied = await save();
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toEqual({
+      error: "rating_downgraded",
+      rating: "ADULT",
+      requestedRating: "NSFW",
+    });
+    expect((await save(false)).status).toBe(409);
+    const saved = await save(true);
+    expect(saved.status).toBe(201);
+    const { id: cardId } = (await saved.json()) as { id: string };
+    expect((await db.card.findUniqueOrThrow({ where: { id: cardId } })).rating).toBe("ADULT");
   });
 });

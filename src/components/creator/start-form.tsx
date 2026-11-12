@@ -129,6 +129,10 @@ export function StartForm({
         return;
       }
       const { id } = (await res.json()) as { id: string };
+      // Stan strony zostaje zachowany przy powrocie: odblokuj formularz i wyczyść pola.
+      setPending(false);
+      setPrompt("");
+      setFirstMessage("");
       router.push(`/create/session/${id}`);
     } catch {
       setError("generic");

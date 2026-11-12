@@ -272,7 +272,8 @@
     "askImagePrompt": "Ask the model for an image prompt",
     "ratingDowngraded": "Permissions for {requested} were turned off during this session: the card will be saved as {rating}, and from now on the model writes within {rating} limits.",
     "ratingDowngradedCheckSafe": "Before saving, check the card against the Safe requirements: remove the Intimacy section and all adult content.",
-    "ratingDowngradedCheckAdult": "Before saving, check the card against the +18 requirements: an Intimacy section without explicit descriptions of acts or anatomy, within what public models accept."
+    "ratingDowngradedCheckAdult": "Before saving, check the card against the +18 requirements: an Intimacy section without explicit descriptions of acts or anatomy, within what public models accept.",
+    "saveDowngraded": "Checked - save as {rating}"
   },
   "Gallery": {
     "search": "Search",

@@ -69,13 +69,20 @@ export function embedCharaJson(png: Buffer, json: string): Buffer {
   return encodeChunks([...chunks.slice(0, iend), chara, chunks[iend]]);
 }
 
-/** Odczytuje JSON z chunku tEXt `chara` albo null. */
+/**
+ * Odczytuje JSON karty z chunku tEXt `chara` (V2), a gdy go brak - z `ccv3` (Character
+ * Card V3, nowsze wersje SillyTavern). Null, gdy PNG nie ma karty.
+ */
 export function extractCharaJson(png: Buffer): string | null {
+  let fallback: string | null = null;
   for (const chunk of readChunks(png)) {
-    if (chunk.type === "tEXt" && textKeyword(chunk) === "chara") {
-      const base64 = chunk.data.toString("latin1", chunk.data.indexOf(0) + 1);
-      return Buffer.from(base64, "base64").toString("utf8");
-    }
+    if (chunk.type !== "tEXt") continue;
+    const keyword = textKeyword(chunk)?.toLowerCase();
+    if (keyword !== "chara" && keyword !== "ccv3") continue;
+    const base64 = chunk.data.toString("latin1", chunk.data.indexOf(0) + 1);
+    const json = Buffer.from(base64, "base64").toString("utf8");
+    if (keyword === "chara") return json;
+    fallback ??= json;
   }
-  return null;
+  return fallback;
 }

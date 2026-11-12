@@ -160,6 +160,23 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
     }
   }
 
+  function reset() {
+    setName("");
+    setTags("");
+    setDescription("");
+    setFirstMessage("");
+    setImagePrompt("");
+    setImage(null);
+    setSource("manual");
+    setRating("SAFE");
+    setArtStyle(null);
+    setCardSize("BIG");
+    setVisibility("PUBLIC");
+    setImported(null);
+    setError(null);
+    setBusy(null);
+  }
+
   const canSave = name.trim() !== "" && description.trim() !== "" && busy === null && allowed;
 
   async function save(e: React.FormEvent) {
@@ -188,6 +205,9 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
         setBusy(null);
         return;
       }
+      // Next.js zachowuje stan odwiedzonych stron: po zapisie formularz wraca do stanu
+      // początkowego, żeby kolejna wizyta na /create/manual zaczynała od pustej karty.
+      reset();
       router.push(`/cards/${body.id}`);
     } catch {
       setError("generic");
