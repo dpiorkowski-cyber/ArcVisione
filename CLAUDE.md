@@ -145,7 +145,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 2 - Parser, edytor, eksport
 - [x] Faza 3 - Zapis kart i galeria
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
-- [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card (do testów autora)
+- [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [ ] Faza 5 - Własne połączenia API
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
