@@ -150,6 +150,28 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 
 **Gotowe, gdy:** ten sam kreator działa na Lemonade i na OpenRouter, a klucz nie pojawia się w żadnej odpowiedzi API ani logu.
 
+**Kroki** (każdy z testami w trybie mock, commitem i HANDOFF; szczegóły plików w HANDOFF):
+1. Szyfrowanie kluczy: `APP_ENCRYPTION_KEY` w `env.ts` (32 bajty base64), `src/lib/crypto.ts`
+   (AES-256-GCM, `encryptSecret` / `decryptSecret`, `keyHint`). Testy: round-trip, zły tag,
+   zły klucz, maska.
+2. Połączenia - warstwa danych: `src/lib/providers/` (typy OPENROUTER | OPENAI | ANTHROPIC,
+   stałe base URL, zod, CRUD tylko właściciela, odczyt bez klucza). Testy dostępu.
+3. Test klucza i lista modeli: wywołanie `/models` providera (stały URL, timeout, `fetch`
+   wstrzykiwany w testach), błędy bez treści klucza. Testy na podmienionym `fetch`.
+4. API i UI ustawień: `/api/me/providers` (GET lista z maską, POST dodaj + test, PATCH model /
+   etykieta, DELETE), strona `/settings/providers`, link w ustawieniach. Klucz nigdy w odpowiedzi.
+5. Gateway: `ProviderRef = "local" | <id połączenia>`; model z połączenia (OpenRouter i OpenAI
+   przez openai-compatible, Anthropic przez `@ai-sdk/anthropic`), bez kolejki GPU, timeout
+   i max tokens dla publicznych; tryb mock obejmuje wszystkich providerów. Redakcja klucza
+   w błędach.
+6. Sesje: wybór providera na starcie kreatora (gość: tylko lokalny), `providerRef` zapisany
+   w sesji; NSFW tylko lokalnie (już w `ownerMaxRating`) - wybór publicznego przy NSFW =
+   komunikat; usunięte połączenie = czytelny błąd sesji. Kontekst / limit okna per provider.
+7. Fallback: gdy Lemonade offline (health), formularz i kreator proponują własne połączenie;
+   przełączenie trwającej sesji na połączenie publiczne (nie dla sesji NSFW).
+8. Testy całości (klucz nie wycieka: odpowiedzi API, SSE, błędy), HANDOFF `phase-complete`,
+   lista do ręcznego sprawdzenia (prawdziwy klucz OpenRouter - autor).
+
 ---
 
 ## Faza 6 - Społeczność (2-3 wieczory)
