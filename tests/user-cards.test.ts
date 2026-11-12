@@ -94,6 +94,9 @@ describe("kategoria w kreatorze: serwer przycina do uprawnień", () => {
       nsfwAllowed: false,
     });
     expect(off?.rating).toBe("ADULT");
+    // Wybór ze startu zostaje zapamiętany: UI ostrzega o obniżeniu i weryfikacji pod +18.
+    expect(off?.requestedRating).toBe("NSFW");
+    expect(s.requestedRating).toBe("NSFW");
     expect(systemPrompt(off!)).toContain("Intimacy section: limited.");
     expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, rating: "ADULT" }));
   });

@@ -44,6 +44,8 @@ export interface LoadedSession {
    * przycięty do bieżących uprawnień właściciela i dostawcy modelu. Gość: zawsze SAFE.
    */
   rating: CardRating;
+  /** Kategoria wybrana na starcie sesji (przed przycięciem do bieżących uprawnień). */
+  requestedRating: CardRating;
   ownerKind: Owner["kind"];
 }
 
@@ -141,6 +143,7 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
     rating: params.nsfw
       ? minRating(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, row.providerRef))
       : "SAFE",
+    requestedRating: ratingForIntimacy(params.nsfw),
     ownerKind: owner.kind,
   };
 }
@@ -222,6 +225,7 @@ export function toSessionView(session: LoadedSession): SessionView {
     draft: session.draft,
     recipeKey: session.recipeKey,
     rating: session.rating,
+    requestedRating: session.requestedRating,
     ownerKind: session.ownerKind,
     context: sessionContext(systemPrompt(session), session.messages),
   };

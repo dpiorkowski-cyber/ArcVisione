@@ -34,6 +34,11 @@ export interface SessionView {
   recipeKey: string;
   /** Kategoria sesji: karta zapisze się z tą kategorią (Safe / +18 / NSFW). */
   rating: CardRating;
+  /**
+   * Kategoria wybrana na starcie. Wyższa niż `rating` = uprawnienia wyłączone w trakcie sesji:
+   * karta zapisze się w niższej kategorii, UI ostrzega, że trzeba ją pod to zweryfikować.
+   */
+  requestedRating: CardRating;
   /** Zalogowany może zapisać kartę jako prywatną; gość tylko publiczną. */
   ownerKind: "guest" | "user";
   context: ContextUsageView;

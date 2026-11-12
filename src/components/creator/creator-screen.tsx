@@ -39,6 +39,29 @@ export function CreatorScreen({ session }: { session: SessionView }) {
   const stopFollowing = useCallback(() => setFollow(false), []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoStarted = useRef(false);
+  // Kategoria sesji odświeżana po powrocie do karty przeglądarki (np. z ustawień konta):
+  // wyłączenie NSFW / +18 w trakcie sesji obniża kategorię, a panel zapisu ostrzega o tym.
+  const [ratings, setRatings] = useState({
+    rating: session.rating,
+    requestedRating: session.requestedRating,
+  });
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch(`/api/sessions/${session.id}/rating`)
+        .then((res) => (res.ok ? (res.json() as Promise<typeof ratings>) : null))
+        .then((next) => {
+          if (next) setRatings({ rating: next.rating, requestedRating: next.requestedRating });
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [session.id]);
 
   const busy = phase.kind !== "idle";
   const awaitingReply = messages.at(-1)?.role === "user";
@@ -95,7 +118,8 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         sessionId={session.id}
         draft={card.draft}
         ownerKind={session.ownerKind}
-        rating={session.rating}
+        rating={ratings.rating}
+        requestedRating={ratings.requestedRating}
       />
 
       <div role="tablist" className="flex gap-1 lg:hidden">

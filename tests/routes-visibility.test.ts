@@ -280,3 +280,36 @@ describe("kategoria ponad uprawnienia: 403 rating_not_allowed (bez cichego obni�
     expect((await patchRating(ids.nsfw!, "NSFW")).status).toBe(204);
   });
 });
+
+describe("GET /api/sessions/[id]/rating: kategoria obniżona w trakcie sesji", () => {
+  it("po wyłączeniu NSFW sesja zwraca rating ADULT i requestedRating NSFW; obcy dostaje 404", async () => {
+    await db.user.update({
+      where: { username: "adult" },
+      data: { showAdult: true, showNsfw: true },
+    });
+    as("adult");
+    const { POST } = await import("@/app/api/sessions/route");
+    const created = await POST(
+      new Request(`${ORIGIN}/api/sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ mode: "quick", params: { concept: "x", nsfw: "on" } }),
+      }),
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const { GET } = await import("@/app/api/sessions/[id]/rating/route");
+    const read = async () =>
+      GET(new Request(`${ORIGIN}/api/sessions/${id}/rating`), {
+        params: Promise.resolve({ id }),
+      });
+    expect(await (await read()).json()).toEqual({ rating: "NSFW", requestedRating: "NSFW" });
+
+    await db.user.update({ where: { username: "adult" }, data: { showNsfw: false } });
+    expect(await (await read()).json()).toEqual({ rating: "ADULT", requestedRating: "NSFW" });
+
+    as("adultOnly");
+    expect((await read()).status).toBe(404);
+  });
+});

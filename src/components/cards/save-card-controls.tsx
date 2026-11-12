@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "@/i18n/navigation";
 import { lintCard } from "@/lib/cards/draft";
-import type { CardRating } from "@/lib/cards/rating";
+import { ratingAllowed, type CardRating } from "@/lib/cards/rating";
 import type { CardDraft } from "@/lib/cards/schema";
 import { CardBadges } from "./card-badges";
 import { NsfwWarning } from "./nsfw-warning";
@@ -17,10 +17,14 @@ interface Props {
   ownerKind: "guest" | "user";
   /** Kategoria sesji: karta zapisze się z nią (Safe / +18 / NSFW). */
   rating: CardRating;
+  /** Kategoria wybrana na starcie sesji; wyższa = uprawnienia wyłączone w trakcie sesji. */
+  requestedRating: CardRating;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
-export function SaveCardControls({ sessionId, draft, ownerKind, rating }: Props) {
+export function SaveCardControls({ sessionId, draft, ownerKind, rating, requestedRating }: Props) {
+  const c = useTranslations("Categories");
+  const downgraded = !ratingAllowed(requestedRating, rating);
   const t = useTranslations("Card");
   const ids = useId();
   const router = useRouter();
@@ -89,6 +93,19 @@ export function SaveCardControls({ sessionId, draft, ownerKind, rating }: Props)
       {rating !== "SAFE" && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           {t("ratingHint")} <CardBadges visibility="PUBLIC" rating={rating} />
+        </p>
+      )}
+      {downgraded && (
+        <p
+          role="alert"
+          className="rounded-lg border border-amber-500/60 px-3 py-2 text-sm text-amber-600 dark:text-amber-400"
+        >
+          {t("ratingDowngraded", {
+            requested: c(`ratings.${requestedRating}`),
+            rating: c(`ratings.${rating}`),
+          })}{" "}
+          {/* Obniżenie zawsze kończy się na SAFE albo ADULT. */}
+          {rating === "SAFE" ? t("ratingDowngradedCheckSafe") : t("ratingDowngradedCheckAdult")}
         </p>
       )}
       {rating === "NSFW" && <NsfwWarning />}
