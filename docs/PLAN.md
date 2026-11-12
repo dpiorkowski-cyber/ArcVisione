@@ -124,6 +124,15 @@ Painterly/Illustration, Pixel art, Other.
    przycisk „Odchudź kartę” -> sesja z recipe kompresji -> kopia Small (fork).
 10. Testy całości, HANDOFF `phase-complete`, lista do ręcznego sprawdzenia.
 
+**Doprecyzowane przez autora w trakcie fazy:**
+- +18 (`limited`): ograniczenia dotyczą tylko sposobu pisania karty (Intimacy bez dosłownych
+  opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele). Karta nie zawiera
+  żadnych zakazów, ostrzeżeń ani instrukcji dla roleplayu - na żadnym poziomie.
+- Kategoria ponad uprawnienia jest odrzucana z ostrzeżeniem (zaniżenie NSFW do +18 / Safe grozi
+  usunięciem karty i ostrzeżeniem / banem) i linkiem do ustawień w nowej karcie, bez utraty
+  danych formularza. Uprawnienia wyłączone w trakcie sesji: ostrzeżenie przy zapisie.
+- First Message nigdy nie jest skracany (ani w Small Card, ani przy odchudzaniu).
+
 **Gotowe, gdy:** gość widzi tylko karty Safe; konto z +18 widzi +18 bez rozmycia, NSFW dopiero
 po włączeniu NSFW (rozmyte, „Odsłoń grafiki” działa dla strony); filtry ocena / styl / rozmiar
 działają w galerii i „Moich kartach”; karta z SillyTavern importuje się do galerii; karta Big

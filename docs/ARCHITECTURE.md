@@ -228,6 +228,13 @@ Pola V1 dublowane na najwyższym poziomie JSON-a dla kompatybilności.
 | Autor karty | zawsze widzi własne karty |
 
 - Flaga `nsfw` ustawiana automatycznie, gdy kreator działał z `nsfw: on`. Autor może ją zmienić, admin może ją wymusić.
+
+**Od Fazy 4.1** flagę `nsfw` zastąpiła kategoria `Card.rating`: SAFE | ADULT („+18”) | NSFW.
+Gość i konto bez +18 widzą tylko SAFE; +18 (`User.showAdult`) dodaje ADULT bez rozmycia;
++18 i NSFW (`User.showNsfw`) dodaje NSFW (rozmyte). Kreator: parametr recipe `nsfw` = off /
+limited / on (= SAFE / ADULT / NSFW; NSFW tylko model lokalny). Kategoria ponad uprawnienia
+jest odrzucana (403 `rating_not_allowed`), nie obniżana po cichu; admin ustawia każdą.
+Wszystkie reguły w `src/lib/cards/visibility.ts` i `src/lib/cards/rating.ts`.
 - Rozmycie robione na serwerze (osobny wariant obrazu z blur), żeby pełny obraz nie trafiał do przeglądarki przed kliknięciem.
 
 **Ulubione** (przełącznik, lista, licznik), **komentarze** (płaskie, plain text, edycja i usuwanie własnych), **zgłoszenia** (karta, komentarz) + panel admina.
@@ -250,8 +257,9 @@ model User {
   username    String   @unique
   role        String   @default("USER")     // USER | ADMIN
   status      String   @default("PENDING")  // PENDING | ACTIVE | REJECTED | BLOCKED
-  showNsfw    Boolean  @default(false)
-  nsfwConfirmedAt DateTime?
+  showAdult   Boolean  @default(false)      // +18 (Faza 4.1)
+  showNsfw    Boolean  @default(false)      // NSFW, działa tylko razem z showAdult
+  adultConfirmedAt DateTime?
   locale      String   @default("pl")       // pl | en
   createdAt   DateTime @default(now())
   cards       Card[]
@@ -273,7 +281,10 @@ model Card {
   searchName      String   @default("") // name małymi literami: wyszukiwanie przenośne SQLite/PostgreSQL
   description     String
   firstMessage    String
-  nsfw            Boolean  @default(false)
+  imagePrompt     String?            // tylko w ArcVisione, poza eksportem ST
+  rating          String   @default("SAFE") // SAFE | ADULT | NSFW (Faza 4.1)
+  artStyle        String?            // styl grafiki, poza eksportem ST
+  cardSize        String   @default("BIG")  // BIG | SMALL
   imageKey        String?
   tokenEstimate   Int?
   version         Int      @default(1)
@@ -285,7 +296,7 @@ model Card {
   tags            CardTag[]
   favorites       Favorite[]
   comments        Comment[]
-  @@index([visibility, status, nsfw, createdAt])
+  @@index([visibility, status, rating, createdAt])
 }
 
 model Tag {
