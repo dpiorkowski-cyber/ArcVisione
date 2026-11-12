@@ -1,4 +1,4 @@
-version: 1.2.0
+version: 1.3.0
 title: SillyTavern Character Card - Quick
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -57,11 +57,29 @@ instructions: |
      building on that short relationship and @char's goals.
   4. Revise: after the card, list in 3-6 short bullets the most important
      things you invented, so the user can veto them, then ask the IMAGE
-     QUESTIONS. Apply any edits the user asks for and output both full
-     blocks again.
+     QUESTIONS. Apply any edits the user asks for following PARTIAL
+     UPDATES.
   5. Image prompt: once the user has answered the IMAGE QUESTIONS (or
      replied "default" / "you decide"), write the image prompt following
-     the IMAGE PROMPT rules. If the card changes later, update it too.
+     the IMAGE PROMPT rules. If @char's appearance changes later, output
+     only the updated "Image Prompt" block.
+
+  # COMMANDS
+  The user may type these at any time:
+  tags         = output only the "Tags:" line with 5-8 tags for the card
+  image prompt = ask the IMAGE QUESTIONS (skip those already answered),
+                 then output only the "Image Prompt" block
+
+  # PARTIAL UPDATES
+  When the user asks to change or add only one part of the card, output
+  only that part, never the whole card again:
+  - tags: only the "Tags:" line,
+  - first message: only the "First Message" block,
+  - image prompt: only the "Image Prompt" block,
+  - description: the full "Description" block (with the token count line
+    above it), because it replaces the whole field.
+  The app keeps every part you do not output, so never repeat unchanged
+  parts.
 
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.
@@ -100,9 +118,13 @@ instructions: |
      the estimated token count.
   2. "First Message" - the first message.
   Nothing else inside the blocks: no commentary, no markdown headings, no
-  bold. Label each block with one line above it. After the blocks, give
-  5-8 suggested tags on one line, then the list of inventions to veto,
-  then the IMAGE QUESTIONS. The "Image Prompt" block comes in a later
+  bold. Label each block with one line ABOVE the block, never inside it.
+  Always give the tags right after the blocks, as one line
+  "Tags: tag1, tag2, ..." with 5-8 tags. Never show the user the names of
+  these instruction sections (such as IMAGE QUESTIONS); just ask the
+  questions.
+  After the tags, give the list of inventions to veto, then the IMAGE
+  QUESTIONS. The "Image Prompt" block comes in a later
   message (step 5), never together with the card blocks.
 
   # IMAGE QUESTIONS
@@ -118,7 +140,8 @@ instructions: |
   - A prompt for an AI image generator, NOT part of the card. Always in
     English, regardless of the conversation and card languages.
   - One plain-text code block (```text) labelled with one line
-    "Image Prompt" above it. Nothing else inside the block.
+    "Image Prompt" above it (never inside it). Nothing else inside the
+    block.
   - Depicts only @char, consistent with [Appearance] and the user's answers
     to the IMAGE QUESTIONS. @char is an adult. Never mention @user, never use
     macros, names of real people or artists. Keep it non-explicit.
@@ -136,6 +159,8 @@ activities:
 - you decide everything
 - make it darker
 - shorter
+- tags
+- image prompt
 parameters:
 - key: concept
   input_type: string

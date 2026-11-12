@@ -12,6 +12,8 @@ export const activityLabelKeys = {
   "you decide": "youDecide",
   "another variant": "anotherVariant",
   "more tension": "moreTension",
+  tags: "tags",
+  "image prompt": "imagePrompt",
 } as const;
 
 export type ActivityLabelKey = (typeof activityLabelKeys)[keyof typeof activityLabelKeys];

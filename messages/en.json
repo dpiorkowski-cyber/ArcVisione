@@ -137,7 +137,9 @@
       "finish": "Finish",
       "youDecide": "You decide",
       "anotherVariant": "Another variant",
-      "moreTension": "More tension"
+      "moreTension": "More tension",
+      "tags": "Tags",
+      "imagePrompt": "Image prompt"
     }
   },
   "LlmStatus": {
@@ -220,7 +222,9 @@
     "imagePromptPlaceholder": "The creator prepares it at the end of the conversation (512×768, in English).",
     "imagePromptHint": "ArcVisione only: not included in the PNG/JSON file for SillyTavern.",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "askTags": "Ask the model for tags",
+    "askImagePrompt": "Ask the model for an image prompt"
   },
   "Gallery": {
     "search": "Search",

@@ -25,6 +25,13 @@ interface Props {
   onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
   onImage: (imageKey: string) => void;
+  /**
+   * Komendy recipe dostępne w tej sesji (activities). Jeśli recipe ma „tags” / „image prompt”,
+   * przy pustym polu pokazujemy przycisk, który wysyła tę komendę do modelu.
+   */
+  commands?: readonly string[];
+  commandsDisabled?: boolean;
+  onCommand?: (command: string) => void;
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -39,7 +46,17 @@ function splitTags(raw: string): string[] {
 }
 
 /** Edytor karty obok czatu. Edytor, nie czat, jest źródłem prawdy dla eksportu. */
-export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onImage }: Props) {
+export function CardPanel({
+  sessionId,
+  draft,
+  saveState,
+  onEdit,
+  onAccept,
+  onImage,
+  commands = [],
+  commandsDisabled = false,
+  onCommand,
+}: Props) {
   const t = useTranslations("Card");
   const ids = useId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -107,6 +124,22 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
       setExporting(null);
     }
   }
+
+  // Komenda z recipe idzie do modelu w oryginale; tłumaczona jest tylko etykieta przycisku.
+  const askButton = (command: string, show: boolean, label: string) =>
+    show &&
+    onCommand &&
+    commands.includes(command) && (
+      <Button
+        size="xs"
+        variant="outline"
+        className="self-start"
+        disabled={commandsDisabled}
+        onClick={() => onCommand(command)}
+      >
+        {label}
+      </Button>
+    );
 
   const pendingNotice = (field: EditableField) =>
     draft.pending[field] !== undefined && (
@@ -222,6 +255,7 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
           onBlur={() => setTagsRaw(null)}
         />
         {pendingNotice("tags")}
+        {askButton("tags", draft.tags.length === 0, t("askTags"))}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -240,6 +274,7 @@ export function CardPanel({ sessionId, draft, saveState, onEdit, onAccept, onIma
         />
         <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
         {pendingNotice("imagePrompt")}
+        {askButton("image prompt", !draft.imagePrompt.trim(), t("askImagePrompt"))}
       </div>
 
       {(draft.warnings.length > 0 || issues.length > 0) && (

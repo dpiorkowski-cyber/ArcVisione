@@ -137,7 +137,9 @@
       "finish": "Zakończ",
       "youDecide": "Ty zdecyduj",
       "anotherVariant": "Inny wariant",
-      "moreTension": "Więcej napięcia"
+      "moreTension": "Więcej napięcia",
+      "tags": "Tagi",
+      "imagePrompt": "Prompt obrazu"
     }
   },
   "LlmStatus": {
@@ -220,7 +222,9 @@
     "imagePromptPlaceholder": "Kreator przygotuje go na końcu rozmowy (512×768, po angielsku).",
     "imagePromptHint": "Tylko w ArcVisione: nie trafia do pliku PNG/JSON dla SillyTavern.",
     "copy": "Kopiuj",
-    "copied": "Skopiowano"
+    "copied": "Skopiowano",
+    "askTags": "Poproś model o tagi",
+    "askImagePrompt": "Poproś model o prompt obrazu"
   },
   "Gallery": {
     "search": "Szukaj",

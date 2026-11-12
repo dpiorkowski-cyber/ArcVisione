@@ -184,6 +184,12 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             onEdit={card.edit}
             onAccept={card.accept}
             onImage={card.setImageKey}
+            commands={session.activities}
+            commandsDisabled={busy || awaitingReply}
+            onCommand={(command) => {
+              setTab("chat");
+              void submit(command);
+            }}
           />
         </aside>
       </div>
