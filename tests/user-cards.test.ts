@@ -248,6 +248,7 @@ describe("First Message Builder: karta źródłowa", () => {
         id: sourceId,
         name: "Mira",
         description: fields.description,
+        firstMessage: fields.firstMessage,
         tags: ["x"],
         imageKey: "a".repeat(32),
       },

@@ -75,6 +75,17 @@ async function CardContent({
           <p className="text-xs text-muted-foreground">
             {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
           </p>
+          {card.cardSize === "BIG" && (
+            <>
+              <Link
+                href={{ pathname: "/create/compress", query: { card: card.id } }}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                {t("compress")}
+              </Link>
+              <p className="text-xs text-muted-foreground">{t("compressHint")}</p>
+            </>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

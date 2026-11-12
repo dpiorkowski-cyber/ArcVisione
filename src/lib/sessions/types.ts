@@ -1,3 +1,4 @@
+import type { CreatorMode } from "@/lib/recipes/schema";
 import type { CardRating } from "@/lib/cards/rating";
 import { z } from "zod";
 import type { CardDraft } from "@/lib/cards/schema";
@@ -26,7 +27,7 @@ export interface ContextUsageView {
 /** Dane sesji przekazywane do UI. Bez promptu systemowego. */
 export interface SessionView {
   id: string;
-  mode: "full" | "quick" | "first-message";
+  mode: CreatorMode;
   recipeTitle: string;
   activities: string[];
   messages: StoredMessage[];

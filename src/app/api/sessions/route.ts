@@ -5,7 +5,7 @@ import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
-import { creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
+import { creatorModeSchema, modeToRecipeKey, sourceCardModes } from "@/lib/recipes/schema";
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
 import { createSession, ownerMaxRating, type SourceCard } from "@/lib/sessions/store";
 import { getVisibleCard } from "@/lib/cards/store";
@@ -19,8 +19,12 @@ const bodySchema = z.object({
     chat_language: recipeLanguageSchema.optional(),
     card_language: recipeLanguageSchema.optional(),
     nsfw: intimacyLevelSchema.optional(),
+    /** Small Card: najpierw max 3 pytania. */
+    interview: z.enum(["on", "off"]).optional(),
+    /** Kompresor: skrócenie First Message. */
+    shorten_first_message: z.enum(["on", "off"]).optional(),
   }),
-  /** First Message Builder: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
+  /** FM Builder / kompresor: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
   sourceCardId: z.string().min(1).max(64).optional(),
 });
 
@@ -38,17 +42,25 @@ export async function POST(request: Request): Promise<Response> {
   // nikt nie wybierze cudzej prywatnej. Niewidoczna = 404.
   let source: SourceCard | undefined;
   if (sourceCardId) {
-    if (mode !== "first-message") return apiError("invalid_input", 400);
+    if (!sourceCardModes.has(mode)) return apiError("invalid_input", 400);
     const card = await getVisibleCard(await getViewer(), sourceCardId);
     if (!card) return apiError("not_found", 404);
+    // Odchudzić można tylko kartę Big (Small Card już jest w formacie minimalnym).
+    if (mode === "compress" && card.cardSize !== "BIG") return apiError("invalid_input", 400);
     source = {
       id: card.id,
       name: card.name,
       description: card.description,
+      firstMessage: card.firstMessage,
       tags: card.tags,
       imageKey: card.imageKey,
     };
-    params.card = card.description.slice(0, 30000);
+    // Kompresor dostaje też First Message (recipe: "opcjonalnie razem z First Message").
+    const text =
+      mode === "compress" && card.firstMessage.trim()
+        ? `${card.description}\n\nFirst Message:\n${card.firstMessage}`
+        : card.description;
+    params.card = text.slice(0, 30000);
   }
 
   // Parametr z requirement: user_prompt (koncept albo karta) musi być wypełniony.

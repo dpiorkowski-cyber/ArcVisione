@@ -33,3 +33,5 @@ Scenariusz wybiera `MOCK_SCENARIO`. Pliki to surowe odpowiedzi - poza Prettierem
 | `quick/broken-format`         | jw., ale karta bez bloków ```text i z literalnymi `@user`             |
 | `builder/happy`               | ręcznie: pytania z linią `Status:`, potem szkic Description           |
 | `first-message/happy`         | ręcznie: analiza A/B/C, potem blok First Message                      |
+| `minimal/happy`               | ręcznie: Small Card od razu (tagi), potem „another first message”     |
+| `compressor/happy`            | ręcznie: linia `Tokens: ~X -> ~Y`, Description w tagach, lista pominiętych |

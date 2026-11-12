@@ -1,5 +1,5 @@
-version: 1.4.0
-title: SillyTavern Character Card Builder
+version: 1.4.1
+title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.

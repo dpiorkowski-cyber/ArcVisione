@@ -150,7 +150,11 @@ export function CreatorScreen({ session }: { session: SessionView }) {
           <ChatPane
             messages={messages}
             draft={draft}
-            firstMessageLabel={session.mode === "first-message" ? t("card") : t("concept")}
+            firstMessageLabel={
+              session.mode === "first-message" || session.mode === "compress"
+                ? t("card")
+                : t("concept")
+            }
             onUseAs={moveToCard}
             follow={follow}
             onUserScrollUp={stopFollowing}

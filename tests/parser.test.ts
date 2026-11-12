@@ -375,3 +375,46 @@ describe("parser: ucięcie i „continue” (karta „Pani Zbigniewa”)", () =>
     expect(parsed.description).toBeUndefined();
   });
 });
+
+describe("parser: Small Card (minimal 1.1.0) i kompresor (1.1.0), scenariusze mock", () => {
+  it("minimal: Description w formacie tagów, First Message, linia „Tags:”, makra nietknięte", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("minimal/happy/01.md") },
+    ]);
+    expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
+    expect(draft.description).toContain("{{user}}");
+    expect(draft.description).toMatch(/\{\{char\}\}: "Quiet\./);
+    expect(draft.description).not.toMatch(/tokens/i);
+    expect(draft.firstMessage).toMatch(/^Rain needles the cabin window/);
+    expect(draft.tags).toEqual(["noir", "harbour", "ferry pilot", "slow burn", "mystery", "1970s"]);
+    expect(draft.name).toBe("Vesna Kral");
+  });
+
+  it("minimal: „another first message” podmienia tylko First Message", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("minimal/happy/01.md") },
+      { role: "user", content: "another first message" },
+      { role: "assistant", content: fixture("minimal/happy/02.md") },
+    ]);
+    expect(draft.firstMessage).toMatch(/^The ferry rocks against the pier/);
+    expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
+  });
+
+  it("kompresor: linia „Tokens: ~X -> ~Y” poza kartą, Description i tagi, lista pominiętych nie trafia do pól", () => {
+    const parsed = parseAssistantMessage(fixture("compressor/happy/01.md"));
+    expect(parsed.description).toMatch(/^\[Basic Info\] Name: Mira Solenne/);
+    expect(parsed.description).not.toContain("Tokens:");
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.tags).toEqual([
+      "archive",
+      "librarian",
+      "slow burn",
+      "mystery",
+      "cozy",
+      "academia",
+    ]);
+    expect(parsed.name).toBe("Mira Solenne");
+  });
+});

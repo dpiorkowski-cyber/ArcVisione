@@ -1,5 +1,5 @@
-version: 1.5.0
-title: SillyTavern Character Card - Quick
+version: 1.5.1
+title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.

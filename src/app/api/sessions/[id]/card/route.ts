@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { maxRating, type CardRating } from "@/lib/cards/rating";
+import { maxRating } from "@/lib/cards/rating";
+import { recipeCardSize } from "@/lib/recipes/schema";
 import {
-  cardRating,
+  sourceCardFacts,
   cardVisibilitySchema,
   getEditableCard,
   saveSessionCard,
@@ -20,6 +21,8 @@ import { getViewer } from "@/lib/viewer";
 // Sesja zostaje zamknięta.
 // First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
 // cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
+// Kompresor (Odchudź kartę) NIGDY nie nadpisuje źródła: zawsze nowa karta Small (fork).
+// Rozmiar: z recipe (minimal / compressor = SMALL), FM Builder dziedziczy rozmiar źródła.
 
 const bodySchema = z.object({
   card: storedFieldsSchema,
@@ -41,7 +44,7 @@ export async function POST(
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
   const sourceId = session.draft.sourceCardId;
-  if (sourceId) {
+  if (sourceId && session.recipeKey !== "compressor") {
     const editable = await getEditableCard(await getViewer(), sourceId);
     if (editable) {
       // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
@@ -50,8 +53,10 @@ export async function POST(
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }
-  const sourceRating: CardRating = sourceId ? await cardRating(sourceId) : "SAFE";
-  if (sourceRating !== "SAFE" && owner.kind === "guest") return apiError("not_found", 404);
+  const source = sourceId ? await sourceCardFacts(sourceId) : null;
+  if (source && source.rating !== "SAFE" && owner.kind === "guest") {
+    return apiError("not_found", 404);
+  }
 
   const config = env();
   if (owner.kind === "guest") {
@@ -70,6 +75,8 @@ export async function POST(
       recipeKey: session.recipeKey,
       recipeVersion: session.recipeVersion,
       forkedFromId: sourceId,
+      cardSize: recipeCardSize(session.recipeKey) ?? source?.cardSize ?? "BIG",
+      artStyle: source?.artStyle ?? null,
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
@@ -77,7 +84,7 @@ export async function POST(
               kind: "user",
               userId: owner.userId,
               visibility,
-              rating: maxRating(session.rating, sourceRating),
+              rating: maxRating(session.rating, source?.rating ?? "SAFE"),
             },
     },
     card,

@@ -249,10 +249,18 @@ export async function saveSessionToCard(
   });
 }
 
-/** Kategoria karty niezależnie od widoczności (fork dziedziczy kategorię źródła). */
-export async function cardRating(id: string): Promise<CardRating> {
-  const row = await db.card.findUnique({ where: { id }, select: { rating: true } });
-  return cardRatingSchema.catch("NSFW").parse(row?.rating ?? "SAFE");
+/**
+ * Kategoria, rozmiar i styl karty źródłowej niezależnie od widoczności (fork dziedziczy
+ * kategorię i styl; rozmiar - gdy recipe nie ma własnego). Brak karty = SAFE / BIG.
+ */
+export async function sourceCardFacts(
+  id: string,
+): Promise<{ rating: CardRating; artStyle: ArtStyle | null; cardSize: CardSize }> {
+  const row = await db.card.findUnique({
+    where: { id },
+    select: { rating: true, artStyle: true, cardSize: true },
+  });
+  return cardCategories(row ?? { rating: "SAFE", artStyle: null, cardSize: "BIG" });
 }
 
 export async function getVisibleCard(

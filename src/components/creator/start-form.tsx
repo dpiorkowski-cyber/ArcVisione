@@ -46,6 +46,10 @@ interface Props {
   mode: CreatorMode;
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
+  /** Klucz tekstów pola w słowniku (kompresor: `compressCard`). */
+  promptTextKey: "concept" | "card" | "compressCard";
+  /** Przełączniki on/off z recipe (domyślnie off). */
+  toggles?: readonly ("interview" | "shorten_first_message")[];
   hasNsfw: boolean;
   /** Gość: tylko SAFE. Zalogowany: najostrzejsza dozwolona kategoria (serwer i tak weryfikuje). */
   ratingAccess: { guest: boolean; max: CardRating };
@@ -59,6 +63,8 @@ interface Props {
 export function StartForm({
   mode,
   promptKey,
+  promptTextKey,
+  toggles = [],
   hasNsfw,
   ratingAccess,
   defaultChatLanguage,
@@ -78,6 +84,7 @@ export function StartForm({
   const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
   useRefreshOnFocus();
   const [source, setSource] = useState<SourceOption | null>(initialSource);
+  const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
@@ -99,6 +106,7 @@ export function StartForm({
             chat_language: chatLanguage,
             card_language: cardLanguage,
             ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
+            ...Object.fromEntries(toggles.map((k) => [k, toggleValues[k] ? "on" : "off"])),
           },
         }),
       });
@@ -133,7 +141,7 @@ export function StartForm({
       const res = await fetch("/api/cards/import", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
-        card?: { description: string };
+        card?: { description: string; firstMessage: string };
       };
       if (!res.ok || !body.card) {
         setError(
@@ -146,7 +154,13 @@ export function StartForm({
         return;
       }
       setSource(null);
-      setPrompt(body.card.description);
+      // Kompresor bierze też First Message (może go skrócić); FM Builder tylko Description.
+      const { description, firstMessage } = body.card;
+      setPrompt(
+        mode === "compress" && firstMessage.trim()
+          ? `${description}\n\nFirst Message:\n${firstMessage}`
+          : description,
+      );
     } catch {
       setError("generic");
     } finally {
@@ -212,18 +226,33 @@ export function StartForm({
       )}
 
       <div className={source ? "hidden" : "flex flex-col gap-2"}>
-        <Label htmlFor={`${ids}-prompt`}>{t(`${promptKey}.label`)}</Label>
+        <Label htmlFor={`${ids}-prompt`}>{t(`${promptTextKey}.label`)}</Label>
         <Textarea
           id={`${ids}-prompt`}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t(`${promptKey}.placeholder`)}
+          placeholder={t(`${promptTextKey}.placeholder`)}
           rows={promptKey === "card" ? 14 : 6}
           maxLength={promptKey === "card" ? 30000 : 6000}
           required={!source}
         />
-        <p className="text-xs text-muted-foreground">{t(`${promptKey}.hint`)}</p>
+        <p className="text-xs text-muted-foreground">{t(`${promptTextKey}.hint`)}</p>
       </div>
+
+      {toggles.map((key) => (
+        <label key={key} className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={toggleValues[key] === true}
+            onChange={(e) => setToggleValues((v) => ({ ...v, [key]: e.target.checked }))}
+            className="mt-1"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span>{t(`toggles.${key}.label`)}</span>
+            <span className="text-xs text-muted-foreground">{t(`toggles.${key}.hint`)}</span>
+          </span>
+        </label>
+      ))}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <LanguageField

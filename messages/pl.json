@@ -30,11 +30,11 @@
     "title": "Utwórz kartę",
     "subtitle": "Wybierz tryb kreatora.",
     "full": {
-      "title": "Pełny kreator",
+      "title": "Pełny kreator (Big Card)",
       "description": "Wywiad sekcja po sekcji. Model proponuje pomysły, a Ty zatwierdzasz każdy fragment karty."
     },
     "quick": {
-      "title": "Szybki kreator",
+      "title": "Szybki kreator (Big Card)",
       "description": "Kilka pytań w jednej lub dwóch rundach, potem model sam pisze całą kartę. Wymyślone elementy możesz zawetować."
     },
     "firstMessage": {
@@ -44,6 +44,14 @@
     "manual": {
       "title": "Ręcznie / import z SillyTavern",
       "description": "Bez czatu z modelem: wklej tekst z notatek albo wczytaj gotową kartę (PNG/JSON) z SillyTavern."
+    },
+    "small": {
+      "title": "Small Card",
+      "description": "Minimalna karta w formacie tagów (150-350 tokenów): od razu albo po maks. 3 pytaniach. Mniej tokenów w każdej turze roleplayu."
+    },
+    "compress": {
+      "title": "Odchudź kartę (Big → Small)",
+      "description": "Masz dużą kartę? Model zamieni ją w Small Card w formacie tagów, bez wymyślania nowych faktów. Oryginał zostaje bez zmian."
     }
   },
   "StartForm": {
@@ -92,6 +100,21 @@
       "clear": "Zmień",
       "import": "Import pliku PNG / JSON (SillyTavern)",
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
+    },
+    "compressCard": {
+      "label": "Karta do odchudzenia",
+      "placeholder": "Wklej Description karty (opcjonalnie z First Message po linii „First Message:”).",
+      "hint": "Model nie zmienia postaci ani nie dodaje faktów - tylko kompresuje do tagów. Wynik zapisze się jako nowa karta Small."
+    },
+    "toggles": {
+      "interview": {
+        "label": "Najpierw pytania (maks. 3)",
+        "hint": "Bez zaznaczenia model od razu pisze kartę i sam uzupełnia luki."
+      },
+      "shorten_first_message": {
+        "label": "Skróć też First Message (80-150 słów)",
+        "hint": "Bez zaznaczenia First Message zostaje bez zmian."
+      }
     }
   },
   "Session": {
@@ -156,7 +179,12 @@
       "tags": "Tagi",
       "imagePrompt": "Prompt obrazu",
       "next": "Dalej",
-      "continue": "Kontynuuj"
+      "continue": "Kontynuuj",
+      "go": "Pisz kartę",
+      "moreSpecificTags": "Konkretniejsze tagi",
+      "anotherFirstMessage": "Inny First Message",
+      "restoreDropped": "Przywróć pominięte",
+      "evenShorter": "Jeszcze krócej"
     }
   },
   "LlmStatus": {
@@ -315,7 +343,9 @@
     "collapse": "Zwiń",
     "copy": "Kopiuj",
     "copied": "Skopiowano",
-    "saveRating": "Zapisz kategorię {rating}"
+    "saveRating": "Zapisz kategorię {rating}",
+    "compress": "Odchudź kartę",
+    "compressHint": "Tworzy nową kartę Small (format tagów, mniej tokenów) jako kopię - ta karta zostaje bez zmian."
   },
   "Auth": {
     "loginTitle": "Logowanie",

@@ -7,7 +7,13 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
-import { creatorModes, creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
+import {
+  creatorModes,
+  creatorModeSchema,
+  modeMessageKeys,
+  modeToRecipeKey,
+  sourceCardModes,
+} from "@/lib/recipes/schema";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
 import { ownerMaxRating } from "@/lib/sessions/store";
 import { getCurrentUser, getViewer } from "@/lib/viewer";
@@ -16,7 +22,7 @@ export function generateStaticParams() {
   return creatorModes.map((mode) => ({ mode }));
 }
 
-const modeKeys = { full: "full", quick: "quick", "first-message": "firstMessage" } as const;
+const modeKeys = modeMessageKeys;
 
 // Język rozmowy domyślnie = język UI (nazwa po angielsku, bo trafia do modelu).
 const uiLanguageName: Record<Locale, RecipeLanguage> = { pl: "Polish", en: "English" };
@@ -34,6 +40,12 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
   const recipe = getRecipe(modeToRecipeKey[mode]);
   const promptParam = recipe.parameters.find((p) => p.requirement === "user_prompt");
   const promptKey = promptParam?.key === "card" ? "card" : "concept";
+  // Teksty pola: kompresor ma własne (karta do odchudzenia, a nie do sceny otwierającej).
+  const promptTextKey = mode === "compress" ? "compressCard" : promptKey;
+  // Przełączniki on/off z recipe (Small Card: pytania, kompresor: skrócenie First Message).
+  const toggles = (["interview", "shorten_first_message"] as const).filter((key) =>
+    recipe.parameters.some((p) => p.key === key),
+  );
   const defaultOf = (key: string): RecipeLanguage => {
     const parsed = recipeLanguageSchema.safeParse(
       recipe.parameters.find((p) => p.key === key)?.default,
@@ -56,6 +68,8 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
           searchParams={searchParams}
           mode={mode}
           promptKey={promptKey}
+          promptTextKey={promptTextKey}
+          toggles={toggles}
           hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
           defaultChatLanguage={uiLanguageName[locale as Locale] ?? defaultOf("chat_language")}
           defaultCardLanguage={defaultOf("card_language")}
@@ -88,17 +102,23 @@ async function StartFormForViewer({
     ),
   };
 
-  // First Message Builder: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
+  // FM Builder / kompresor: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
+  // Kompresor: tylko karty Big (Small Card już jest odchudzona).
   let sourceOptions: SourceOption[] = [];
   let initialSource: SourceOption | null = null;
-  if (props.mode === "first-message") {
+  if (sourceCardModes.has(props.mode)) {
     const viewer = await getViewer();
-    sourceOptions = (await listMyCards(viewer)).map(({ id, name }) => ({ id, name }));
+    const onlyBig = props.mode === "compress";
+    sourceOptions = (await listMyCards(viewer))
+      .filter((c) => !onlyBig || c.cardSize === "BIG")
+      .map(({ id, name }) => ({ id, name }));
     const cardParam = (await searchParams).card;
     const cardId = Array.isArray(cardParam) ? cardParam[0] : cardParam;
     if (cardId) {
       const card = await getVisibleCard(viewer, cardId.slice(0, 64));
-      if (card) initialSource = { id: card.id, name: card.name };
+      if (card && (!onlyBig || card.cardSize === "BIG")) {
+        initialSource = { id: card.id, name: card.name };
+      }
     }
   }
 

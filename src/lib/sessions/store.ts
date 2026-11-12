@@ -29,7 +29,9 @@ const paramsSchema = z.record(z.string(), z.string());
 const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   builder: "full",
   quick: "quick",
+  minimal: "small",
   "first-message": "first-message",
+  compressor: "compress",
 };
 
 export interface LoadedSession {
@@ -79,6 +81,7 @@ export interface SourceCard {
   id: string;
   name: string;
   description: string;
+  firstMessage: string;
   tags: string[];
   imageKey: string | null;
 }
@@ -98,10 +101,13 @@ export async function createSession(
   ];
 
   // First Message Builder: wklejony Description od razu trafia do szkicu karty.
+  // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje;
+  // First Message źródła zostaje, dopóki model nie odda skróconego (shorten_first_message).
+  const compress = recipeKey === "compressor";
   const draft = emptyDraft();
   const pastedCard = rendered.params.card;
   if (pastedCard) {
-    draft.description = pastedCard;
+    if (!compress) draft.description = pastedCard;
     draft.name = extractName(pastedCard) ?? "";
   }
   if (source) {
@@ -109,6 +115,7 @@ export async function createSession(
     draft.name = source.name;
     draft.tags = source.tags;
     draft.imageKey = source.imageKey;
+    if (compress) draft.firstMessage = source.firstMessage;
   }
 
   const row = await db.creatorSession.create({
