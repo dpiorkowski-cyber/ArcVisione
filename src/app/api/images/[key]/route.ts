@@ -1,6 +1,8 @@
 import { connection } from "next/server";
+import { z } from "zod";
 import { imageVisibleTo } from "@/lib/cards/store";
 import { apiError } from "@/lib/http/responses";
+import { blurredVariant } from "@/lib/images/process";
 import { IMAGE_KEY, imageStorage } from "@/lib/images/storage";
 import { currentOwner } from "@/lib/sessions/access";
 import { ownsImage } from "@/lib/sessions/store";
@@ -9,9 +11,12 @@ import { getViewer } from "@/lib/viewer";
 // Obrazy kart serwowane z kontrolą dostępu, nie jako pliki statyczne.
 // Dostęp: obraz karty widocznej dla oglądającego (visibility.ts) albo obraz
 // z własnej sesji kreatora (szkic przed zapisem karty).
+// `?variant=blur`: rozmyty wariant dla kart NSFW (przed kliknięciem "odsłoń").
+
+const variantSchema = z.enum(["full", "blur"]).catch("full");
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteContext<"/api/images/[key]">,
 ): Promise<Response> {
   await connection();
@@ -26,8 +31,10 @@ export async function GET(
   }
   if (!allowed) return apiError("not_found", 404);
 
-  const data = await imageStorage().get(key);
-  if (!data) return apiError("not_found", 404);
+  const stored = await imageStorage().get(key);
+  if (!stored) return apiError("not_found", 404);
+  const variant = variantSchema.parse(new URL(request.url).searchParams.get("variant"));
+  const data = variant === "blur" ? await blurredVariant(stored) : stored;
 
   return new Response(new Uint8Array(data), {
     headers: {

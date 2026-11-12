@@ -247,7 +247,9 @@
     "visibility": "Visibility",
     "visibilityPublic": "Public",
     "visibilityPrivate": "Private",
-    "nsfwFlag": "NSFW card (18+)"
+    "nsfwFlag": "NSFW card (18+)",
+    "nsfwHidden": "This card is marked 18+. The image is blurred and the content is hidden.",
+    "nsfwReveal": "Reveal card"
   },
   "Auth": {
     "loginTitle": "Log in",

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
-import { cardImageUrl } from "@/components/cards/card-image";
+import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
 import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,19 +11,25 @@ import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
-export default function CardPage({ params }: PageProps<"/[locale]/cards/[id]">) {
+// Karta NSFW (dla innych niż autor) jest rozmyta: rozmyty obraz z serwera, treść ukryta,
+// dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
+export default function CardPage({ params, searchParams }: PageProps<"/[locale]/cards/[id]">) {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
-      <CardContent params={params} />
+      <CardContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "params">) {
+async function CardContent({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[locale]/cards/[id]">, "params" | "searchParams">) {
   const { locale, id } = await params;
   setRequestLocale(locale as Locale);
   const card = await getVisibleCard(await getViewer(), id);
   if (!card) notFound();
+  const hidden = isBlurred(card) && (await searchParams).reveal !== "1";
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();
@@ -39,7 +45,7 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
           {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={cardImageUrl(card.imageKey)}
+            src={cardImageUrl(card.imageKey, { blur: hidden })}
             alt={t("imageAlt", { name: card.name })}
             width={512}
             height={768}
@@ -87,19 +93,34 @@ async function CardContent({ params }: Pick<PageProps<"/[locale]/cards/[id]">, "
 
           {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
-            <div className="rounded-xl border p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
-              {card.firstMessage || t("empty")}
-            </div>
-          </section>
+          {hidden ? (
+            <section className="flex flex-col items-start gap-3 rounded-xl border border-red-500/40 p-4">
+              <p className="text-sm">{t("nsfwHidden")}</p>
+              <Link
+                href={{ pathname: `/cards/${card.id}`, query: { reveal: "1" } }}
+                className={buttonVariants({ variant: "outline" })}
+                scroll={false}
+              >
+                {t("nsfwReveal")}
+              </Link>
+            </section>
+          ) : (
+            <>
+              <section className="flex flex-col gap-2">
+                <h2 className="font-heading text-lg font-semibold">{t("firstMessage")}</h2>
+                <div className="rounded-xl border p-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                  {card.firstMessage || t("empty")}
+                </div>
+              </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
-            <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-              {card.description}
-            </div>
-          </section>
+              <section className="flex flex-col gap-2">
+                <h2 className="font-heading text-lg font-semibold">{t("description")}</h2>
+                <div className="rounded-xl border p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+                  {card.description}
+                </div>
+              </section>
+            </>
+          )}
         </div>
       </div>
     </article>

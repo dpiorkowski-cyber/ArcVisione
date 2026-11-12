@@ -247,7 +247,9 @@
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna",
     "visibilityPrivate": "Prywatna",
-    "nsfwFlag": "Karta NSFW (18+)"
+    "nsfwFlag": "Karta NSFW (18+)",
+    "nsfwHidden": "Karta oznaczona jako 18+. Obraz jest rozmyty, a treść ukryta.",
+    "nsfwReveal": "Odsłoń kartę"
   },
   "Auth": {
     "loginTitle": "Logowanie",

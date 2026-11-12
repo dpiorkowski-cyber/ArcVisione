@@ -2,7 +2,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { GalleryItem } from "@/lib/cards/store";
 import { CardBadges } from "./card-badges";
-import { cardImageUrl } from "./card-image";
+import { cardImageUrl, isBlurred } from "./card-image";
 
 export function CardGrid({ items }: { items: GalleryItem[] }) {
   return (
@@ -28,7 +28,7 @@ function CardTile({ item }: { item: GalleryItem }) {
       {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={cardImageUrl(item.imageKey)}
+        src={cardImageUrl(item.imageKey, { blur: isBlurred(item) })}
         alt=""
         width={512}
         height={768}
