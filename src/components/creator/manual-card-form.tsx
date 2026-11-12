@@ -23,6 +23,7 @@ import {
   type CardSize,
 } from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import { parseTagField } from "@/lib/cards/tags";
 
 // Ręczny kreator bez czatu (Faza 4.1, krok 8): pola wpisane z notatek albo wczytane z gotowej
 // karty SillyTavern (PNG/JSON), obraz z pliku albo wklejony ze schowka (Ctrl+V).
@@ -63,14 +64,8 @@ const ratingText: Record<CardRating, string> = {
   NSFW: "text-red-500",
 };
 
-function splitTags(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, CARD_LIMITS.tags)
-    .map((t) => t.slice(0, CARD_LIMITS.tag));
-}
+/** Tagi po przecinku albo jako #hashtagi rozdzielone spacją. */
+const splitTags = parseTagField;
 
 interface Props {
   ownerKind: "guest" | "user";

@@ -15,6 +15,7 @@ import {
   type DraftFields,
   type EditableField,
 } from "@/lib/cards/schema";
+import { parseTagField } from "@/lib/cards/tags";
 import { estimateTokens } from "@/lib/llm/tokens";
 import type { SaveState } from "@/components/creator/use-card-draft";
 
@@ -36,14 +37,8 @@ interface Props {
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
 
-function splitTags(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, CARD_LIMITS.tags)
-    .map((t) => t.slice(0, CARD_LIMITS.tag));
-}
+/** Tagi po przecinku albo jako #hashtagi rozdzielone spacją. */
+const splitTags = parseTagField;
 
 /** Edytor karty obok czatu. Edytor, nie czat, jest źródłem prawdy dla eksportu. */
 export function CardPanel({

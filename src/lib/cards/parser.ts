@@ -1,4 +1,5 @@
 import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
+import { splitTagInput } from "./tags";
 
 // Wyciąga strukturę karty z odpowiedzi modelu. Format wymuszony przez recipe:
 // bloki ```text z etykietą w linii powyżej, linia z liczbą tokenów, linia z tagami.
@@ -209,8 +210,8 @@ function splitTagList(text: string): string[] {
   // `tag a` `tag b` (markdown inline code): każdy element w backtickach to jeden tag.
   const quoted = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()).filter(Boolean);
   if (quoted.length > 1) return quoted;
-  const parts = text.includes(",") ? text.split(",") : text.split(/\s+(?=#)|\s*\|\s*/);
-  return parts.map((p) => p.trim()).filter(Boolean);
+  // Przecinki i/lub hashtagi rozdzielone spacją (wspólne z polami formularzy).
+  return splitTagInput(text);
 }
 
 /** Tagi z linii z etykietą („Tags:”); tagi w tej samej albo w następnej niepustej linii. */

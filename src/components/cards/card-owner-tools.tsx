@@ -17,6 +17,7 @@ import {
   type CardRating,
 } from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import { parseTagField } from "@/lib/cards/tags";
 import type { CardView } from "@/lib/cards/store";
 
 type Mode = "idle" | "edit" | "confirmDelete";
@@ -24,14 +25,8 @@ type Mode = "idle" | "edit" | "confirmDelete";
 const selectClass =
   "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
-function splitTags(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, CARD_LIMITS.tags)
-    .map((t) => t.slice(0, CARD_LIMITS.tag));
-}
+/** Tagi po przecinku albo jako #hashtagi rozdzielone spacją. */
+const splitTags = parseTagField;
 
 /**
  * Narzędzia autora na stronie karty. Uprawnienia sprawdza serwer
