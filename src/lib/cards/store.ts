@@ -354,10 +354,21 @@ export async function imageVisibleTo(viewer: Viewer, imageKey: string): Promise<
 
 export interface GalleryQuery {
   q?: string;
+  /** Tag z listy proponowanych (link). */
   tag?: string;
+  /** Tagi wpisane ręcznie (pole „Tagi”): karta musi mieć wszystkie. */
+  tags?: readonly string[];
   page?: number;
   /** Panel filtrów: tylko zawęża warunek z galleryCardsWhere. */
   filters?: CardFilters;
+}
+
+/** Tag z linku i tagi z pola „Tagi” razem: małe litery, bez duplikatów, maks. 10. */
+function queryTags(query: Pick<GalleryQuery, "tag" | "tags">): string[] {
+  const all = [query.tag ?? "", ...(query.tags ?? [])]
+    .map((t) => t.trim().toLowerCase().slice(0, 40))
+    .filter(Boolean);
+  return [...new Set(all)].slice(0, 10);
 }
 
 export interface GalleryItem {
@@ -391,12 +402,11 @@ function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
 
 export async function listGallery(viewer: Viewer, query: GalleryQuery) {
   const q = query.q?.trim().toLowerCase().slice(0, 100);
-  const tag = query.tag?.trim().toLowerCase().slice(0, 40);
   const where: Prisma.CardWhereInput = {
     AND: [
       galleryCardsWhere(viewer),
       ...(q ? [{ searchName: { contains: q } }] : []),
-      ...(tag ? [{ tags: { some: { tag: { name: tag } } } }] : []),
+      ...queryTags(query).map((name) => ({ tags: { some: { tag: { name } } } })),
       ...(query.filters ? filtersWhere(query.filters) : []),
     ],
   };
@@ -437,9 +447,20 @@ export async function listMyCards(
 }
 
 /** Najczęstsze tagi wśród kart widocznych w galerii. */
-export async function popularTags(viewer: Viewer, take = 20): Promise<string[]> {
+/**
+ * Najczęstsze tagi wśród kart widocznych w galerii I pasujących do filtrów panelu
+ * (np. przy filtrze tylko Safe nie pokazujemy tagów, które mają wyłącznie karty NSFW).
+ */
+export async function popularTags(
+  viewer: Viewer,
+  filters?: CardFilters,
+  take = 20,
+): Promise<string[]> {
+  const card: Prisma.CardWhereInput = {
+    AND: [galleryCardsWhere(viewer), ...(filters ? filtersWhere(filters) : [])],
+  };
   const tags = await db.tag.findMany({
-    where: { cards: { some: { card: galleryCardsWhere(viewer) } } },
+    where: { cards: { some: { card } } },
     orderBy: [{ cards: { _count: "desc" } }, { name: "asc" }],
     take,
     select: { name: true },

@@ -151,8 +151,11 @@ describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () 
       where: { id: ids.nsfw },
       data: { tags: { create: [{ tag: { create: { name: nsfwOnlyTag } } }] } },
     });
-    expect(await popularTags(anonymous, 1000)).not.toContain(nsfwOnlyTag);
-    expect(await popularTags(adultUser, 1000)).toContain(nsfwOnlyTag);
+    expect(await popularTags(anonymous, undefined, 1000)).not.toContain(nsfwOnlyTag);
+    expect(await popularTags(adultUser, undefined, 1000)).toContain(nsfwOnlyTag);
+    // Filtr panelu: przy wybranym tylko Safe tag kart NSFW znika z propozycji.
+    const safeOnly = { ratings: ["SAFE" as const], style: null, size: null, reveal: false };
+    expect(await popularTags(adultUser, safeOnly, 1000)).not.toContain(nsfwOnlyTag);
   });
 });
 
@@ -196,6 +199,20 @@ describe("Moje karty (Faza 4)", () => {
     expect(await listMyCards(viewerA)).toEqual([]);
   });
   // Ścieżki HTTP (eksport, obraz + blur, FM Builder, sesja Better Auth): tests/routes-visibility.test.ts
+});
+
+describe("galeria: pole „Tagi” (wszystkie wpisane tagi)", () => {
+  it("karta musi mieć każdy wpisany tag; wielkość liter bez znaczenia", async () => {
+    const extra = `extra-${run}`;
+    await db.card.update({
+      where: { id: ids.publicGuest },
+      data: { tags: { create: [{ tag: { create: { name: extra } } }] } },
+    });
+    const search = async (tags: string[]) =>
+      (await listGallery(anonymous, { tags })).items.map((i) => i.id);
+    expect(await search([tagMarker.toUpperCase(), extra])).toEqual([ids.publicGuest]);
+    expect(await search([tagMarker, "nie-ma-takiego-tagu"])).toEqual([]);
+  });
 });
 
 describe("galeria", () => {

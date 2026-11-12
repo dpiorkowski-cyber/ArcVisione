@@ -288,7 +288,9 @@
     "next": "Next →",
     "page": "Page {page} of {pages}",
     "yours": "Yours",
-    "guestAuthor": "guest"
+    "guestAuthor": "guest",
+    "tagsSearch": "Tags",
+    "tagsSearchPlaceholder": "Tags: noir, slow burn or #noir #mystery"
   },
   "Filters": {
     "title": "Filters",

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { filtersQuery, parseCardFilters } from "@/lib/cards/filters";
+import { splitTagInput } from "@/lib/cards/tags";
 import { listGallery, popularTags } from "@/lib/cards/store";
 import { allowedRatings } from "@/lib/cards/visibility";
 import { cn } from "@/lib/utils";
@@ -44,19 +45,29 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
   const sp = await searchParams;
   const q = param(sp.q);
   const tag = param(sp.tag);
+  // Pole „Tagi”: po przecinku albo #tag #tag; karta musi mieć wszystkie.
+  const tagsText = param(sp.tags)?.slice(0, 300);
   const page = Number(param(sp.page) ?? 1) || 1;
   const filters = parseCardFilters(sp);
 
   const viewer = await getViewer();
   const [result, tags] = await Promise.all([
-    listGallery(viewer, { q, tag, page, filters }),
-    popularTags(viewer),
+    listGallery(viewer, {
+      q,
+      tag,
+      tags: tagsText ? splitTagInput(tagsText) : [],
+      page,
+      filters,
+    }),
+    // Propozycje tagów tylko z kart pasujących do filtrów panelu.
+    popularTags(viewer, filters),
   ]);
   const t = await getTranslations("Gallery");
 
   const ratings = allowedRatings(viewer);
   const filterQuery = filtersQuery({ ...filters, reveal: false });
-  const searchQuery = { ...(q ? { q } : {}), ...(tag ? { tag } : {}) };
+  const textQuery = { ...(q ? { q } : {}), ...(tagsText ? { tags: tagsText } : {}) };
+  const searchQuery = { ...textQuery, ...(tag ? { tag } : {}) };
   const pageHref = (p: number) => ({
     pathname: "/" as const,
     query: { ...searchQuery, ...filterQuery, ...(p > 1 ? { page: String(p) } : {}) },
@@ -73,11 +84,20 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
         canReveal={ratings.includes("NSFW")}
       />
       <div className="flex min-w-0 flex-col gap-4">
-        <form role="search" className="flex gap-2" action="">
+        <form role="search" className="flex flex-wrap gap-2 sm:flex-nowrap" action="">
           <label htmlFor="gallery-q" className="sr-only">
             {t("search")}
           </label>
           <Input id="gallery-q" name="q" defaultValue={q} placeholder={t("searchPlaceholder")} />
+          <label htmlFor="gallery-tags" className="sr-only">
+            {t("tagsSearch")}
+          </label>
+          <Input
+            id="gallery-tags"
+            name="tags"
+            defaultValue={tagsText}
+            placeholder={t("tagsSearchPlaceholder")}
+          />
           {tag && <input type="hidden" name="tag" value={tag} />}
           {Object.entries(filterQuery).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
@@ -90,7 +110,7 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
         {tags.length > 0 && (
           <nav aria-label={t("tags")} className="flex flex-wrap gap-1.5">
             <TagLink
-              href={{ pathname: "/", query: { ...(q ? { q } : {}), ...filterQuery } }}
+              href={{ pathname: "/", query: { ...textQuery, ...filterQuery } }}
               active={!tag}
             >
               {t("allTags")}
@@ -98,7 +118,7 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
             {tags.map((name) => (
               <TagLink
                 key={name}
-                href={{ pathname: "/", query: { ...(q ? { q } : {}), ...filterQuery, tag: name } }}
+                href={{ pathname: "/", query: { ...textQuery, ...filterQuery, tag: name } }}
                 active={tag === name}
               >
                 {name}
@@ -115,7 +135,7 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
           <CardGrid items={result.items} reveal={filters.reveal} />
         ) : (
           <p className="rounded-xl border p-8 text-center text-muted-foreground">
-            {q || tag || hasFilters ? t("emptyFiltered") : t("empty")}
+            {q || tag || tagsText || hasFilters ? t("emptyFiltered") : t("empty")}
           </p>
         )}
 
