@@ -1,3 +1,4 @@
+import { intimacyForRating, minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
 import type { Recipe } from "./schema";
 
 // Podstawia wyłącznie parametry zadeklarowane w recipe. Wszystko inne w {{ ... }}
@@ -8,11 +9,14 @@ const PLACEHOLDER = /\{\{\s*(\w+)\s*\}\}/g;
 export type RecipeParams = Record<string, string | undefined>;
 
 export interface RenderContext {
-  /** Czy użytkownik może tworzyć treści NSFW (zalogowany z 18+). Gość: false. */
-  nsfwAllowed: boolean;
+  /**
+   * Najostrzejsza kategoria, jaką właściciel może tworzyć (Faza 4.1):
+   * gość / bez +18: SAFE, +18: ADULT, +18 i NSFW na modelu lokalnym: NSFW.
+   */
+  maxRating: CardRating;
 }
 
-/** Wartości parametrów po uzupełnieniu domyślnych i regule NSFW. */
+/** Wartości parametrów po uzupełnieniu domyślnych i przycięciu `nsfw` do uprawnień. */
 export function resolveParams(
   recipe: Recipe,
   input: RecipeParams,
@@ -28,7 +32,9 @@ export function resolveParams(
     resolved[param.key] = value;
   }
   if ("nsfw" in resolved) {
-    resolved.nsfw = ctx.nsfwAllowed && resolved.nsfw === "on" ? "on" : "off";
+    // off / limited / on; nieznana wartość = off, wyższa niż dozwolona = przycięta w dół.
+    const wanted = ratingForIntimacy(resolved.nsfw);
+    resolved.nsfw = intimacyForRating(minRating(wanted, ctx.maxRating));
   }
   return resolved;
 }

@@ -6,18 +6,21 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "@/i18n/navigation";
 import { lintCard } from "@/lib/cards/draft";
+import type { CardRating } from "@/lib/cards/rating";
 import type { CardDraft } from "@/lib/cards/schema";
+import { CardBadges } from "./card-badges";
+import { NsfwWarning } from "./nsfw-warning";
 
 interface Props {
   sessionId: string;
   draft: CardDraft;
   ownerKind: "guest" | "user";
-  /** Sesja NSFW: karta zapisze się z flagą NSFW. */
-  nsfw: boolean;
+  /** Kategoria sesji: karta zapisze się z nią (Safe / +18 / NSFW). */
+  rating: CardRating;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
-export function SaveCardControls({ sessionId, draft, ownerKind, nsfw }: Props) {
+export function SaveCardControls({ sessionId, draft, ownerKind, rating }: Props) {
   const t = useTranslations("Card");
   const ids = useId();
   const router = useRouter();
@@ -83,7 +86,12 @@ export function SaveCardControls({ sessionId, draft, ownerKind, nsfw }: Props) {
           {!canSave ? t("exportBlocked") : ownerKind === "guest" ? t("saveHintGuest") : null}
         </p>
       </div>
-      {nsfw && <p className="text-xs text-amber-600">{t("nsfwFlagHint")}</p>}
+      {rating !== "SAFE" && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          {t("ratingHint")} <CardBadges visibility="PUBLIC" rating={rating} />
+        </p>
+      )}
+      {rating === "NSFW" && <NsfwWarning />}
       {saveError && (
         <p role="alert" className="text-xs text-destructive">
           {t(`saveErrors.${saveError}`)}

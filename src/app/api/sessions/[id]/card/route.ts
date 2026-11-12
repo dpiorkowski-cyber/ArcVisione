@@ -16,7 +16,8 @@ import { getViewer } from "@/lib/viewer";
 
 // Zapis karty z kreatora. Gość: zawsze PUBLIC i SAFE (wymuszone na serwerze),
 // edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
-// kategoria automatycznie z sesji (`nsfw: on` -> NSFW). Sesja zostaje zamknięta.
+// kategoria automatycznie z sesji (`nsfw`: off -> Safe, limited -> +18, on -> NSFW).
+// Sesja zostaje zamknięta.
 // First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
 // cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
 
@@ -62,7 +63,6 @@ export async function POST(
     if (!allowed) return apiError("rate_limited", 429);
   }
 
-  const sessionRating: CardRating = session.nsfw ? "NSFW" : "SAFE";
   const cardId = await saveSessionCard(
     {
       sessionId: session.id,
@@ -77,7 +77,7 @@ export async function POST(
               kind: "user",
               userId: owner.userId,
               visibility,
-              rating: maxRating(sessionRating, sourceRating),
+              rating: maxRating(session.rating, sourceRating),
             },
     },
     card,

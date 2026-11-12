@@ -1,4 +1,4 @@
-version: 1.3.0
+version: 1.4.0
 title: SillyTavern Character Card Builder
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -13,6 +13,21 @@ instructions: |
   language is spoken. Show nationality, dialect and background through word
   choice, names and cultural references, never by switching language.
   Only proper names (people, places, brands) keep their original form.
+
+  # INTIMACY LEVEL
+  The intimacy setting above is off, limited or on:
+  - off: omit the [Intimacy] section.
+  - limited: mature themes are allowed in the whole card. Include the
+    [Intimacy] section: orientation, attitude to intimacy, romantic and
+    sexual preferences, typical dynamics and @char's own boundaries as
+    character traits. Write it in plain, non-graphic language: no explicit
+    descriptions of sexual acts or anatomy, within common sense and what
+    mainstream AI providers accept.
+  - on (NSFW, only for creation and roleplay on a local LLM): the full
+    [Intimacy] section, explicit details allowed.
+  In every case the card only describes the character. Never put rules,
+  warnings, content restrictions or instructions about how the roleplay
+  should go (such as "keep it SFW" or "fade to black") anywhere in the card.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
@@ -83,7 +98,7 @@ instructions: |
      met, current dynamic, how @char treats @user). No scenes, no dialogue
      here; the situation is developed later in the First Message. Then
      2-4 key NPCs.
-  8. Intimacy (only if enabled): orientation, attitude to intimacy, typical
+  8. Intimacy (only if intimacy is limited or on, following its level): orientation, attitude to intimacy, typical
      dynamics, preferences and quirks, hard boundaries.
   9. Voice: speech style, register, vocabulary, verbal tics, catchphrases,
      opinions and worldview on 3-5 topics, plus 2-3 short sample lines
@@ -128,7 +143,7 @@ instructions: |
   [Abilities & Limitations]
   [Background]
   [Relationships] @user (2-3 sentences max) / Key NPCs
-  [Intimacy] (if enabled)
+  [Intimacy] (only if intimacy is limited or on)
   [Speech] Style / Vocabulary / Verbal Tics / Catchphrases / Sample Lines
   [Opinions & Worldview]
 
@@ -211,5 +226,5 @@ parameters:
 - key: nsfw
   input_type: string
   requirement: optional
-  description: Sekcja Intimacy wlaczona (on) lub pominieta (off)
+  description: Intimacy - off (pominieta), limited (+18 bez doslownych opisow) albo on (NSFW, tylko model lokalny)
   default: on

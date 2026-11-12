@@ -95,7 +95,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         sessionId={session.id}
         draft={card.draft}
         ownerKind={session.ownerKind}
-        nsfw={session.nsfw}
+        rating={session.rating}
       />
 
       <div role="tablist" className="flex gap-1 lg:hidden">

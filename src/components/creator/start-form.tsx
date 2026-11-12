@@ -3,10 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import { cardRatings, intimacyForRating, type CardRating } from "@/lib/cards/rating";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CreatorMode } from "@/lib/recipes/schema";
 
@@ -20,6 +21,17 @@ type FormError =
   | "import_invalid"
   | "generic";
 
+const ratingText: Record<CardRating, string> = {
+  SAFE: "",
+  ADULT: "text-orange-500",
+  NSFW: "text-red-500",
+};
+const ratingBorder: Record<CardRating, string> = {
+  SAFE: "border-primary",
+  ADULT: "border-orange-500",
+  NSFW: "border-red-500",
+};
+
 export interface SourceOption {
   id: string;
   name: string;
@@ -30,8 +42,8 @@ interface Props {
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
   hasNsfw: boolean;
-  /** Kto wypełnia formularz: gość, zalogowany bez 18+, zalogowany z 18+ (serwer i tak weryfikuje). */
-  nsfwAccess: "guest" | "no-adult" | "adult";
+  /** Gość: tylko SAFE. Zalogowany: najostrzejsza dozwolona kategoria (serwer i tak weryfikuje). */
+  ratingAccess: { guest: boolean; max: CardRating };
   defaultChatLanguage: RecipeLanguage;
   defaultCardLanguage: RecipeLanguage;
   /** First Message Builder: karty do wyboru ("Moje karty") i karta wskazana linkiem (galeria). */
@@ -43,19 +55,21 @@ export function StartForm({
   mode,
   promptKey,
   hasNsfw,
-  nsfwAccess,
+  ratingAccess,
   defaultChatLanguage,
   defaultCardLanguage,
   sourceOptions = [],
   initialSource = null,
 }: Props) {
   const t = useTranslations("StartForm");
+  const tc = useTranslations("Categories");
   const router = useRouter();
   const ids = useId();
   const [prompt, setPrompt] = useState("");
   const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
   const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
-  const [nsfw, setNsfw] = useState(false);
+  const [rating, setRating] = useState<CardRating>("SAFE");
+  const allowed = cardRatings.slice(0, cardRatings.indexOf(ratingAccess.max) + 1);
   const [source, setSource] = useState<SourceOption | null>(initialSource);
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -77,7 +91,9 @@ export function StartForm({
             ...(source ? {} : { [promptKey]: prompt }),
             chat_language: chatLanguage,
             card_language: cardLanguage,
-            ...(hasNsfw ? { nsfw: nsfw && nsfwAccess === "adult" ? "on" : "off" } : {}),
+            ...(hasNsfw
+              ? { nsfw: intimacyForRating(allowed.includes(rating) ? rating : "SAFE") }
+              : {}),
           },
         }),
       });
@@ -219,29 +235,46 @@ export function StartForm({
       </div>
 
       {hasNsfw && (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={`${ids}-nsfw`}
-              checked={nsfwAccess === "adult" && nsfw}
-              disabled={nsfwAccess !== "adult"}
-              onCheckedChange={(checked) => setNsfw(checked === true)}
-            />
-            <Label
-              htmlFor={`${ids}-nsfw`}
-              className={nsfwAccess === "adult" ? undefined : "text-muted-foreground"}
-            >
-              {t("nsfw.label")}
-            </Label>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {nsfwAccess === "guest"
-              ? t("nsfw.guestHint")
-              : nsfwAccess === "no-adult"
-                ? t("nsfw.noAdultHint")
-                : t("nsfw.adultHint")}
-          </p>
-        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("rating.label")}</legend>
+          {cardRatings.map((r) => {
+            const enabled = allowed.includes(r);
+            return (
+              <label
+                key={r}
+                className={`flex items-start gap-2 rounded-lg border p-2 text-sm ${
+                  enabled ? "cursor-pointer" : "opacity-50"
+                } ${rating === r ? ratingBorder[r] : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`${ids}-rating`}
+                  value={r}
+                  checked={rating === r}
+                  disabled={!enabled}
+                  onChange={() => setRating(r)}
+                  className="mt-1"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={`font-medium ${ratingText[r]}`}>{tc(`ratings.${r}`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(`rating.descriptions.${r}`)}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+          {ratingAccess.max !== "NSFW" && (
+            <p className="text-xs text-muted-foreground">
+              {ratingAccess.guest
+                ? t("rating.guestHint")
+                : ratingAccess.max === "SAFE"
+                  ? t("rating.safeOnlyHint")
+                  : t("rating.adultOnlyHint")}
+            </p>
+          )}
+          {rating === "NSFW" && <NsfwWarning />}
+        </fieldset>
       )}
 
       {error && (

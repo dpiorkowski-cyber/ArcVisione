@@ -3,7 +3,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getVisibleCard, listGallery, listMyCards, saveSessionCard } from "@/lib/cards/store";
 import { cardSettingsPermissions, type Viewer } from "@/lib/cards/visibility";
 import { db } from "@/lib/db";
-import { createSession, loadSession, systemPrompt, type Owner } from "@/lib/sessions/store";
+import {
+  createSession,
+  loadSession,
+  ownerMaxRating,
+  systemPrompt,
+  type Owner,
+} from "@/lib/sessions/store";
 
 // Faza 4: sesje i karty zalogowanych (prywatne, NSFW z kreatora, "Moje karty").
 
@@ -41,41 +47,55 @@ beforeAll(async () => {
   adminId = await makeUser(false, "ADMIN");
 });
 
-async function sessionFor(owner: Owner, nsfw: "on" | "off") {
+async function sessionFor(owner: Owner, nsfw: "on" | "limited" | "off") {
   const id = await createSession(owner, "quick", { concept: "c", nsfw });
   const loaded = await loadSession(id, owner);
   if (!loaded) throw new Error("brak sesji");
   return loaded;
 }
 
-describe("NSFW w kreatorze: serwer wymusza off dla gościa i bez 18+", () => {
-  it("gość z nsfw=on dostaje sesję z nsfw=off", async () => {
-    const s = await sessionFor({ kind: "guest", guestId: randomUUID() }, "on");
-    expect(s.params.nsfw).toBe("off");
-    expect(s.nsfw).toBe(false);
+describe("kategoria w kreatorze: serwer przycina do uprawnień", () => {
+  it("gość z nsfw=on albo limited dostaje sesję Safe (off)", async () => {
+    for (const level of ["on", "limited"] as const) {
+      const s = await sessionFor({ kind: "guest", guestId: randomUUID() }, level);
+      expect(s.params.nsfw).toBe("off");
+      expect(s.rating).toBe("SAFE");
+    }
   });
 
-  it("użytkownik bez 18+ z nsfw=on dostaje off", async () => {
+  it("użytkownik bez +18 z nsfw=on dostaje off", async () => {
     const s = await sessionFor(
       { kind: "user", userId: minorId, adultAllowed: false, nsfwAllowed: false },
       "on",
     );
     expect(s.params.nsfw).toBe("off");
-    expect(s.nsfw).toBe(false);
+    expect(s.rating).toBe("SAFE");
   });
 
-  it("użytkownik z 18+ dostaje on; po wyłączeniu 18+ sesja traci NSFW", async () => {
+  it("użytkownik tylko z +18: on przycięte do limited (+18)", async () => {
+    const s = await sessionFor(
+      { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: false },
+      "on",
+    );
+    expect(s.params.nsfw).toBe("limited");
+    expect(s.rating).toBe("ADULT");
+    expect(systemPrompt(s)).toContain("Intimacy section: limited.");
+  });
+
+  it("NSFW na modelu lokalnym; po wyłączeniu NSFW sesja spada do +18", async () => {
     const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s = await sessionFor(owner, "on");
-    expect(s.nsfw).toBe(true);
+    expect(s.rating).toBe("NSFW");
+    expect(ownerMaxRating(owner, "openrouter-connection")).toBe("ADULT");
     const off = await loadSession(s.id, {
       kind: "user",
       userId: adultId,
       adultAllowed: true,
       nsfwAllowed: false,
     });
-    expect(off?.nsfw).toBe(false);
-    expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, nsfw: false }));
+    expect(off?.rating).toBe("ADULT");
+    expect(systemPrompt(off!)).toContain("Intimacy section: limited.");
+    expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, rating: "ADULT" }));
   });
 
   it("sesja jest dostępna tylko dla właściciela", async () => {
@@ -123,7 +143,7 @@ describe("zapis kart zalogowanych", () => {
           kind: "user",
           userId: adultId,
           visibility: "PUBLIC",
-          rating: s2.nsfw ? "NSFW" : "SAFE",
+          rating: s2.rating,
         },
       },
       fields,

@@ -1,3 +1,4 @@
+import type { CardRating } from "@/lib/cards/rating";
 import { z } from "zod";
 import type { CardDraft } from "@/lib/cards/schema";
 
@@ -31,8 +32,8 @@ export interface SessionView {
   messages: StoredMessage[];
   draft: CardDraft;
   recipeKey: string;
-  /** Sesja NSFW (zalogowany z 18+, `nsfw: on`): karta zapisze się z flagą NSFW. */
-  nsfw: boolean;
+  /** Kategoria sesji: karta zapisze się z tą kategorią (Safe / +18 / NSFW). */
+  rating: CardRating;
   /** Zalogowany może zapisać kartę jako prywatną; gość tylko publiczną. */
   ownerKind: "guest" | "user";
   context: ContextUsageView;

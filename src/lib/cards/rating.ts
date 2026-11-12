@@ -26,6 +26,32 @@ export const cardSizes = ["BIG", "SMALL"] as const;
 export const cardSizeSchema = z.enum(cardSizes);
 export type CardSize = z.infer<typeof cardSizeSchema>;
 
+/**
+ * Parametr `nsfw` recipe dla kategorii: SAFE -> off, ADULT -> limited (+18 bez dosłownych
+ * opisów, akceptowane przez publiczne modele), NSFW -> on (tylko model lokalny).
+ */
+export const intimacyLevels = ["off", "limited", "on"] as const;
+export const intimacyLevelSchema = z.enum(intimacyLevels);
+export type IntimacyLevel = z.infer<typeof intimacyLevelSchema>;
+
+const levelOf: Record<CardRating, IntimacyLevel> = { SAFE: "off", ADULT: "limited", NSFW: "on" };
+const ratingOf: Record<IntimacyLevel, CardRating> = { off: "SAFE", limited: "ADULT", on: "NSFW" };
+
+export function intimacyForRating(rating: CardRating): IntimacyLevel {
+  return levelOf[rating];
+}
+
+/** Nieznana wartość = SAFE (off). */
+export function ratingForIntimacy(level: string | undefined): CardRating {
+  const parsed = intimacyLevelSchema.safeParse(level);
+  return parsed.success ? ratingOf[parsed.data] : "SAFE";
+}
+
+/** Łagodniejsza z dwóch kategorii (przycięcie do uprawnień). */
+export function minRating(a: CardRating, b: CardRating): CardRating {
+  return cardRatings.indexOf(a) <= cardRatings.indexOf(b) ? a : b;
+}
+
 /** Ostrzejsza z dwóch kategorii (np. fork dziedziczy kategorię źródła). */
 export function maxRating(a: CardRating, b: CardRating): CardRating {
   return cardRatings.indexOf(a) >= cardRatings.indexOf(b) ? a : b;

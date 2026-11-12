@@ -56,11 +56,16 @@
     },
     "chatLanguage": "Conversation language",
     "cardLanguage": "Card language",
-    "nsfw": {
-      "label": "Intimacy section (18+)",
-      "guestHint": "Available after signing in and enabling 18+ content in account settings.",
-      "noAdultHint": "Turn on 18+ content in your account settings to use this section.",
-      "adultHint": "A card created with this option will be flagged as NSFW."
+    "rating": {
+      "label": "Card category",
+      "guestHint": "Guests create Safe cards only. +18 and NSFW are available after signing in and enabling them in account settings.",
+      "safeOnlyHint": "Turn on +18 (and optionally NSFW) in your account settings to create such cards.",
+      "adultOnlyHint": "NSFW has to be turned on in your account settings.",
+      "descriptions": {
+        "SAFE": "No Intimacy section and no adult content.",
+        "ADULT": "Mature themes across the card and an Intimacy section (orientation, preferences, the character's boundaries) without explicit descriptions - within what public models accept. The card contains no restrictions or instructions for the roleplay.",
+        "NSFW": "Full Intimacy section, explicit details allowed. The card image is blurred in the gallery."
+      }
     },
     "submit": "Start",
     "submitting": "Creating session…",
@@ -223,7 +228,7 @@
     "visibility": "Visibility",
     "visibilityPublic": "Public (in the gallery)",
     "visibilityPrivate": "Private (only me)",
-    "nsfwFlagHint": "The creator ran with 18+ content: the card will be saved with an NSFW flag.",
+    "ratingHint": "The card will be saved in the category:",
     "saveCardUser": "Save card",
     "imagePrompt": "Image generation prompt",
     "imagePromptPlaceholder": "The creator prepares it at the end of the conversation (512×768, in English).",
@@ -402,7 +407,8 @@
     "sizes": {
       "BIG": "Big Card",
       "SMALL": "Small Card"
-    }
+    },
+    "nsfwWarning": "NSFW: only for creation and roleplay on a local LLM!"
   },
   "MyCards": {
     "title": "My cards",

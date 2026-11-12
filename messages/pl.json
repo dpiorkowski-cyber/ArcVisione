@@ -56,11 +56,16 @@
     },
     "chatLanguage": "Język rozmowy",
     "cardLanguage": "Język karty",
-    "nsfw": {
-      "label": "Sekcja Intimacy (18+)",
-      "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta.",
-      "noAdultHint": "Włącz treści 18+ w ustawieniach konta, żeby korzystać z tej sekcji.",
-      "adultHint": "Karta utworzona z tą opcją zostanie oznaczona jako NSFW."
+    "rating": {
+      "label": "Kategoria karty",
+      "guestHint": "Gość tworzy tylko karty Safe. +18 i NSFW są dostępne po zalogowaniu i włączeniu w ustawieniach konta.",
+      "safeOnlyHint": "Włącz +18 (i ewentualnie NSFW) w ustawieniach konta, żeby tworzyć takie karty.",
+      "adultOnlyHint": "NSFW wymaga włączenia w ustawieniach konta.",
+      "descriptions": {
+        "SAFE": "Bez sekcji Intimacy i treści dla dorosłych.",
+        "ADULT": "Dojrzałe motywy w całej karcie i sekcja Intimacy (orientacja, preferencje, granice postaci) bez dosłownych opisów - w granicach akceptowanych przez publiczne modele. Karta nie zawiera żadnych zakazów ani instrukcji dla roleplayu.",
+        "NSFW": "Pełna sekcja Intimacy, dosłowne opisy dozwolone. Obraz karty jest rozmyty w galerii."
+      }
     },
     "submit": "Rozpocznij",
     "submitting": "Tworzenie sesji…",
@@ -223,7 +228,7 @@
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna (w galerii)",
     "visibilityPrivate": "Prywatna (tylko dla mnie)",
-    "nsfwFlagHint": "Kreator działał z treściami 18+: karta zapisze się z oznaczeniem NSFW.",
+    "ratingHint": "Karta zapisze się w kategorii:",
     "saveCardUser": "Zapisz kartę",
     "imagePrompt": "Prompt do generowania obrazu",
     "imagePromptPlaceholder": "Kreator przygotuje go na końcu rozmowy (512×768, po angielsku).",
@@ -402,7 +407,8 @@
     "sizes": {
       "BIG": "Big Card",
       "SMALL": "Small Card"
-    }
+    },
+    "nsfwWarning": "NSFW: tylko do tworzenia i roleplayu na lokalnym modelu LLM!"
   },
   "MyCards": {
     "title": "Moje karty",

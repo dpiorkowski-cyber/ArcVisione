@@ -3,8 +3,9 @@ import { getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import type { Recipe } from "@/lib/recipes/schema";
 
-const guest = { nsfwAllowed: false };
-const adult = { nsfwAllowed: true };
+const guest = { maxRating: "SAFE" } as const;
+const adultOnly = { maxRating: "ADULT" } as const;
+const adult = { maxRating: "NSFW" } as const;
 
 const recipe: Recipe = {
   version: "1.0.0",
@@ -85,9 +86,18 @@ describe("renderRecipe", () => {
     expect(resolveParams(recipe, { concept: "x" }, guest).nsfw).toBe("off");
   });
 
-  it("akceptuje tylko dokładnie 'on' jako włączone NSFW", () => {
+  it("akceptuje tylko off / limited / on; nieznana wartość = off", () => {
     expect(resolveParams(recipe, { concept: "x", nsfw: "yes" }, adult).nsfw).toBe("off");
     expect(resolveParams(recipe, { concept: "x", nsfw: "on" }, adult).nsfw).toBe("on");
+    expect(resolveParams(recipe, { concept: "x", nsfw: "limited" }, adult).nsfw).toBe("limited");
+  });
+
+  it("+18 bez NSFW: on przycięte do limited; gość: limited przycięte do off", () => {
+    expect(resolveParams(recipe, { concept: "x", nsfw: "on" }, adultOnly).nsfw).toBe("limited");
+    expect(resolveParams(recipe, { concept: "x", nsfw: "limited" }, adultOnly).nsfw).toBe(
+      "limited",
+    );
+    expect(resolveParams(recipe, { concept: "x", nsfw: "limited" }, guest).nsfw).toBe("off");
   });
 
   it("rzuca błąd, gdy brakuje parametru bez wartości domyślnej", () => {
@@ -118,5 +128,15 @@ describe("prawdziwe recipe", () => {
     const out = renderRecipe(getRecipe("first-message"), { card: "[Overview] {{char}}" }, guest);
     expect(out.params).not.toHaveProperty("nsfw");
     expect(out.firstUserMessage).toContain("[Overview] {{char}}");
+  });
+
+  it("quick i builder opisują poziomy intymności i zakaz zakazów w karcie", () => {
+    for (const key of ["quick", "builder"] as const) {
+      const out = renderRecipe(getRecipe(key), { concept: "x", nsfw: "limited" }, adultOnly);
+      expect(out.system).toContain("Intimacy section: limited.");
+      expect(out.system).toContain("- limited: mature themes are allowed");
+      expect(out.system).toContain("only for creation and roleplay on a local LLM");
+      expect(out.system).toMatch(/Never put rules,\s+warnings, content restrictions/);
+    }
   });
 });

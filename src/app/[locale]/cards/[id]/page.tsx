@@ -6,6 +6,7 @@ import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
+import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -105,6 +106,8 @@ async function CardContent({
               </ul>
             )}
           </header>
+
+          {card.rating === "NSFW" && <NsfwWarning />}
 
           {hidden ? (
             <section className="flex flex-col items-start gap-3 rounded-xl border border-red-500/40 p-4">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { intimacyLevelSchema } from "@/lib/cards/rating";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
@@ -17,7 +18,7 @@ const bodySchema = z.object({
     card: z.string().trim().max(30000).optional(),
     chat_language: recipeLanguageSchema.optional(),
     card_language: recipeLanguageSchema.optional(),
-    nsfw: z.enum(["on", "off"]).optional(),
+    nsfw: intimacyLevelSchema.optional(),
   }),
   /** First Message Builder: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
   sourceCardId: z.string().min(1).max(64).optional(),

@@ -9,6 +9,7 @@ import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languag
 import { getRecipe } from "@/lib/recipes/loader";
 import { creatorModes, creatorModeSchema, modeToRecipeKey } from "@/lib/recipes/schema";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
+import { ownerMaxRating } from "@/lib/sessions/store";
 import { getCurrentUser, getViewer } from "@/lib/viewer";
 
 export function generateStaticParams() {
@@ -69,10 +70,23 @@ type FormProps = React.ComponentProps<typeof StartForm>;
 async function StartFormForViewer({
   searchParams,
   ...props
-}: Omit<FormProps, "nsfwAccess" | "sourceOptions" | "initialSource"> &
+}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource"> &
   Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
-  const nsfwAccess = !user ? "guest" : user.showNsfw ? "adult" : "no-adult";
+  // Te same reguły co na serwerze (sessions/store.ts: ownerMaxRating, model lokalny).
+  const ratingAccess = {
+    guest: !user,
+    max: ownerMaxRating(
+      user
+        ? {
+            kind: "user",
+            userId: user.id,
+            adultAllowed: user.showAdult,
+            nsfwAllowed: user.showNsfw,
+          }
+        : { kind: "guest", guestId: "" },
+    ),
+  };
 
   // First Message Builder: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
   let sourceOptions: SourceOption[] = [];
@@ -91,7 +105,7 @@ async function StartFormForViewer({
   return (
     <StartForm
       {...props}
-      nsfwAccess={nsfwAccess}
+      ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}
       initialSource={initialSource}
     />
