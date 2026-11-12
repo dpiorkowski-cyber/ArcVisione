@@ -1,10 +1,43 @@
-import { readGuestId } from "@/lib/guest";
+import { headers } from "next/headers";
+import { cache } from "react";
+import { accountStatusSchema, localeSchema, roleSchema } from "@/lib/auth/account";
+import { authFor } from "@/lib/auth/server";
 import type { Viewer } from "@/lib/cards/visibility";
+import { readGuestId } from "@/lib/guest";
+
+/** Zalogowany użytkownik z aktywnym kontem (dane do UI i autoryzacji). */
+export interface CurrentUser {
+  id: string;
+  username: string;
+  email: string;
+  role: "USER" | "ADMIN";
+  showNsfw: boolean;
+  locale: "pl" | "en";
+}
 
 /**
- * Kto ogląda stronę / woła API. Faza 3: wyłącznie gość (z cookie guest_id albo bez).
- * Faza 4 doda zalogowanych użytkowników (rola, ustawienie 18+).
+ * Użytkownik z sesji Better Auth albo null. Konto inne niż ACTIVE (zablokowane,
+ * odrzucone po zalogowaniu) traktujemy jak gościa, nawet jeśli sesja jeszcze istnieje.
  */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const h = await headers();
+  const result = await authFor(h).api.getSession({ headers: h });
+  if (!result) return null;
+  const u = result.user;
+  if (accountStatusSchema.safeParse(u.status).data !== "ACTIVE") return null;
+  return {
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    role: roleSchema.catch("USER").parse(u.role),
+    showNsfw: u.showNsfw === true,
+    locale: localeSchema.catch("pl").parse(u.locale),
+  };
+});
+
+/** Kto ogląda stronę / woła API: zalogowany użytkownik albo gość (cookie guest_id). */
 export async function getViewer(): Promise<Viewer> {
+  const user = await getCurrentUser();
+  if (user) return { kind: "user", userId: user.id, role: user.role, showNsfw: user.showNsfw };
   return { kind: "guest", guestId: await readGuestId() };
 }
