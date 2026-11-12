@@ -126,7 +126,8 @@
     "offline": "Model unavailable",
     "busy": "Model busy (queue: {queue})",
     "modelMissing": "The configured model is not available on the server",
-    "checking": "Checking…"
+    "checking": "Checking…",
+    "mock": "mock"
   },
   "Card": {
     "title": "Card",

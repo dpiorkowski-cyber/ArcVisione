@@ -81,6 +81,7 @@ export async function POST(
       try {
         const { text, truncated } = await streamChat({
           providerRef: "local",
+          recipeKey: session.recipeKey,
           system,
           messages: toChatMessages(messages),
           signal: request.signal,

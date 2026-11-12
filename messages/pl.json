@@ -126,7 +126,8 @@
     "offline": "Model niedostępny",
     "busy": "Model zajęty (kolejka: {queue})",
     "modelMissing": "Skonfigurowany model nie jest dostępny na serwerze",
-    "checking": "Sprawdzanie…"
+    "checking": "Sprawdzanie…",
+    "mock": "mock"
   },
   "Card": {
     "title": "Karta",

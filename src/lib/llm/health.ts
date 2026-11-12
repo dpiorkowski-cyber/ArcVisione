@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { localQueue } from "./gateway";
+import { isMockMode } from "./mock";
 
 // Status lokalnego modelu: GET /models na Lemonade, wynik pamiętany 30 s.
 
@@ -11,6 +12,8 @@ export interface LlmStatusReport {
   queue: number;
   /** Czy skonfigurowany model jest na liście Lemonade (gdy online). */
   modelAvailable: boolean;
+  /** Tryb mock (fixture'y zamiast Lemonade) - UI pokazuje widoczny znacznik. */
+  mock: boolean;
   checkedAt: string;
 }
 
@@ -37,6 +40,16 @@ async function probe(): Promise<void> {
 }
 
 export async function getLlmStatus(): Promise<LlmStatusReport> {
+  if (isMockMode()) {
+    const queue = localQueue();
+    return {
+      status: queue.pending > 0 ? "busy" : "online",
+      queue: queue.pending,
+      modelAvailable: true,
+      mock: true,
+      checkedAt: new Date().toISOString(),
+    };
+  }
   if (!last || Date.now() - last.at > TTL_MS) {
     inflight ??= probe().finally(() => {
       inflight = undefined;
@@ -50,6 +63,7 @@ export async function getLlmStatus(): Promise<LlmStatusReport> {
     status,
     queue: queue.pending,
     modelAvailable: state.modelAvailable,
+    mock: false,
     checkedAt: new Date(state.at).toISOString(),
   };
 }
