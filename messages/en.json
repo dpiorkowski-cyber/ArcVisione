@@ -40,6 +40,10 @@
     "firstMessage": {
       "title": "First Message Builder",
       "description": "Already have a character description? Paste it and the model writes the opening scene (First Message)."
+    },
+    "manual": {
+      "title": "Manual / import from SillyTavern",
+      "description": "No chat with the model: paste text from your notes or load a ready card (PNG/JSON) from SillyTavern."
     }
   },
   "StartForm": {
@@ -434,5 +438,40 @@
     "label": "Theme",
     "dark": "Dark theme",
     "light": "Light theme"
+  },
+  "ManualCard": {
+    "title": "Manual card / import from SillyTavern",
+    "subtitle": "Fill in the fields yourself or load a ready card. Pick the image from a file or paste it from the clipboard (Ctrl+V).",
+    "import": "Load a card from SillyTavern (PNG or JSON)",
+    "importHint": "The fields are filled from the file; a card PNG also becomes the card image. You can change everything afterwards.",
+    "imported": "Loaded: {file}. Check the fields before saving.",
+    "image": "Image",
+    "imageHint": "PNG, JPG or WebP up to 5 MB, cropped to 2:3. You can also paste an image (Ctrl+V).",
+    "removeImage": "Remove image",
+    "name": "Name",
+    "tags": "Tags (comma-separated)",
+    "imagePrompt": "Image generation prompt",
+    "imagePromptHint": "Optional. Not part of the SillyTavern file.",
+    "rating": "Category",
+    "artStyle": "Art style",
+    "artStyleNone": "not set",
+    "size": "Card size",
+    "visibility": "Visibility",
+    "visibilityPublic": "Public",
+    "visibilityPrivate": "Private",
+    "guestHint": "As a guest you save a public Safe card; you can edit it from this browser for 24 h.",
+    "save": "Save card",
+    "saving": "Saving…",
+    "errors": {
+      "invalid_input": "Fill in the name and Description.",
+      "rate_limited": "Daily limit of saved cards reached. Try again tomorrow.",
+      "image_too_large": "The image is too large (max 5 MB).",
+      "image_unsupported": "Unsupported image format (PNG, JPG, WebP).",
+      "image_invalid": "Could not read the image.",
+      "import_too_large": "The file is too large (max 5 MB).",
+      "import_no_card": "The file contains no character card (no Description).",
+      "import_invalid": "Could not read the card from the file.",
+      "generic": "Could not save the card. Please try again."
+    }
   }
 }

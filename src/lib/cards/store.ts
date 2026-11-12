@@ -147,28 +147,31 @@ export function saveGuestCard(
   return saveSessionCard({ ...rest, owner: { kind: "guest", guestId, editHours } }, fields, now);
 }
 
-export interface SaveSessionCard {
-  sessionId: string;
+export type NewCardOwner =
+  | { kind: "guest"; guestId: string; editHours: number }
+  | { kind: "user"; userId: string; visibility: CardVisibility; rating: CardRating };
+
+interface NewCardSource {
   imageKey: string | null;
+  /** Recipe kreatora albo „manual” / „import” (karta bez czatu). */
   recipeKey: string;
-  recipeVersion: string;
-  /** First Message Builder na cudzej karcie: nowa karta jako fork. */
+  recipeVersion: string | null;
   forkedFromId?: string | null;
-  owner:
-    | { kind: "guest"; guestId: string; editHours: number }
-    | { kind: "user"; userId: string; visibility: CardVisibility; rating: CardRating };
+  owner: NewCardOwner;
+  artStyle?: ArtStyle | null;
+  cardSize?: CardSize;
+}
+
+export interface SaveSessionCard extends NewCardSource {
+  sessionId: string;
+  recipeVersion: string;
 }
 
 /**
- * Zapisuje kartę z sesji kreatora i zamyka sesję.
- * Gość: zawsze PUBLIC i SAFE (wymuszone tutaj), edycja przez `editHours`.
- * Zalogowany: PUBLIC albo PRIVATE; kategoria ustalona przez wywołującego z sesji kreatora.
+ * Dane nowej karty. Gość: zawsze PUBLIC i SAFE (wymuszone tutaj), edycja przez `editHours`.
+ * Zalogowany: PUBLIC albo PRIVATE; kategorię ustala (i przycina do uprawnień) wywołujący.
  */
-export async function saveSessionCard(
-  source: SaveSessionCard,
-  fields: StoredCardFields,
-  now = new Date(),
-): Promise<string> {
+function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date) {
   const { owner } = source;
   const ownership =
     owner.kind === "guest"
@@ -179,23 +182,47 @@ export async function saveSessionCard(
           rating: "SAFE",
         }
       : { ownerId: owner.userId, visibility: owner.visibility, rating: owner.rating };
+  return {
+    ...ownership,
+    name: fields.name.trim(),
+    searchName: searchable(fields.name),
+    description: fields.description.trim(),
+    firstMessage: fields.firstMessage.trim(),
+    imagePrompt: imagePromptValue(fields) ?? null,
+    imageKey: source.imageKey,
+    tokenEstimate: estimateTokens(fields.description),
+    sourceRecipe: source.recipeKey,
+    sourceRecipeVer: source.recipeVersion,
+    forkedFromId: source.forkedFromId ?? null,
+    artStyle: source.artStyle ?? null,
+    cardSize: source.cardSize ?? "BIG",
+    createdAt: now,
+    tags: tagsCreate(fields.tags),
+  } satisfies Prisma.CardUncheckedCreateInput;
+}
+
+/** Karta bez sesji kreatora: ręczny kreator albo import gotowej karty z SillyTavern. */
+export async function createCard(
+  source: NewCardSource,
+  fields: StoredCardFields,
+  now = new Date(),
+): Promise<string> {
+  const card = await db.card.create({
+    data: newCardData(source, fields, now),
+    select: { id: true },
+  });
+  return card.id;
+}
+
+/** Zapisuje kartę z sesji kreatora i zamyka sesję (reguły jak w `newCardData`). */
+export async function saveSessionCard(
+  source: SaveSessionCard,
+  fields: StoredCardFields,
+  now = new Date(),
+): Promise<string> {
   return db.$transaction(async (tx) => {
     const card = await tx.card.create({
-      data: {
-        ...ownership,
-        name: fields.name.trim(),
-        searchName: searchable(fields.name),
-        description: fields.description.trim(),
-        firstMessage: fields.firstMessage.trim(),
-        imagePrompt: imagePromptValue(fields) ?? null,
-        imageKey: source.imageKey,
-        tokenEstimate: estimateTokens(fields.description),
-        sourceRecipe: source.recipeKey,
-        sourceRecipeVer: source.recipeVersion,
-        forkedFromId: source.forkedFromId ?? null,
-        createdAt: now,
-        tags: tagsCreate(fields.tags),
-      },
+      data: newCardData(source, fields, now),
       select: { id: true },
     });
     await tx.creatorSession.update({

@@ -40,6 +40,10 @@
     "firstMessage": {
       "title": "First Message Builder",
       "description": "Masz już opis postaci? Wklej go, a model napisze scenę otwierającą (First Message)."
+    },
+    "manual": {
+      "title": "Ręcznie / import z SillyTavern",
+      "description": "Bez czatu z modelem: wklej tekst z notatek albo wczytaj gotową kartę (PNG/JSON) z SillyTavern."
     }
   },
   "StartForm": {
@@ -434,5 +438,40 @@
     "label": "Motyw",
     "dark": "Ciemny motyw",
     "light": "Jasny motyw"
+  },
+  "ManualCard": {
+    "title": "Karta ręcznie / import z SillyTavern",
+    "subtitle": "Wypełnij pola samodzielnie albo wczytaj gotową kartę. Obraz możesz wybrać z pliku lub wkleić ze schowka (Ctrl+V).",
+    "import": "Wczytaj kartę z SillyTavern (PNG lub JSON)",
+    "importHint": "Pola zostaną wypełnione z pliku; obraz PNG karty stanie się obrazem karty. Wszystko możesz potem zmienić.",
+    "imported": "Wczytano: {file}. Sprawdź pola przed zapisem.",
+    "image": "Obraz",
+    "imageHint": "PNG, JPG lub WebP do 5 MB, przycinany do 2:3. Możesz też wkleić obraz (Ctrl+V).",
+    "removeImage": "Usuń obraz",
+    "name": "Imię",
+    "tags": "Tagi (po przecinku)",
+    "imagePrompt": "Prompt do generowania obrazu",
+    "imagePromptHint": "Opcjonalny. Nie jest częścią pliku dla SillyTavern.",
+    "rating": "Kategoria",
+    "artStyle": "Styl grafiki",
+    "artStyleNone": "nie określono",
+    "size": "Rozmiar karty",
+    "visibility": "Widoczność",
+    "visibilityPublic": "Publiczna",
+    "visibilityPrivate": "Prywatna",
+    "guestHint": "Jako gość zapisujesz kartę publiczną w kategorii Safe; edycja z tej przeglądarki przez 24 h.",
+    "save": "Zapisz kartę",
+    "saving": "Zapisywanie…",
+    "errors": {
+      "invalid_input": "Uzupełnij imię i Description.",
+      "rate_limited": "Osiągnięto dzienny limit zapisanych kart. Spróbuj jutro.",
+      "image_too_large": "Obraz jest za duży (maks. 5 MB).",
+      "image_unsupported": "Nieobsługiwany format obrazu (PNG, JPG, WebP).",
+      "image_invalid": "Nie udało się odczytać obrazu.",
+      "import_too_large": "Plik jest za duży (maks. 5 MB).",
+      "import_no_card": "W pliku nie ma karty postaci (brak Description).",
+      "import_invalid": "Nie udało się odczytać karty z pliku.",
+      "generic": "Nie udało się zapisać karty. Spróbuj ponownie."
+    }
   }
 }
