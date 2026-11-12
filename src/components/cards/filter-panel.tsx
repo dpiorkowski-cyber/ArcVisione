@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { filtersQuery, toggleRating, type CardFilters } from "@/lib/cards/filters";
 import { artStyles, cardSizes, type CardRating } from "@/lib/cards/rating";
+import { recipeLanguages } from "@/lib/recipes/languages";
 import { cn } from "@/lib/utils";
 
 // Lewy panel filtrów (galeria, „Moje karty”). Same linki (GET), bez JS: stan w adresie.
@@ -36,7 +37,11 @@ export function FilterPanel({ pathname, filters, ratings, baseQuery = {}, canRev
     query: { ...baseQuery, ...filtersQuery({ ...filters, reveal: false, ...patch }) },
   });
   const activeRatings = filters.ratings ?? ratings;
-  const hasFilters = filters.ratings !== null || filters.style !== null || filters.size !== null;
+  const hasFilters =
+    filters.ratings !== null ||
+    filters.style !== null ||
+    filters.size !== null ||
+    filters.language !== null;
 
   return (
     <aside className="flex flex-col gap-4 text-sm md:sticky md:top-4" aria-label={t("title")}>
@@ -69,17 +74,22 @@ export function FilterPanel({ pathname, filters, ratings, baseQuery = {}, canRev
         </FilterSection>
       )}
 
-      <FilterSection title={t("style")}>
-        <Option href={href({ style: null })} active={filters.style === null}>
+      {/* Kolejność sekcji (decyzja autora): kategoria, język, rozmiar, styl. */}
+      <FilterSection title={t("language")}>
+        <Option href={href({ language: null })} active={filters.language === null}>
           {t("all")}
         </Option>
-        {artStyles.map((s) => (
-          <Option key={s} href={href({ style: s })} active={filters.style === s}>
-            {c(`styles.${s}`)}
+        {recipeLanguages.map((l) => (
+          <Option
+            key={l.value}
+            href={href({ language: l.value })}
+            active={filters.language === l.value}
+          >
+            {l.label}
           </Option>
         ))}
-        <Option href={href({ style: "NONE" })} active={filters.style === "NONE"}>
-          {t("styleNone")}
+        <Option href={href({ language: "NONE" })} active={filters.language === "NONE"}>
+          {t("languageNone")}
         </Option>
       </FilterSection>
 
@@ -92,6 +102,20 @@ export function FilterPanel({ pathname, filters, ratings, baseQuery = {}, canRev
             {c(`sizes.${s}`)}
           </Option>
         ))}
+      </FilterSection>
+
+      <FilterSection title={t("style")}>
+        <Option href={href({ style: null })} active={filters.style === null}>
+          {t("all")}
+        </Option>
+        {artStyles.map((s) => (
+          <Option key={s} href={href({ style: s })} active={filters.style === s}>
+            {c(`styles.${s}`)}
+          </Option>
+        ))}
+        <Option href={href({ style: "NONE" })} active={filters.style === "NONE"}>
+          {t("styleNone")}
+        </Option>
       </FilterSection>
 
       {hasFilters && (

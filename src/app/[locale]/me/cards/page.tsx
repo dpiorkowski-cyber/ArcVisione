@@ -54,7 +54,11 @@ async function MyCards({ searchParams }: Pick<PageProps<"/[locale]/me/cards">, "
   // w panelu wszystkie kategorie (autor widzi własne karty każdej kategorii).
   const filters = parseCardFilters(await searchParams);
   const items = await listMyCards(viewer, filters);
-  const filtered = filters.ratings !== null || filters.style !== null || filters.size !== null;
+  const filtered =
+    filters.ratings !== null ||
+    filters.style !== null ||
+    filters.size !== null ||
+    filters.language !== null;
   return (
     <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
       <FilterPanel

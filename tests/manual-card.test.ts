@@ -75,6 +75,7 @@ describe("POST /api/cards", () => {
       rating: "SAFE",
       artStyle: "ANIME",
       cardSize: "SMALL",
+      language: "Polish",
     });
     expect(res.status).toBe(201);
     const card = await row(((await res.json()) as { id: string }).id);
@@ -83,6 +84,7 @@ describe("POST /api/cards", () => {
       rating: "SAFE",
       artStyle: "ANIME",
       cardSize: "SMALL",
+      language: "Polish",
       sourceRecipe: "manual",
       ownerId: null,
     });

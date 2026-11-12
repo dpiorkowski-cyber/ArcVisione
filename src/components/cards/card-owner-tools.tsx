@@ -18,6 +18,11 @@ import {
 } from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
 import { parseTagField } from "@/lib/cards/tags";
+import {
+  recipeLanguages,
+  recipeLanguageSchema,
+  type RecipeLanguage,
+} from "@/lib/recipes/languages";
 import type { CardView } from "@/lib/cards/store";
 
 type Mode = "idle" | "edit" | "confirmDelete";
@@ -108,6 +113,7 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     visibility?: "PUBLIC" | "PRIVATE";
     rating?: CardRating;
     artStyle?: ArtStyle | null;
+    language?: RecipeLanguage | null;
   }) {
     const ok = await call(`/api/cards/${card.id}`, {
       method: "PATCH",
@@ -227,6 +233,27 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               {artStyles.map((s) => (
                 <option key={s} value={s}>
                   {c(`styles.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${ids}-language`}>{t("language")}</Label>
+            <select
+              id={`${ids}-language`}
+              value={card.language ?? ""}
+              disabled={busy}
+              onChange={(e) =>
+                void changeSettings({
+                  language: recipeLanguageSchema.safeParse(e.target.value).data ?? null,
+                })
+              }
+              className={selectClass}
+            >
+              <option value="">{t("languageNone")}</option>
+              {recipeLanguages.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
                 </option>
               ))}
             </select>

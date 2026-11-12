@@ -11,6 +11,7 @@ import {
   type CardSize,
 } from "./rating";
 import { filtersWhere, type CardFilters } from "./filters";
+import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CardFields } from "./schema";
 
 /**
@@ -89,6 +90,8 @@ export interface CardView {
   rating: CardRating;
   artStyle: ArtStyle | null;
   cardSize: CardSize;
+  /** Język treści karty albo null (nie określono). */
+  language: RecipeLanguage | null;
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
   /** Co oglądający może zmienić poza treścią (visibility.ts: cardSettingsPermissions). */
@@ -96,11 +99,17 @@ export interface CardView {
 }
 
 /** Kategorie z bazy (String) po walidacji; nieznana ocena = NSFW (bezpieczniej). */
-function cardCategories(row: { rating: string; artStyle: string | null; cardSize: string }) {
+function cardCategories(row: {
+  rating: string;
+  artStyle: string | null;
+  cardSize: string;
+  language: string | null;
+}) {
   return {
     rating: cardRatingSchema.catch("NSFW").parse(row.rating),
     artStyle: artStyleSchema.nullable().catch(null).parse(row.artStyle),
     cardSize: cardSizeSchema.catch("BIG").parse(row.cardSize),
+    language: recipeLanguageSchema.nullable().catch(null).parse(row.language),
   };
 }
 
@@ -160,6 +169,7 @@ interface NewCardSource {
   owner: NewCardOwner;
   artStyle?: ArtStyle | null;
   cardSize?: CardSize;
+  language?: RecipeLanguage | null;
 }
 
 export interface SaveSessionCard extends NewCardSource {
@@ -196,6 +206,7 @@ function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date)
     forkedFromId: source.forkedFromId ?? null,
     artStyle: source.artStyle ?? null,
     cardSize: source.cardSize ?? "BIG",
+    language: source.language ?? null,
     createdAt: now,
     tags: tagsCreate(fields.tags),
   } satisfies Prisma.CardUncheckedCreateInput;
@@ -253,14 +264,17 @@ export async function saveSessionToCard(
  * Kategoria, rozmiar i styl karty źródłowej niezależnie od widoczności (fork dziedziczy
  * kategorię i styl; rozmiar - gdy recipe nie ma własnego). Brak karty = SAFE / BIG.
  */
-export async function sourceCardFacts(
-  id: string,
-): Promise<{ rating: CardRating; artStyle: ArtStyle | null; cardSize: CardSize }> {
+export async function sourceCardFacts(id: string): Promise<{
+  rating: CardRating;
+  artStyle: ArtStyle | null;
+  cardSize: CardSize;
+  language: RecipeLanguage | null;
+}> {
   const row = await db.card.findUnique({
     where: { id },
-    select: { rating: true, artStyle: true, cardSize: true },
+    select: { rating: true, artStyle: true, cardSize: true, language: true },
   });
-  return cardCategories(row ?? { rating: "SAFE", artStyle: null, cardSize: "BIG" });
+  return cardCategories(row ?? { rating: "SAFE", artStyle: null, cardSize: "BIG", language: null });
 }
 
 export async function getVisibleCard(
@@ -305,6 +319,8 @@ export interface CardSettings {
   rating?: CardRating;
   /** null = usunięcie stylu. */
   artStyle?: ArtStyle | null;
+  /** null = nie określono. */
+  language?: RecipeLanguage | null;
 }
 
 /** Zmiana widoczności / kategorii / stylu. Uprawnienia sprawdza wywołujący (cardSettingsPermissions). */
@@ -315,6 +331,7 @@ export async function updateCardSettings(id: string, settings: CardSettings): Pr
       ...(settings.visibility ? { visibility: settings.visibility } : {}),
       ...(settings.rating ? { rating: settings.rating } : {}),
       ...(settings.artStyle !== undefined ? { artStyle: settings.artStyle } : {}),
+      ...(settings.language !== undefined ? { language: settings.language } : {}),
     },
   });
 }
@@ -382,6 +399,8 @@ export interface GalleryItem {
   rating: CardRating;
   artStyle: ArtStyle | null;
   cardSize: CardSize;
+  /** Język treści karty albo null (nie określono). */
+  language: RecipeLanguage | null;
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
 }

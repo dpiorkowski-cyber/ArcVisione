@@ -301,7 +301,9 @@
     "styleNone": "Not set",
     "size": "Card size",
     "all": "All",
-    "clear": "Clear filters"
+    "clear": "Clear filters",
+    "language": "Card language",
+    "languageNone": "Not set"
   },
   "CardPage": {
     "back": "Gallery",
@@ -350,7 +352,9 @@
     "saveRating": "Save category {rating}",
     "compress": "Slim down the card",
     "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged.",
-    "guestAuthor": "guest"
+    "guestAuthor": "guest",
+    "language": "Card language",
+    "languageNone": "not set"
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -522,6 +526,8 @@
       "import_invalid": "Could not read the card from the file.",
       "generic": "Could not save the card. Please try again.",
       "rating_not_allowed": "You are not allowed to use the selected card category."
-    }
+    },
+    "language": "Card language",
+    "languageNone": "not set"
   }
 }

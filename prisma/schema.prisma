@@ -124,6 +124,7 @@ model Card {
   rating          String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
   artStyle        String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
   cardSize        String    @default("BIG") // BIG | SMALL
+  language        String? // język treści karty: Polish | English (src/lib/recipes/languages.ts)
   imageKey        String?
   tokenEstimate   Int?
   version         Int       @default(1)

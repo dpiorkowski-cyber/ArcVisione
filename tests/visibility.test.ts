@@ -154,7 +154,13 @@ describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () 
     expect(await popularTags(anonymous, undefined, 1000)).not.toContain(nsfwOnlyTag);
     expect(await popularTags(adultUser, undefined, 1000)).toContain(nsfwOnlyTag);
     // Filtr panelu: przy wybranym tylko Safe tag kart NSFW znika z propozycji.
-    const safeOnly = { ratings: ["SAFE" as const], style: null, size: null, reveal: false };
+    const safeOnly = {
+      ratings: ["SAFE" as const],
+      style: null,
+      size: null,
+      language: null,
+      reveal: false,
+    };
     expect(await popularTags(adultUser, safeOnly, 1000)).not.toContain(nsfwOnlyTag);
   });
 });

@@ -301,7 +301,9 @@
     "styleNone": "Nie określono",
     "size": "Rozmiar karty",
     "all": "Wszystkie",
-    "clear": "Wyczyść filtry"
+    "clear": "Wyczyść filtry",
+    "language": "Język karty",
+    "languageNone": "Nie określono"
   },
   "CardPage": {
     "back": "Galeria",
@@ -350,7 +352,9 @@
     "saveRating": "Zapisz kategorię {rating}",
     "compress": "Odchudź kartę",
     "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian.",
-    "guestAuthor": "gość"
+    "guestAuthor": "gość",
+    "language": "Język karty",
+    "languageNone": "nie określono"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -522,6 +526,8 @@
       "import_invalid": "Nie udało się odczytać karty z pliku.",
       "generic": "Nie udało się zapisać karty. Spróbuj ponownie.",
       "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
-    }
+    },
+    "language": "Język karty",
+    "languageNone": "nie określono"
   }
 }

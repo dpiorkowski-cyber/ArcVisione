@@ -8,20 +8,39 @@ import { db } from "@/lib/db";
 // Panel filtrów (Faza 4.1, krok 7): parametry z adresu i to, że filtr tylko zawęża wyniki.
 
 describe("parseCardFilters", () => {
-  it("odczytuje kategorie, styl, rozmiar i reveal; śmieci ignoruje", () => {
+  it("odczytuje kategorie, styl, rozmiar, język i reveal; śmieci ignoruje", () => {
     expect(
-      parseCardFilters({ rating: "nsfw,SAFE,bogus", style: "anime", size: "small", reveal: "1" }),
-    ).toEqual({ ratings: ["SAFE", "NSFW"], style: "ANIME", size: "SMALL", reveal: true });
+      parseCardFilters({
+        rating: "nsfw,SAFE,bogus",
+        style: "anime",
+        size: "small",
+        lang: "Polish",
+        reveal: "1",
+      }),
+    ).toEqual({
+      ratings: ["SAFE", "NSFW"],
+      style: "ANIME",
+      size: "SMALL",
+      language: "Polish",
+      reveal: true,
+    });
     expect(
-      parseCardFilters({ rating: "x", style: "watercolor", size: "huge", reveal: "yes" }),
-    ).toEqual({ ratings: null, style: null, size: null, reveal: false });
+      parseCardFilters({
+        rating: "x",
+        style: "watercolor",
+        size: "huge",
+        lang: "Klingon",
+        reveal: "yes",
+      }),
+    ).toEqual({ ratings: null, style: null, size: null, language: null, reveal: false });
     expect(parseCardFilters({ style: ["none", "anime"] }).style).toBe("NONE");
+    expect(parseCardFilters({ lang: "none" }).language).toBe("NONE");
   });
 
   it("filtersQuery pomija puste wartości", () => {
-    expect(filtersQuery({ ratings: null, style: null, size: "BIG", reveal: false })).toEqual({
-      size: "BIG",
-    });
+    expect(
+      filtersQuery({ ratings: null, style: null, size: "BIG", language: "English", reveal: false }),
+    ).toEqual({ size: "BIG", lang: "English" });
   });
 });
 
@@ -70,13 +89,19 @@ describe("filtry w galerii i Moich kartach", () => {
       });
       ids[key] = row.id;
     };
-    await card("safeanime", { rating: "SAFE", artStyle: "ANIME" });
-    await card("safesmall", { rating: "SAFE", cardSize: "SMALL" });
+    await card("safeanime", { rating: "SAFE", artStyle: "ANIME", language: "Polish" });
+    await card("safesmall", { rating: "SAFE", cardSize: "SMALL", language: "English" });
     await card("nsfwanime", { rating: "NSFW", artStyle: "ANIME" });
   });
 
   const gallery = async (viewer: Viewer, sp: Record<string, string>) =>
     (await listGallery(viewer, { q: run, filters: parseCardFilters(sp) })).items.map((i) => i.id);
+
+  it("język karty zawęża wyniki; NONE = bez języka", async () => {
+    expect(await gallery(owner, { lang: "Polish" })).toEqual([ids.safeanime]);
+    expect(await gallery(owner, { lang: "English" })).toEqual([ids.safesmall]);
+    expect(await gallery(owner, { lang: "NONE" })).toEqual([ids.nsfwanime]);
+  });
 
   it("styl i rozmiar zawężają wyniki", async () => {
     expect(await gallery(owner, { style: "ANIME" })).toEqual(

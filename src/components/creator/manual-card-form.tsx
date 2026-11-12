@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import {
@@ -24,6 +24,11 @@ import {
 } from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
 import { parseTagField } from "@/lib/cards/tags";
+import {
+  recipeLanguages,
+  recipeLanguageSchema,
+  type RecipeLanguage,
+} from "@/lib/recipes/languages";
 
 // Ręczny kreator bez czatu (Faza 4.1, krok 8): pola wpisane z notatek albo wczytane z gotowej
 // karty SillyTavern (PNG/JSON), obraz z pliku albo wklejony ze schowka (Ctrl+V).
@@ -76,6 +81,7 @@ interface Props {
 export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const t = useTranslations("ManualCard");
   const c = useTranslations("Categories");
+  const locale = useLocale();
   const router = useRouter();
   const ids = useId();
 
@@ -90,6 +96,9 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const [artStyle, setArtStyle] = useState<ArtStyle | null>(null);
   const [cardSize, setCardSize] = useState<CardSize>("BIG");
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+  // Domyślnie język interfejsu (pl -> Polish); można zmienić albo ustawić „nie określono”.
+  const defaultLanguage: RecipeLanguage = locale === "en" ? "English" : "Polish";
+  const [language, setLanguage] = useState<RecipeLanguage | null>(defaultLanguage);
   const [busy, setBusy] = useState<"import" | "save" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
   const [imported, setImported] = useState<string | null>(null);
@@ -167,6 +176,7 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
     setArtStyle(null);
     setCardSize("BIG");
     setVisibility("PUBLIC");
+    setLanguage(defaultLanguage);
     setImported(null);
     setError(null);
     setBusy(null);
@@ -190,6 +200,7 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           rating,
           artStyle,
           cardSize,
+          language,
         }),
       );
       if (image) form.set("image", image);
@@ -212,6 +223,105 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5">
+      {/* Ustawienia karty i zapis na samej górze (decyzja autora). */}
+      <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-rating`}>{t("rating")}</Label>
+            <select
+              id={`${ids}-rating`}
+              value={rating}
+              onChange={(e) => setRating(cardRatings.find((r) => r === e.target.value) ?? "SAFE")}
+              className={`${selectClass} ${ratingText[rating]}`}
+            >
+              {cardRatings.map((r) => (
+                <option key={r} value={r}>
+                  {c(`ratings.${r}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-language`}>{t("language")}</Label>
+            <select
+              id={`${ids}-language`}
+              value={language ?? ""}
+              onChange={(e) =>
+                setLanguage(recipeLanguageSchema.safeParse(e.target.value).data ?? null)
+              }
+              className={selectClass}
+            >
+              <option value="">{t("languageNone")}</option>
+              {recipeLanguages.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-size`}>{t("size")}</Label>
+            <select
+              id={`${ids}-size`}
+              value={cardSize}
+              onChange={(e) => setCardSize(e.target.value === "SMALL" ? "SMALL" : "BIG")}
+              className={selectClass}
+            >
+              {cardSizes.map((s) => (
+                <option key={s} value={s}>
+                  {c(`sizes.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-style`}>{t("artStyle")}</Label>
+            <select
+              id={`${ids}-style`}
+              value={artStyle ?? ""}
+              onChange={(e) => setArtStyle(artStyleSchema.safeParse(e.target.value).data ?? null)}
+              className={selectClass}
+            >
+              <option value="">{t("artStyleNone")}</option>
+              {artStyles.map((s) => (
+                <option key={s} value={s}>
+                  {c(`styles.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {ownerKind === "user" && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
+              <select
+                id={`${ids}-visibility`}
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
+                className={selectClass}
+              >
+                <option value="PUBLIC">{t("visibilityPublic")}</option>
+                <option value="PRIVATE">{t("visibilityPrivate")}</option>
+              </select>
+            </div>
+          )}
+        </div>
+        {ownerKind === "guest" && <p className="text-xs text-muted-foreground">{t("guestHint")}</p>}
+        <RatingPermissionNotice
+          rating={rating}
+          maxRating={maxRating}
+          guest={ownerKind === "guest"}
+        />
+        {rating === "NSFW" && allowed && <NsfwWarning />}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {t(`errors.${error}`)}
+          </p>
+        )}
+        <Button type="submit" disabled={!canSave} className="self-start">
+          {busy === "save" ? t("saving") : t("save")}
+        </Button>
+      </div>
+
       <div className="flex flex-col gap-2 rounded-xl border p-3">
         <Label htmlFor={`${ids}-import`}>{t("import")}</Label>
         <input
@@ -320,82 +430,6 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
         </div>
       </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-rating`}>{t("rating")}</Label>
-          <select
-            id={`${ids}-rating`}
-            value={rating}
-            onChange={(e) => setRating(cardRatings.find((r) => r === e.target.value) ?? "SAFE")}
-            className={`${selectClass} ${ratingText[rating]}`}
-          >
-            {cardRatings.map((r) => (
-              <option key={r} value={r}>
-                {c(`ratings.${r}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-style`}>{t("artStyle")}</Label>
-          <select
-            id={`${ids}-style`}
-            value={artStyle ?? ""}
-            onChange={(e) => setArtStyle(artStyleSchema.safeParse(e.target.value).data ?? null)}
-            className={selectClass}
-          >
-            <option value="">{t("artStyleNone")}</option>
-            {artStyles.map((s) => (
-              <option key={s} value={s}>
-                {c(`styles.${s}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-size`}>{t("size")}</Label>
-          <select
-            id={`${ids}-size`}
-            value={cardSize}
-            onChange={(e) => setCardSize(e.target.value === "SMALL" ? "SMALL" : "BIG")}
-            className={selectClass}
-          >
-            {cardSizes.map((s) => (
-              <option key={s} value={s}>
-                {c(`sizes.${s}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {ownerKind === "user" && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${ids}-visibility`}>{t("visibility")}</Label>
-            <select
-              id={`${ids}-visibility`}
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC")}
-              className={selectClass}
-            >
-              <option value="PUBLIC">{t("visibilityPublic")}</option>
-              <option value="PRIVATE">{t("visibilityPrivate")}</option>
-            </select>
-          </div>
-        )}
-      </div>
-      {ownerKind === "guest" && <p className="text-xs text-muted-foreground">{t("guestHint")}</p>}
-      <RatingPermissionNotice rating={rating} maxRating={maxRating} guest={ownerKind === "guest"} />
-      {rating === "NSFW" && allowed && <NsfwWarning />}
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${error}`)}
-        </p>
-      )}
-
-      <Button type="submit" disabled={!canSave} className="self-start">
-        {busy === "save" ? t("saving") : t("save")}
-      </Button>
     </form>
   );
 }

@@ -6,6 +6,7 @@ import {
   ratingAllowed,
 } from "@/lib/cards/rating";
 import { storedFieldsSchema } from "@/lib/cards/schema";
+import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { cardVisibilitySchema, createCard } from "@/lib/cards/store";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
@@ -28,6 +29,7 @@ const bodySchema = z.object({
   rating: cardRatingSchema.default("SAFE"),
   artStyle: artStyleSchema.nullable().default(null),
   cardSize: cardSizeSchema.default("BIG"),
+  language: recipeLanguageSchema.nullable().default(null),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -48,7 +50,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, source, visibility, rating, artStyle, cardSize } = parsed.data;
+  const { card, source, visibility, rating, artStyle, cardSize, language } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
   const image = form.get("image");
@@ -87,6 +89,7 @@ export async function POST(request: Request): Promise<Response> {
       recipeVersion: null,
       artStyle,
       cardSize,
+      language,
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }

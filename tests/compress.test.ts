@@ -194,7 +194,13 @@ describe("Small Card (minimal)", () => {
     const card = await db.card.findUniqueOrThrow({
       where: { id: ((await res.json()) as { id: string }).id },
     });
-    expect(card).toMatchObject({ cardSize: "SMALL", sourceRecipe: "minimal", name: "Vesna Kral" });
+    // Język karty z card_language sesji (domyślnie English z recipe).
+    expect(card).toMatchObject({
+      cardSize: "SMALL",
+      sourceRecipe: "minimal",
+      name: "Vesna Kral",
+      language: "English",
+    });
   });
 });
 

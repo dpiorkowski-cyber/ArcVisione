@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { maxRating, ratingAllowed } from "@/lib/cards/rating";
+import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { recipeCardSize } from "@/lib/recipes/schema";
 import {
   sourceCardFacts,
@@ -92,6 +93,11 @@ export async function POST(
       recipeVersion: session.recipeVersion,
       forkedFromId: sourceId,
       cardSize: recipeCardSize(session.recipeKey) ?? source?.cardSize ?? "BIG",
+      // Język karty = język treści z formularza startowego (card_language), inaczej źródła.
+      language:
+        recipeLanguageSchema.safeParse(session.params.card_language).data ??
+        source?.language ??
+        null,
       artStyle: source?.artStyle ?? null,
       owner:
         owner.kind === "guest"

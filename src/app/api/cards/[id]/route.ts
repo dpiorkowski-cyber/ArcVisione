@@ -8,6 +8,7 @@ import {
   updateCardSettings,
 } from "@/lib/cards/store";
 import { storedFieldsSchema } from "@/lib/cards/schema";
+import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { getViewer } from "@/lib/viewer";
 
@@ -15,7 +16,7 @@ import { getViewer } from "@/lib/viewer";
 // gość tylko z tej samej przeglądarki i przed upływem guestEditUntil.
 // Widoczność i kategoria: cardSettingsPermissions (zalogowany autor w granicach swoich
 // uprawnień / admin). Kategoria ponad uprawnienia = 403 rating_not_allowed.
-// Styl grafiki: każdy, kto może edytować kartę.
+// Styl grafiki i język: każdy, kto może edytować kartę.
 
 const bodySchema = z
   .object({
@@ -23,8 +24,12 @@ const bodySchema = z
     visibility: cardVisibilitySchema.optional(),
     rating: cardRatingSchema.optional(),
     artStyle: artStyleSchema.nullable().optional(),
+    language: recipeLanguageSchema.nullable().optional(),
   })
-  .refine((b) => b.card || b.visibility || b.rating || b.artStyle !== undefined);
+  .refine(
+    (b) =>
+      b.card || b.visibility || b.rating || b.artStyle !== undefined || b.language !== undefined,
+  );
 
 export async function PATCH(
   request: Request,
@@ -39,7 +44,7 @@ export async function PATCH(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card: fields, visibility, rating, artStyle } = parsed.data;
+  const { card: fields, visibility, rating, artStyle, language } = parsed.data;
   if (fields && (!fields.name.trim() || !fields.description.trim())) {
     return apiError("invalid_input", 400);
   }
@@ -51,8 +56,8 @@ export async function PATCH(
   }
 
   if (fields) await updateCard(id, fields);
-  if (visibility || rating || artStyle !== undefined) {
-    await updateCardSettings(id, { visibility, rating, artStyle });
+  if (visibility || rating || artStyle !== undefined || language !== undefined) {
+    await updateCardSettings(id, { visibility, rating, artStyle, language });
   }
   return new Response(null, { status: 204 });
 }
