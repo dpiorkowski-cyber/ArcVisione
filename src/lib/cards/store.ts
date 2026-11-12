@@ -2,6 +2,16 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { estimateTokens } from "@/lib/llm/tokens";
+import {
+  artStyleSchema,
+  cardRatingSchema,
+  cardSizeSchema,
+  type ArtStyle,
+  type CardRating,
+  type CardSize,
+} from "./rating";
+import { filtersWhere, type CardFilters } from "./filters";
+import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CardFields } from "./schema";
 
 /**
@@ -77,17 +87,36 @@ export interface CardView {
   canEdit: boolean;
   isAuthor: boolean;
   visibility: CardVisibility;
-  nsfw: boolean;
+  rating: CardRating;
+  artStyle: ArtStyle | null;
+  cardSize: CardSize;
+  /** Język treści karty albo null (nie określono). */
+  language: RecipeLanguage | null;
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
   /** Co oglądający może zmienić poza treścią (visibility.ts: cardSettingsPermissions). */
-  canChange: { visibility: boolean; nsfw: boolean };
+  canChange: { visibility: boolean; rating: CardRating[] };
+}
+
+/** Kategorie z bazy (String) po walidacji; nieznana ocena = NSFW (bezpieczniej). */
+function cardCategories(row: {
+  rating: string;
+  artStyle: string | null;
+  cardSize: string;
+  language: string | null;
+}) {
+  return {
+    rating: cardRatingSchema.catch("NSFW").parse(row.rating),
+    artStyle: artStyleSchema.nullable().catch(null).parse(row.artStyle),
+    cardSize: cardSizeSchema.catch("BIG").parse(row.cardSize),
+    language: recipeLanguageSchema.nullable().catch(null).parse(row.language),
+  };
 }
 
 function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
   return {
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
-    nsfw: row.nsfw,
+    ...cardCategories(row),
     ownerName: row.owner?.username ?? null,
     canChange: cardSettingsPermissions(viewer, row, now),
     id: row.id,
@@ -117,7 +146,7 @@ export interface SaveFromSession {
   editHours: number;
 }
 
-/** Zapisuje kartę gościa z sesji kreatora (zawsze PUBLIC, bez NSFW) i zamyka sesję. */
+/** Zapisuje kartę gościa z sesji kreatora (zawsze PUBLIC i SAFE) i zamyka sesję. */
 export function saveGuestCard(
   source: SaveFromSession,
   fields: StoredCardFields,
@@ -127,28 +156,32 @@ export function saveGuestCard(
   return saveSessionCard({ ...rest, owner: { kind: "guest", guestId, editHours } }, fields, now);
 }
 
-export interface SaveSessionCard {
-  sessionId: string;
+export type NewCardOwner =
+  | { kind: "guest"; guestId: string; editHours: number }
+  | { kind: "user"; userId: string; visibility: CardVisibility; rating: CardRating };
+
+interface NewCardSource {
   imageKey: string | null;
+  /** Recipe kreatora albo „manual” / „import” (karta bez czatu). */
   recipeKey: string;
-  recipeVersion: string;
-  /** First Message Builder na cudzej karcie: nowa karta jako fork. */
+  recipeVersion: string | null;
   forkedFromId?: string | null;
-  owner:
-    | { kind: "guest"; guestId: string; editHours: number }
-    | { kind: "user"; userId: string; visibility: CardVisibility; nsfw: boolean };
+  owner: NewCardOwner;
+  artStyle?: ArtStyle | null;
+  cardSize?: CardSize;
+  language?: RecipeLanguage | null;
+}
+
+export interface SaveSessionCard extends NewCardSource {
+  sessionId: string;
+  recipeVersion: string;
 }
 
 /**
- * Zapisuje kartę z sesji kreatora i zamyka sesję.
- * Gość: zawsze PUBLIC i nsfw=false (wymuszone tutaj), edycja przez `editHours`.
- * Zalogowany: PUBLIC albo PRIVATE; flaga NSFW z sesji (`nsfw: on` przy włączonym 18+).
+ * Dane nowej karty. Gość: zawsze PUBLIC i SAFE (wymuszone tutaj), edycja przez `editHours`.
+ * Zalogowany: PUBLIC albo PRIVATE; kategorię ustala (i przycina do uprawnień) wywołujący.
  */
-export async function saveSessionCard(
-  source: SaveSessionCard,
-  fields: StoredCardFields,
-  now = new Date(),
-): Promise<string> {
+function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date) {
   const { owner } = source;
   const ownership =
     owner.kind === "guest"
@@ -156,26 +189,51 @@ export async function saveSessionCard(
           guestId: owner.guestId,
           guestEditUntil: new Date(now.getTime() + owner.editHours * 3_600_000),
           visibility: "PUBLIC",
-          nsfw: false,
+          rating: "SAFE",
         }
-      : { ownerId: owner.userId, visibility: owner.visibility, nsfw: owner.nsfw };
+      : { ownerId: owner.userId, visibility: owner.visibility, rating: owner.rating };
+  return {
+    ...ownership,
+    name: fields.name.trim(),
+    searchName: searchable(fields.name),
+    description: fields.description.trim(),
+    firstMessage: fields.firstMessage.trim(),
+    imagePrompt: imagePromptValue(fields) ?? null,
+    imageKey: source.imageKey,
+    tokenEstimate: estimateTokens(fields.description),
+    sourceRecipe: source.recipeKey,
+    sourceRecipeVer: source.recipeVersion,
+    forkedFromId: source.forkedFromId ?? null,
+    artStyle: source.artStyle ?? null,
+    cardSize: source.cardSize ?? "BIG",
+    language: source.language ?? null,
+    createdAt: now,
+    tags: tagsCreate(fields.tags),
+  } satisfies Prisma.CardUncheckedCreateInput;
+}
+
+/** Karta bez sesji kreatora: ręczny kreator albo import gotowej karty z SillyTavern. */
+export async function createCard(
+  source: NewCardSource,
+  fields: StoredCardFields,
+  now = new Date(),
+): Promise<string> {
+  const card = await db.card.create({
+    data: newCardData(source, fields, now),
+    select: { id: true },
+  });
+  return card.id;
+}
+
+/** Zapisuje kartę z sesji kreatora i zamyka sesję (reguły jak w `newCardData`). */
+export async function saveSessionCard(
+  source: SaveSessionCard,
+  fields: StoredCardFields,
+  now = new Date(),
+): Promise<string> {
   return db.$transaction(async (tx) => {
     const card = await tx.card.create({
-      data: {
-        ...ownership,
-        name: fields.name.trim(),
-        searchName: searchable(fields.name),
-        description: fields.description.trim(),
-        firstMessage: fields.firstMessage.trim(),
-        imagePrompt: imagePromptValue(fields) ?? null,
-        imageKey: source.imageKey,
-        tokenEstimate: estimateTokens(fields.description),
-        sourceRecipe: source.recipeKey,
-        sourceRecipeVer: source.recipeVersion,
-        forkedFromId: source.forkedFromId ?? null,
-        createdAt: now,
-        tags: tagsCreate(fields.tags),
-      },
+      data: newCardData(source, fields, now),
       select: { id: true },
     });
     await tx.creatorSession.update({
@@ -202,10 +260,21 @@ export async function saveSessionToCard(
   });
 }
 
-/** Flaga NSFW karty niezależnie od widoczności (fork dziedziczy NSFW źródła). */
-export async function cardIsNsfw(id: string): Promise<boolean> {
-  const row = await db.card.findUnique({ where: { id }, select: { nsfw: true } });
-  return row?.nsfw ?? false;
+/**
+ * Kategoria, rozmiar i styl karty źródłowej niezależnie od widoczności (fork dziedziczy
+ * kategorię i styl; rozmiar - gdy recipe nie ma własnego). Brak karty = SAFE / BIG.
+ */
+export async function sourceCardFacts(id: string): Promise<{
+  rating: CardRating;
+  artStyle: ArtStyle | null;
+  cardSize: CardSize;
+  language: RecipeLanguage | null;
+}> {
+  const row = await db.card.findUnique({
+    where: { id },
+    select: { rating: true, artStyle: true, cardSize: true, language: true },
+  });
+  return cardCategories(row ?? { rating: "SAFE", artStyle: null, cardSize: "BIG", language: null });
 }
 
 export async function getVisibleCard(
@@ -247,16 +316,22 @@ export async function updateCard(id: string, fields: StoredCardFields): Promise<
 
 export interface CardSettings {
   visibility?: CardVisibility;
-  nsfw?: boolean;
+  rating?: CardRating;
+  /** null = usunięcie stylu. */
+  artStyle?: ArtStyle | null;
+  /** null = nie określono. */
+  language?: RecipeLanguage | null;
 }
 
-/** Zmiana widoczności / flagi NSFW. Uprawnienia sprawdza wywołujący (cardSettingsPermissions). */
+/** Zmiana widoczności / kategorii / stylu. Uprawnienia sprawdza wywołujący (cardSettingsPermissions). */
 export async function updateCardSettings(id: string, settings: CardSettings): Promise<void> {
   await db.card.update({
     where: { id },
     data: {
       ...(settings.visibility ? { visibility: settings.visibility } : {}),
-      ...(settings.nsfw !== undefined ? { nsfw: settings.nsfw } : {}),
+      ...(settings.rating ? { rating: settings.rating } : {}),
+      ...(settings.artStyle !== undefined ? { artStyle: settings.artStyle } : {}),
+      ...(settings.language !== undefined ? { language: settings.language } : {}),
     },
   });
 }
@@ -296,8 +371,21 @@ export async function imageVisibleTo(viewer: Viewer, imageKey: string): Promise<
 
 export interface GalleryQuery {
   q?: string;
+  /** Tag z listy proponowanych (link). */
   tag?: string;
+  /** Tagi wpisane ręcznie (pole „Tagi”): karta musi mieć wszystkie. */
+  tags?: readonly string[];
   page?: number;
+  /** Panel filtrów: tylko zawęża warunek z galleryCardsWhere. */
+  filters?: CardFilters;
+}
+
+/** Tag z linku i tagi z pola „Tagi” razem: małe litery, bez duplikatów, maks. 10. */
+function queryTags(query: Pick<GalleryQuery, "tag" | "tags">): string[] {
+  const all = [query.tag ?? "", ...(query.tags ?? [])]
+    .map((t) => t.trim().toLowerCase().slice(0, 40))
+    .filter(Boolean);
+  return [...new Set(all)].slice(0, 10);
 }
 
 export interface GalleryItem {
@@ -308,7 +396,13 @@ export interface GalleryItem {
   createdAt: string;
   isAuthor: boolean;
   visibility: CardVisibility;
-  nsfw: boolean;
+  rating: CardRating;
+  artStyle: ArtStyle | null;
+  cardSize: CardSize;
+  /** Język treści karty albo null (nie określono). */
+  language: RecipeLanguage | null;
+  /** Nazwa autora (konto) albo null dla karty gościa. */
+  ownerName: string | null;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
@@ -320,18 +414,19 @@ function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
     createdAt: row.createdAt.toISOString(),
     isAuthor: isAuthor(viewer, row),
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
-    nsfw: row.nsfw,
+    ...cardCategories(row),
+    ownerName: row.owner?.username ?? null,
   };
 }
 
 export async function listGallery(viewer: Viewer, query: GalleryQuery) {
   const q = query.q?.trim().toLowerCase().slice(0, 100);
-  const tag = query.tag?.trim().toLowerCase().slice(0, 40);
   const where: Prisma.CardWhereInput = {
     AND: [
       galleryCardsWhere(viewer),
       ...(q ? [{ searchName: { contains: q } }] : []),
-      ...(tag ? [{ tags: { some: { tag: { name: tag } } } }] : []),
+      ...queryTags(query).map((name) => ({ tags: { some: { tag: { name } } } })),
+      ...(query.filters ? filtersWhere(query.filters) : []),
     ],
   };
   const total = await db.card.count({ where });
@@ -348,11 +443,21 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
   return { items, total, page, pageCount };
 }
 
-/** "Moje karty": aktywne karty zalogowanego użytkownika (publiczne, prywatne, NSFW). */
-export async function listMyCards(viewer: Viewer, take = 200): Promise<GalleryItem[]> {
+/** "Moje karty": aktywne karty zalogowanego użytkownika (publiczne, prywatne, każdej kategorii). */
+export async function listMyCards(
+  viewer: Viewer,
+  filters?: CardFilters,
+  take = 200,
+): Promise<GalleryItem[]> {
   if (viewer.kind !== "user") return [];
   const rows = await db.card.findMany({
-    where: { AND: [visibleCardsWhere(viewer), { ownerId: viewer.userId }] },
+    where: {
+      AND: [
+        visibleCardsWhere(viewer),
+        { ownerId: viewer.userId },
+        ...(filters ? filtersWhere(filters) : []),
+      ],
+    },
     include: cardInclude,
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take,
@@ -361,9 +466,20 @@ export async function listMyCards(viewer: Viewer, take = 200): Promise<GalleryIt
 }
 
 /** Najczęstsze tagi wśród kart widocznych w galerii. */
-export async function popularTags(viewer: Viewer, take = 20): Promise<string[]> {
+/**
+ * Najczęstsze tagi wśród kart widocznych w galerii I pasujących do filtrów panelu
+ * (np. przy filtrze tylko Safe nie pokazujemy tagów, które mają wyłącznie karty NSFW).
+ */
+export async function popularTags(
+  viewer: Viewer,
+  filters?: CardFilters,
+  take = 20,
+): Promise<string[]> {
+  const card: Prisma.CardWhereInput = {
+    AND: [galleryCardsWhere(viewer), ...(filters ? filtersWhere(filters) : [])],
+  };
   const tags = await db.tag.findMany({
-    where: { cards: { some: { card: galleryCardsWhere(viewer) } } },
+    where: { cards: { some: { card } } },
     orderBy: [{ cards: { _count: "desc" } }, { name: "asc" }],
     take,
     select: { name: true },

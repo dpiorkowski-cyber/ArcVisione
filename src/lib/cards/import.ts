@@ -15,8 +15,11 @@ const fieldsSchema = z.object({
   first_mes: text,
   tags: z.array(z.unknown()).catch([]),
 });
+// V2 i V3 (SillyTavern) trzymają pola w `data`; V1 na najwyższym poziomie.
 const cardJsonSchema = z.union([
-  z.object({ spec: z.literal("chara_card_v2"), data: fieldsSchema }).transform((c) => c.data),
+  z
+    .object({ spec: z.enum(["chara_card_v2", "chara_card_v3"]), data: fieldsSchema })
+    .transform((c) => c.data),
   fieldsSchema,
 ]);
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { extractName } from "@/lib/cards/parser";
+import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
 import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -28,7 +29,9 @@ const paramsSchema = z.record(z.string(), z.string());
 const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   builder: "full",
   quick: "quick",
+  minimal: "small",
   "first-message": "first-message",
+  compressor: "compress",
 };
 
 export interface LoadedSession {
@@ -38,24 +41,41 @@ export interface LoadedSession {
   params: Record<string, string>;
   messages: StoredMessage[];
   draft: CardDraft;
-  /** Sesja z `nsfw: on`, a właściciel nadal ma włączone 18+ (dla gościa zawsze false). */
-  nsfw: boolean;
+  /**
+   * Kategoria sesji (= kategoria zapisanej karty): parametr `nsfw` (off / limited / on)
+   * przycięty do bieżących uprawnień właściciela i dostawcy modelu. Gość: zawsze SAFE.
+   */
+  rating: CardRating;
+  /** Kategoria wybrana na starcie sesji (przed przycięciem do bieżących uprawnień). */
+  requestedRating: CardRating;
+  /** Najostrzejsza kategoria, jaką właściciel może teraz zapisać (wybór przy zapisie). */
+  maxRating: CardRating;
   ownerKind: Owner["kind"];
 }
 
 /**
- * Właściciel sesji. `nsfwAllowed` = zalogowany z włączonym 18+ (ARCHITECTURE.md 5.1);
- * liczone przy każdym żądaniu, więc wyłączenie 18+ działa od razu także w trwającej sesji.
+ * Właściciel sesji. `adultAllowed` = zalogowany z włączonym +18, `nsfwAllowed` = +18 i NSFW
+ * (ARCHITECTURE.md 5.1, Faza 4.1); liczone przy każdym żądaniu, więc wyłączenie działa od razu
+ * także w trwającej sesji.
  */
 export type Owner =
-  { kind: "guest"; guestId: string } | { kind: "user"; userId: string; nsfwAllowed: boolean };
+  | { kind: "guest"; guestId: string }
+  | { kind: "user"; userId: string; adultAllowed: boolean; nsfwAllowed: boolean };
 
 export function ownerWhere(owner: Owner): { guestId: string } | { userId: string } {
   return owner.kind === "user" ? { userId: owner.userId } : { guestId: owner.guestId };
 }
 
-function nsfwAllowed(owner: Owner): boolean {
-  return owner.kind === "user" && owner.nsfwAllowed;
+/** Dostawca modelu sesji; do Fazy 5 zawsze lokalny (Lemonade). */
+const LOCAL_PROVIDER = "local";
+
+/**
+ * Najostrzejsza kategoria, jaką właściciel może tworzyć. NSFW wyłącznie na modelu lokalnym,
+ * +18 (bez dosłownych opisów) także na publicznych.
+ */
+export function ownerMaxRating(owner: Owner, providerRef = LOCAL_PROVIDER): CardRating {
+  if (owner.kind !== "user" || !owner.adultAllowed) return "SAFE";
+  return owner.nsfwAllowed && providerRef === LOCAL_PROVIDER ? "NSFW" : "ADULT";
 }
 
 /** Karta źródłowa First Message Buildera (już sprawdzona przez visibility.ts). */
@@ -63,6 +83,7 @@ export interface SourceCard {
   id: string;
   name: string;
   description: string;
+  firstMessage: string;
   tags: string[];
   imageKey: string | null;
 }
@@ -72,27 +93,34 @@ export async function createSession(
   mode: CreatorMode,
   input: Record<string, string | undefined>,
   source?: SourceCard,
+  /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
+  extra: { firstMessage?: string } = {},
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
-  // Gość i użytkownik bez 18+: nsfw wymuszone na off (niezależnie od formularza).
-  const rendered = renderRecipe(recipe, input, { nsfwAllowed: nsfwAllowed(owner) });
+  // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
+  const rendered = renderRecipe(recipe, input, { maxRating: ownerMaxRating(owner) });
   const messages: StoredMessage[] = [
     { role: "user", content: rendered.firstUserMessage, createdAt: new Date().toISOString() },
   ];
 
   // First Message Builder: wklejony Description od razu trafia do szkicu karty.
+  // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje.
+  // First Message nigdy nie jest skracany: szkic dostaje oryginał (źródła albo wklejony).
+  const compress = recipeKey === "compressor";
   const draft = emptyDraft();
   const pastedCard = rendered.params.card;
   if (pastedCard) {
-    draft.description = pastedCard;
+    if (!compress) draft.description = pastedCard;
     draft.name = extractName(pastedCard) ?? "";
   }
+  if (compress && extra.firstMessage) draft.firstMessage = extra.firstMessage;
   if (source) {
     draft.sourceCardId = source.id;
     draft.name = source.name;
     draft.tags = source.tags;
     draft.imageKey = source.imageKey;
+    if (compress) draft.firstMessage = source.firstMessage;
   }
 
   const row = await db.creatorSession.create({
@@ -101,7 +129,7 @@ export async function createSession(
       recipeKey,
       recipeVersion: recipe.version,
       params: JSON.stringify(rendered.params),
-      providerRef: "local",
+      providerRef: LOCAL_PROVIDER,
       messages: JSON.stringify(messages),
       draft: JSON.stringify(draft),
       status: "ACTIVE",
@@ -124,7 +152,11 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
     params,
     messages: storedMessagesSchema.parse(JSON.parse(row.messages)),
     draft: parseDraft(row.draft),
-    nsfw: params.nsfw === "on" && nsfwAllowed(owner),
+    rating: params.nsfw
+      ? minRating(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, row.providerRef))
+      : "SAFE",
+    requestedRating: ratingForIntimacy(params.nsfw),
+    maxRating: ownerMaxRating(owner, row.providerRef),
     ownerKind: owner.kind,
   };
 }
@@ -181,7 +213,7 @@ export async function saveMessages(id: string, messages: StoredMessage[]): Promi
 /** Prompt systemowy sesji, wyrenderowany z recipe i zapisanych parametrów. */
 export function systemPrompt(session: LoadedSession): string {
   const recipe = getRecipe(session.recipeKey);
-  const params = resolveParams(recipe, session.params, { nsfwAllowed: session.nsfw });
+  const params = resolveParams(recipe, session.params, { maxRating: session.rating });
   return renderTemplate(recipe.instructions, params);
 }
 
@@ -205,7 +237,9 @@ export function toSessionView(session: LoadedSession): SessionView {
     messages: session.messages,
     draft: session.draft,
     recipeKey: session.recipeKey,
-    nsfw: session.nsfw,
+    rating: session.rating,
+    requestedRating: session.requestedRating,
+    maxRating: session.maxRating,
     ownerKind: session.ownerKind,
     context: sessionContext(systemPrompt(session), session.messages),
   };

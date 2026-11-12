@@ -32,12 +32,16 @@ vi.mock("next/server", async (importOriginal) => ({
   connection: async () => {},
 }));
 
-type Who = "guest" | "minor" | "adult" | "author" | "other";
+type Who = "guest" | "minor" | "adultOnly" | "adult" | "author" | "other";
 const cookies: Partial<Record<Who, string>> = {};
 const ids: Record<string, string> = {};
 let db: typeof import("@/lib/db").db;
 
-async function signUpAndIn(username: string, showNsfw: boolean): Promise<string> {
+async function signUpAndIn(
+  username: string,
+  showAdult: boolean,
+  showNsfw = showAdult,
+): Promise<string> {
   const { handleAuthRequest } = await import("@/lib/auth/server");
   const call = (path: string, body: unknown) =>
     handleAuthRequest(
@@ -49,7 +53,7 @@ async function signUpAndIn(username: string, showNsfw: boolean): Promise<string>
     );
   const email = `${username}@test.local`;
   await call("/sign-up/email", { name: username, username, email, password: "password123" });
-  await db.user.update({ where: { email }, data: { status: "ACTIVE", showNsfw } });
+  await db.user.update({ where: { email }, data: { status: "ACTIVE", showAdult, showNsfw } });
   const res = await call("/sign-in/email", { email, password: "password123" });
   const setCookie = res.headers.get("set-cookie") ?? "";
   const token = /av\.session_token=([^;]+)/.exec(setCookie)?.[1];
@@ -67,6 +71,7 @@ beforeAll(async () => {
   await signUpAndIn("root", false);
   cookies.author = await signUpAndIn("author", false);
   cookies.minor = await signUpAndIn("minor", false);
+  cookies.adultOnly = await signUpAndIn("adultonly", true, false);
   cookies.adult = await signUpAndIn("adult", true);
   cookies.other = await signUpAndIn("other", true);
 
@@ -93,7 +98,8 @@ beforeAll(async () => {
     ids[name] = row.id;
     ids[`${name}:image`] = imageKey;
   };
-  await card("nsfw", { nsfw: true });
+  await card("nsfw", { rating: "NSFW" });
+  await card("adult", { rating: "ADULT" });
   await card("private", { visibility: "PRIVATE" });
   await card("public", {});
 });
@@ -135,8 +141,8 @@ async function galleryIds() {
   return (await listGallery(await getViewer(), {})).items.map((i) => i.id);
 }
 
-describe("karta NSFW: gość i użytkownik bez 18+ nie dostają jej żadną drogą", () => {
-  for (const who of ["guest", "minor"] as const) {
+describe("karta NSFW: gość, bez +18 i tylko z +18 nie dostają jej żadną drogą", () => {
+  for (const who of ["guest", "minor", "adultOnly"] as const) {
     it(`${who}: galeria, link, eksport PNG/JSON, obraz (też blur), FM Builder`, async () => {
       as(who);
       expect(await galleryIds()).not.toContain(ids.nsfw);
@@ -160,6 +166,29 @@ describe("karta NSFW: gość i użytkownik bez 18+ nie dostają jej żadną drog
     expect(await imageStatus(ids["nsfw:image"]!, "blur")).toBe(200);
     expect((await fmStart(ids.nsfw!)).status).toBe(201);
   });
+});
+
+describe("karta +18: gość i użytkownik bez +18 nie; z +18 tak (bez NSFW też)", () => {
+  for (const who of ["guest", "minor"] as const) {
+    it(`${who}: galeria, link, eksport, obraz, FM Builder`, async () => {
+      as(who);
+      expect(await galleryIds()).not.toContain(ids.adult);
+      expect(await viewerCard(ids.adult!)).toBeNull();
+      expect((await exportStatus(ids.adult!, "png")).status).toBe(404);
+      expect(await imageStatus(ids["adult:image"]!)).toBe(404);
+      expect((await fmStart(ids.adult!)).status).toBe(404);
+    });
+  }
+
+  for (const who of ["adultOnly", "adult"] as const) {
+    it(`${who}: galeria, link, eksport, obraz`, async () => {
+      as(who);
+      expect(await galleryIds()).toContain(ids.adult);
+      expect(await viewerCard(ids.adult!)).not.toBeNull();
+      expect((await exportStatus(ids.adult!, "png")).status).toBe(200);
+      expect(await imageStatus(ids["adult:image"]!)).toBe(200);
+    });
+  }
 });
 
 describe("karta prywatna: niedostępna dla innego konta", () => {
@@ -203,5 +232,121 @@ describe("gość z cookie bez sesji: publiczna karta SFW dostępna", () => {
     expect(await viewerCard(ids.public!)).not.toBeNull();
     expect((await exportStatus(ids.public!, "png")).status).toBe(200);
     expect(await imageStatus(ids["public:image"]!)).toBe(200);
+  });
+});
+
+describe("kategoria ponad uprawnienia: 403 rating_not_allowed (bez cichego obniżania)", () => {
+  async function startQuick(nsfw: "off" | "limited" | "on") {
+    const { POST } = await import("@/app/api/sessions/route");
+    return POST(
+      new Request(`${ORIGIN}/api/sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ mode: "quick", params: { concept: "x", nsfw } }),
+      }),
+    );
+  }
+
+  async function patchRating(cardId: string, rating: string) {
+    const { PATCH } = await import("@/app/api/cards/[id]/route");
+    return PATCH(
+      new Request(`${ORIGIN}/api/cards/${cardId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ rating }),
+      }),
+      { params: Promise.resolve({ id: cardId }) },
+    );
+  }
+
+  it("start kreatora: tylko +18 nie zacznie sesji NSFW, zacznie +18; gość tylko Safe", async () => {
+    as("adultOnly");
+    const denied = await startQuick("on");
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+    expect((await startQuick("limited")).status).toBe(201);
+    as("guest");
+    expect((await startQuick("limited")).status).toBe(403);
+    expect((await startQuick("off")).status).toBe(201);
+  });
+
+  it("zmiana kategorii na stronie karty: autor bez +18 nie oznaczy karty jako +18", async () => {
+    as("author");
+    const denied = await patchRating(ids.public!, "ADULT");
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "rating_not_allowed" });
+    expect((await db.card.findUniqueOrThrow({ where: { id: ids.public! } })).rating).toBe("SAFE");
+    // Ta sama kategoria co obecna (np. po wyłączeniu uprawnień) nie jest błędem.
+    expect((await patchRating(ids.nsfw!, "NSFW")).status).toBe(204);
+  });
+});
+
+describe("GET /api/sessions/[id]/rating: kategoria obniżona w trakcie sesji", () => {
+  it("po wyłączeniu NSFW sesja zwraca rating ADULT i requestedRating NSFW; obcy dostaje 404", async () => {
+    await db.user.update({
+      where: { username: "adult" },
+      data: { showAdult: true, showNsfw: true },
+    });
+    as("adult");
+    const { POST } = await import("@/app/api/sessions/route");
+    const created = await POST(
+      new Request(`${ORIGIN}/api/sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ mode: "quick", params: { concept: "x", nsfw: "on" } }),
+      }),
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const { GET } = await import("@/app/api/sessions/[id]/rating/route");
+    const read = async () =>
+      GET(new Request(`${ORIGIN}/api/sessions/${id}/rating`), {
+        params: Promise.resolve({ id }),
+      });
+    expect(await (await read()).json()).toEqual({
+      rating: "NSFW",
+      requestedRating: "NSFW",
+      maxRating: "NSFW",
+    });
+
+    await db.user.update({ where: { username: "adult" }, data: { showNsfw: false } });
+    expect(await (await read()).json()).toEqual({
+      rating: "ADULT",
+      requestedRating: "NSFW",
+      maxRating: "ADULT",
+    });
+
+    as("adultOnly");
+    expect((await read()).status).toBe(404);
+
+    // Zapis karty z obniżonej sesji: bez potwierdzenia 409 z kategoriami (UI pokazuje
+    // ostrzeżenie), z potwierdzeniem zapis jako +18 (nigdy NSFW bez uprawnień).
+    as("adult");
+    const { POST: saveCard } = await import("@/app/api/sessions/[id]/card/route");
+    const save = (confirmDowngrade?: boolean) =>
+      saveCard(
+        new Request(`${ORIGIN}/api/sessions/${id}/card`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: ORIGIN },
+          body: JSON.stringify({
+            card: { name: "Sarge", description: "[Basic Info] x", firstMessage: "", tags: [] },
+            ...(confirmDowngrade === undefined ? {} : { confirmDowngrade }),
+          }),
+        }),
+        { params: Promise.resolve({ id }) },
+      );
+    const denied = await save();
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toEqual({
+      error: "rating_downgraded",
+      rating: "ADULT",
+      requestedRating: "NSFW",
+    });
+    expect((await save(false)).status).toBe(409);
+    const saved = await save(true);
+    expect(saved.status).toBe(201);
+    const { id: cardId } = (await saved.json()) as { id: string };
+    expect((await db.card.findUniqueOrThrow({ where: { id: cardId } })).rating).toBe("ADULT");
   });
 });

@@ -202,28 +202,51 @@ describe("panel admina: statusy kont i reset hasła", () => {
 });
 
 describe("ustawienia konta", () => {
-  it("18+ wymaga potwierdzenia pełnoletności; wyłączenie zawsze możliwe", async () => {
+  it("+18 wymaga potwierdzenia pełnoletności, NSFW wymaga +18; wyłączenie zawsze możliwe", async () => {
     const { updateSettings, settingsUpdateSchema } = await import("@/lib/auth/settings");
     const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@test.local" } });
 
-    expect(await updateSettings(admin.id, { showNsfw: true })).toEqual({
+    expect(await updateSettings(admin.id, { showAdult: true })).toEqual({
       ok: false,
       error: "adult_confirmation_required",
     });
-    expect((await db.user.findUniqueOrThrow({ where: { id: admin.id } })).showNsfw).toBe(false);
+    expect(await updateSettings(admin.id, { showNsfw: true })).toEqual({
+      ok: false,
+      error: "adult_required",
+    });
+    const before = await db.user.findUniqueOrThrow({ where: { id: admin.id } });
+    expect(before).toMatchObject({ showAdult: false, showNsfw: false });
 
     const now = new Date("2026-11-12T10:00:00Z");
-    expect(await updateSettings(admin.id, { showNsfw: true, confirmAdult: true }, now)).toEqual({
+    expect(await updateSettings(admin.id, { showAdult: true, confirmAdult: true }, now)).toEqual({
       ok: true,
       locale: "pl",
-      showNsfw: true,
+      showAdult: true,
+      showNsfw: false,
     });
     const after = await db.user.findUniqueOrThrow({ where: { id: admin.id } });
-    expect(after.nsfwConfirmedAt).toEqual(now);
+    expect(after.adultConfirmedAt).toEqual(now);
 
-    expect(await updateSettings(admin.id, { showNsfw: false, locale: "en" })).toEqual({
+    // Tak wysyła formularz: stan obu przełączników, bez ponownego potwierdzenia wieku,
+    // gdy +18 jest już włączone. Data potwierdzenia zostaje ta sama.
+    const later = new Date("2026-11-13T10:00:00Z");
+    expect(
+      await updateSettings(admin.id, { locale: "pl", showAdult: true, showNsfw: true }, later),
+    ).toEqual({
+      ok: true,
+      locale: "pl",
+      showAdult: true,
+      showNsfw: true,
+    });
+    expect((await db.user.findUniqueOrThrow({ where: { id: admin.id } })).adultConfirmedAt).toEqual(
+      now,
+    );
+
+    // Wyłączenie +18 wyłącza też NSFW.
+    expect(await updateSettings(admin.id, { showAdult: false, locale: "en" })).toEqual({
       ok: true,
       locale: "en",
+      showAdult: false,
       showNsfw: false,
     });
 

@@ -16,10 +16,22 @@ export const activityLabelKeys = {
   "image prompt": "imagePrompt",
   next: "next",
   continue: "continue",
+  // Small Card (minimal) i kompresor
+  go: "go",
+  "more specific tags": "moreSpecificTags",
+  "another first message": "anotherFirstMessage",
+  "restore what you dropped": "restoreDropped",
+  "even shorter": "evenShorter",
 } as const;
 
-/** Komendy prowadzące kreator dalej: wyróżnione wizualnie w pasku akcji. */
-export const primaryActivities: ReadonlySet<string> = new Set(["next"]);
+/** Komendy prowadzące kreator dalej: wyróżnione wizualnie. */
+export const primaryActivities: ReadonlySet<string> = new Set(["next", "go"]);
+
+/**
+ * Komendy przebiegu (decyzja autora): przyciski nad „Wyślij”, nie w górnym pasku akcji -
+ * „Dalej” (next / go) jako główny, „Dokończ uciętą odpowiedź” (continue) obok.
+ */
+export const flowActivities: readonly string[] = ["next", "go", "continue"];
 
 export type ActivityLabelKey = (typeof activityLabelKeys)[keyof typeof activityLabelKeys];
 

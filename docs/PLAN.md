@@ -89,6 +89,57 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 
 ---
 
+## Faza 4.1 - Kategorie treści, filtry, import, Big/Small Card (gałąź `phase-4.1`)
+
+Zgłoszone przez autora po testach Fazy 4 (2026-11-12). Decyzje autora: gość widzi tylko Safe;
+Stop zachowuje fragment odpowiedzi; konta z obecnym 18+ dostają tylko +18 (NSFW włącza się
+osobno); style grafiki: Realistic, Semi-realistic, Anime/Manga, Cartoon/Comic, 3D render,
+Painterly/Illustration, Pixel art, Other.
+
+**Kroki** (każdy z testami, commitem i HANDOFF):
+1. Tekst w galerii: „Kreator kart postaci do RolePlay'u w SillyTavern prowadzony przez LLM” /
+   „An LLM-guided character card creator for SillyTavern roleplay”.
+2. Kreator: odstęp pod polem odpowiedzi; przełącznik „Podążaj za tekstem” na górze (ręczne
+   przewinięcie w górę go wyłącza); przycisk Stop nad „Wyślij” - przerywa generowanie na
+   serwerze, zwalnia kolejkę GPU, fragment odpowiedzi zostaje (oznaczony jako przerwany).
+3. Model danych + `visibility.ts`: `Card.rating` SAFE | ADULT (+18) | NSFW (migracja: `nsfw=true`
+   -> NSFW, reszta SAFE), `Card.artStyle` (lista wyżej, poza eksportem ST), `Card.cardSize`
+   BIG | SMALL (istniejące -> BIG); użytkownik: `showAdult` i `showNsfw` (obecne 18+ -> tylko
+   `showAdult`). Reguły: gość = tylko SAFE; konto bez +18 = SAFE; +18 = SAFE + ADULT;
+   +18 i NSFW = wszystko (NSFW rozmyte); autor widzi własne. Testy każdej ścieżki.
+4. Ustawienia konta: przełączniki „+18” (potwierdzenie pełnoletności) i „NSFW” (wymaga +18).
+5. Kreator: ocena treści Safe / +18 / NSFW zamiast NSFW on/off. +18 = sekcja Intimacy
+   z ograniczeniami widocznymi w formularzu (tylko dorośli i świadoma zgoda; preferencje,
+   dynamika i granice ogólnie, bez opisów aktów i anatomii; bez przemocy, przymusu, krzywdy
+   i samookaleczeń, substancji w kontekście intymnym, kazirodztwa, treści nielegalnych).
+   NSFW = pełna sekcja, tylko model lokalny. Recipe: parametr intymności off / limited / on.
+6. Odznaki: „+18” pomarańczowa, „NSFW” czerwona; rozmywane tylko karty NSFW.
+7. Panel filtrów po lewej w galerii i w „Moich kartach”: ocena treści (tylko dozwolone dla
+   oglądającego), styl grafiki, Big/Small, przycisk „Odsłoń grafiki” (bez zapamiętywania,
+   domyślnie rozmyte); filtry w URL, miejsce na kolejne listy wyboru.
+8. Import z SillyTavern i kreator ręczny: (a) PNG/JSON z ST -> wypełnione pola, (b) pusty
+   formularz z obrazem; wybór oceny, stylu i rozmiaru; zapis karty bez czatu.
+9. Big/Small Card: obecne recipe kreatorów z „Big Card” w nazwie (YAML i UI); nowe recipe
+   „Small Card” i recipe kompresji (pliki od autora w `recipes/`); na stronie karty Big
+   przycisk „Odchudź kartę” -> sesja z recipe kompresji -> kopia Small (fork).
+10. Testy całości, HANDOFF `phase-complete`, lista do ręcznego sprawdzenia.
+
+**Doprecyzowane przez autora w trakcie fazy:**
+- +18 (`limited`): ograniczenia dotyczą tylko sposobu pisania karty (Intimacy bez dosłownych
+  opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele). Karta nie zawiera
+  żadnych zakazów, ostrzeżeń ani instrukcji dla roleplayu - na żadnym poziomie.
+- Kategoria ponad uprawnienia jest odrzucana z ostrzeżeniem (zaniżenie NSFW do +18 / Safe grozi
+  usunięciem karty i ostrzeżeniem / banem) i linkiem do ustawień w nowej karcie, bez utraty
+  danych formularza. Uprawnienia wyłączone w trakcie sesji: ostrzeżenie przy zapisie.
+- First Message nigdy nie jest skracany (ani w Small Card, ani przy odchudzaniu).
+
+**Gotowe, gdy:** gość widzi tylko karty Safe; konto z +18 widzi +18 bez rozmycia, NSFW dopiero
+po włączeniu NSFW (rozmyte, „Odsłoń grafiki” działa dla strony); filtry ocena / styl / rozmiar
+działają w galerii i „Moich kartach”; karta z SillyTavern importuje się do galerii; karta Big
+odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
+
+---
+
 ## Faza 5 - Własne połączenia API (2 wieczory)
 
 **Zakres**

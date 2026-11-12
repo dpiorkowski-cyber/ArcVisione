@@ -3,7 +3,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getVisibleCard, listGallery, listMyCards, saveSessionCard } from "@/lib/cards/store";
 import { cardSettingsPermissions, type Viewer } from "@/lib/cards/visibility";
 import { db } from "@/lib/db";
-import { createSession, loadSession, systemPrompt, type Owner } from "@/lib/sessions/store";
+import {
+  createSession,
+  loadSession,
+  ownerMaxRating,
+  systemPrompt,
+  type Owner,
+} from "@/lib/sessions/store";
 
 // Faza 4: sesje i karty zalogowanych (prywatne, NSFW z kreatora, "Moje karty").
 
@@ -15,6 +21,7 @@ async function makeUser(showNsfw: boolean, role: "USER" | "ADMIN" = "USER") {
       name: "Test",
       role,
       status: "ACTIVE",
+      showAdult: showNsfw,
       showNsfw,
     },
   });
@@ -30,6 +37,7 @@ const asViewer = (userId: string, showNsfw: boolean, role: "USER" | "ADMIN" = "U
   kind: "user",
   userId,
   role,
+  showAdult: showNsfw,
   showNsfw,
 });
 
@@ -39,40 +47,73 @@ beforeAll(async () => {
   adminId = await makeUser(false, "ADMIN");
 });
 
-async function sessionFor(owner: Owner, nsfw: "on" | "off") {
+async function sessionFor(owner: Owner, nsfw: "on" | "limited" | "off") {
   const id = await createSession(owner, "quick", { concept: "c", nsfw });
   const loaded = await loadSession(id, owner);
   if (!loaded) throw new Error("brak sesji");
   return loaded;
 }
 
-describe("NSFW w kreatorze: serwer wymusza off dla gościa i bez 18+", () => {
-  it("gość z nsfw=on dostaje sesję z nsfw=off", async () => {
-    const s = await sessionFor({ kind: "guest", guestId: randomUUID() }, "on");
-    expect(s.params.nsfw).toBe("off");
-    expect(s.nsfw).toBe(false);
+describe("kategoria w kreatorze: serwer przycina do uprawnień", () => {
+  it("gość z nsfw=on albo limited dostaje sesję Safe (off)", async () => {
+    for (const level of ["on", "limited"] as const) {
+      const s = await sessionFor({ kind: "guest", guestId: randomUUID() }, level);
+      expect(s.params.nsfw).toBe("off");
+      expect(s.rating).toBe("SAFE");
+    }
   });
 
-  it("użytkownik bez 18+ z nsfw=on dostaje off", async () => {
-    const s = await sessionFor({ kind: "user", userId: minorId, nsfwAllowed: false }, "on");
+  it("użytkownik bez +18 z nsfw=on dostaje off", async () => {
+    const s = await sessionFor(
+      { kind: "user", userId: minorId, adultAllowed: false, nsfwAllowed: false },
+      "on",
+    );
     expect(s.params.nsfw).toBe("off");
-    expect(s.nsfw).toBe(false);
+    expect(s.rating).toBe("SAFE");
   });
 
-  it("użytkownik z 18+ dostaje on; po wyłączeniu 18+ sesja traci NSFW", async () => {
-    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+  it("użytkownik tylko z +18: on przycięte do limited (+18)", async () => {
+    const s = await sessionFor(
+      { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: false },
+      "on",
+    );
+    expect(s.params.nsfw).toBe("limited");
+    expect(s.rating).toBe("ADULT");
+    expect(systemPrompt(s)).toContain("Intimacy section: limited.");
+  });
+
+  it("NSFW na modelu lokalnym; po wyłączeniu NSFW sesja spada do +18", async () => {
+    const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s = await sessionFor(owner, "on");
-    expect(s.nsfw).toBe(true);
-    const off = await loadSession(s.id, { ...owner, nsfwAllowed: false });
-    expect(off?.nsfw).toBe(false);
-    expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, nsfw: false }));
+    expect(s.rating).toBe("NSFW");
+    expect(ownerMaxRating(owner, "openrouter-connection")).toBe("ADULT");
+    const off = await loadSession(s.id, {
+      kind: "user",
+      userId: adultId,
+      adultAllowed: true,
+      nsfwAllowed: false,
+    });
+    expect(off?.rating).toBe("ADULT");
+    // Wybór ze startu zostaje zapamiętany: UI ostrzega o obniżeniu i weryfikacji pod +18.
+    expect(off?.requestedRating).toBe("NSFW");
+    expect(s.requestedRating).toBe("NSFW");
+    expect(systemPrompt(off!)).toContain("Intimacy section: limited.");
+    expect(systemPrompt(off!)).toEqual(systemPrompt({ ...s, rating: "ADULT" }));
   });
 
   it("sesja jest dostępna tylko dla właściciela", async () => {
-    const s = await sessionFor({ kind: "user", userId: adultId, nsfwAllowed: true }, "off");
-    expect(await loadSession(s.id, { kind: "user", userId: minorId, nsfwAllowed: false })).toBe(
-      null,
+    const s = await sessionFor(
+      { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true },
+      "off",
     );
+    expect(
+      await loadSession(s.id, {
+        kind: "user",
+        userId: minorId,
+        adultAllowed: false,
+        nsfwAllowed: false,
+      }),
+    ).toBe(null);
     expect(await loadSession(s.id, { kind: "guest", guestId: randomUUID() })).toBeNull();
   });
 });
@@ -82,7 +123,7 @@ describe("zapis kart zalogowanych", () => {
   let nsfwId = "";
 
   beforeAll(async () => {
-    const owner: Owner = { kind: "user", userId: adultId, nsfwAllowed: true };
+    const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s1 = await sessionFor(owner, "off");
     privateId = await saveSessionCard(
       {
@@ -90,7 +131,7 @@ describe("zapis kart zalogowanych", () => {
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: adultId, visibility: "PRIVATE", nsfw: s1.nsfw },
+        owner: { kind: "user", userId: adultId, visibility: "PRIVATE", rating: "SAFE" },
       },
       fields,
     );
@@ -101,15 +142,20 @@ describe("zapis kart zalogowanych", () => {
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: s2.nsfw },
+        owner: {
+          kind: "user",
+          userId: adultId,
+          visibility: "PUBLIC",
+          rating: s2.rating,
+        },
       },
       fields,
     );
   });
 
-  it("karta z sesji NSFW ma automatyczną flagę", async () => {
+  it("karta z sesji NSFW ma kategorię NSFW", async () => {
     const row = await db.card.findUniqueOrThrow({ where: { id: nsfwId } });
-    expect(row).toMatchObject({ nsfw: true, visibility: "PUBLIC", ownerId: adultId });
+    expect(row).toMatchObject({ rating: "NSFW", visibility: "PUBLIC", ownerId: adultId });
     expect(row.guestId).toBeNull();
   });
 
@@ -140,7 +186,7 @@ describe("zapis kart zalogowanych", () => {
   });
 });
 
-describe("uprawnienia do widoczności i flagi NSFW", () => {
+describe("uprawnienia do widoczności i kategorii", () => {
   const userCard = (ownerId: string) => ({
     ownerId,
     guestId: null,
@@ -154,39 +200,43 @@ describe("uprawnienia do widoczności i flagi NSFW", () => {
     status: "ACTIVE",
   };
 
-  it("autor: widoczność i NSFW; inny użytkownik: nic", () => {
+  it("autor: widoczność i kategorie w granicach uprawnień; inny użytkownik: nic", () => {
     expect(cardSettingsPermissions(asViewer(adultId, true), userCard(adultId))).toEqual({
       visibility: true,
-      nsfw: true,
+      rating: ["SAFE", "ADULT", "NSFW"],
+    });
+    expect(cardSettingsPermissions(asViewer(minorId, false), userCard(minorId))).toEqual({
+      visibility: true,
+      rating: ["SAFE"],
     });
     expect(cardSettingsPermissions(asViewer(minorId, false), userCard(adultId))).toEqual({
       visibility: false,
-      nsfw: false,
+      rating: [],
     });
   });
 
-  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza NSFW, ale nie prywatność", () => {
+  it("gość nie zmienia ustawień nawet własnej karty; admin wymusza każdą kategorię, ale nie prywatność", () => {
     expect(cardSettingsPermissions({ kind: "guest", guestId: "g" }, guestCard)).toEqual({
       visibility: false,
-      nsfw: false,
+      rating: [],
     });
     expect(cardSettingsPermissions(asViewer(adminId, false, "ADMIN"), guestCard)).toEqual({
       visibility: false,
-      nsfw: true,
+      rating: ["SAFE", "ADULT", "NSFW"],
     });
   });
 });
 
 describe("First Message Builder: karta źródłowa", () => {
   it("sesja z kartą źródłową ma sourceCardId, imię, tagi i obraz w szkicu", async () => {
-    const owner: Owner = { kind: "user", userId: minorId, nsfwAllowed: false };
+    const owner: Owner = { kind: "user", userId: minorId, adultAllowed: false, nsfwAllowed: false };
     const sourceId = await saveSessionCard(
       {
         sessionId: (await sessionFor(owner, "off")).id,
         imageKey: null,
         recipeKey: "quick",
         recipeVersion: "1",
-        owner: { kind: "user", userId: minorId, visibility: "PUBLIC", nsfw: false },
+        owner: { kind: "user", userId: minorId, visibility: "PUBLIC", rating: "SAFE" },
       },
       fields,
     );
@@ -198,6 +248,7 @@ describe("First Message Builder: karta źródłowa", () => {
         id: sourceId,
         name: "Mira",
         description: fields.description,
+        firstMessage: fields.firstMessage,
         tags: ["x"],
         imageKey: "a".repeat(32),
       },
@@ -219,7 +270,7 @@ describe("First Message Builder: karta źródłowa", () => {
         recipeKey: "first-message",
         recipeVersion: "1",
         forkedFromId: sourceId,
-        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", nsfw: false },
+        owner: { kind: "user", userId: adultId, visibility: "PUBLIC", rating: "SAFE" },
       },
       fields,
     );

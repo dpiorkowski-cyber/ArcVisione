@@ -22,21 +22,46 @@ export type Recipe = z.infer<typeof recipeSchema>;
 export type RecipeParameter = z.infer<typeof recipeParameterSchema>;
 
 /** Tryby kreatora w URL (`/create/[mode]`) i ich klucze w bazie (`CreatorSession.recipeKey`). */
-export const creatorModes = ["full", "quick", "first-message"] as const;
+export const creatorModes = ["full", "quick", "small", "first-message", "compress"] as const;
 export const creatorModeSchema = z.enum(creatorModes);
 export type CreatorMode = z.infer<typeof creatorModeSchema>;
 
-export const recipeKeySchema = z.enum(["builder", "quick", "first-message"]);
+export const recipeKeySchema = z.enum(["builder", "quick", "minimal", "first-message", "compressor"]);
 export type RecipeKey = z.infer<typeof recipeKeySchema>;
 
 export const modeToRecipeKey: Record<CreatorMode, RecipeKey> = {
   full: "builder",
   quick: "quick",
+  small: "minimal",
   "first-message": "first-message",
+  compress: "compressor",
 };
 
 export const recipeFiles: Record<RecipeKey, string> = {
   builder: "sillytavern-character-card-builder.yaml",
   quick: "sillytavern-character-card-quick.yaml",
+  minimal: "sillytavern-character-card-minimal.yaml",
   "first-message": "sillytavern-first-message-builder.yaml",
+  compressor: "sillytavern-character-card-compressor.yaml",
 };
+
+/** Klucze tekstów trybu w słowniku `Modes` (wspólne dla /create i /create/[mode]). */
+export const modeMessageKeys = {
+  full: "full",
+  quick: "quick",
+  small: "small",
+  "first-message": "firstMessage",
+  compress: "compress",
+} as const satisfies Record<CreatorMode, string>;
+
+/** Tryby pracujące na istniejącej karcie (wklejonej albo wybranej z Moich kart / galerii). */
+export const sourceCardModes: ReadonlySet<CreatorMode> = new Set(["first-message", "compress"]);
+
+/**
+ * Rozmiar karty z recipe (Faza 4.1): minimal i compressor = SMALL, builder / quick = BIG.
+ * First Message Builder nie ma własnego rozmiaru (null): fork dziedziczy rozmiar źródła.
+ */
+export function recipeCardSize(key: RecipeKey): "BIG" | "SMALL" | null {
+  if (key === "minimal" || key === "compressor") return "SMALL";
+  return key === "first-message" ? null : "BIG";
+}

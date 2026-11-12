@@ -3,14 +3,20 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import {
+  RatingPermissionNotice,
+  useRefreshOnFocus,
+} from "@/components/cards/rating-permission-notice";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import { cardRatings, intimacyForRating, ratingAllowed, type CardRating } from "@/lib/cards/rating";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CreatorMode } from "@/lib/recipes/schema";
 
 type FormError =
+  | "rating_not_allowed"
   | "invalid_input"
   | "rate_limited"
   | "forbidden_origin"
@@ -19,6 +25,17 @@ type FormError =
   | "import_no_card"
   | "import_invalid"
   | "generic";
+
+const ratingText: Record<CardRating, string> = {
+  SAFE: "",
+  ADULT: "text-orange-500",
+  NSFW: "text-red-500",
+};
+const ratingBorder: Record<CardRating, string> = {
+  SAFE: "border-primary",
+  ADULT: "border-orange-500",
+  NSFW: "border-red-500",
+};
 
 export interface SourceOption {
   id: string;
@@ -29,9 +46,13 @@ interface Props {
   mode: CreatorMode;
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
+  /** Klucz tekstów pola w słowniku (kompresor: `compressCard`). */
+  promptTextKey: "concept" | "card" | "compressCard";
+  /** Przełączniki on/off z recipe (domyślnie off). */
+  toggles?: readonly "interview"[];
   hasNsfw: boolean;
-  /** Kto wypełnia formularz: gość, zalogowany bez 18+, zalogowany z 18+ (serwer i tak weryfikuje). */
-  nsfwAccess: "guest" | "no-adult" | "adult";
+  /** Gość: tylko SAFE. Zalogowany: najostrzejsza dozwolona kategoria (serwer i tak weryfikuje). */
+  ratingAccess: { guest: boolean; max: CardRating };
   defaultChatLanguage: RecipeLanguage;
   defaultCardLanguage: RecipeLanguage;
   /** First Message Builder: karty do wyboru ("Moje karty") i karta wskazana linkiem (galeria). */
@@ -42,21 +63,31 @@ interface Props {
 export function StartForm({
   mode,
   promptKey,
+  promptTextKey,
+  toggles = [],
   hasNsfw,
-  nsfwAccess,
+  ratingAccess,
   defaultChatLanguage,
   defaultCardLanguage,
   sourceOptions = [],
   initialSource = null,
 }: Props) {
   const t = useTranslations("StartForm");
+  const tc = useTranslations("Categories");
   const router = useRouter();
   const ids = useId();
   const [prompt, setPrompt] = useState("");
   const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
   const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
-  const [nsfw, setNsfw] = useState(false);
+  const [rating, setRating] = useState<CardRating>("SAFE");
+  // Niedozwolona kategoria: ostrzeżenie + ustawienia w nowej karcie, start zablokowany.
+  const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
+  useRefreshOnFocus();
   const [source, setSource] = useState<SourceOption | null>(initialSource);
+  const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
+  // Kompresor z wklejoną kartą: First Message osobno (nie idzie do modelu, zostaje bez zmian).
+  const compress = mode === "compress";
+  const [firstMessage, setFirstMessage] = useState("");
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
@@ -73,11 +104,13 @@ export function StartForm({
         body: JSON.stringify({
           mode,
           ...(source ? { sourceCardId: source.id } : {}),
+          ...(compress && !source && firstMessage.trim() ? { firstMessage } : {}),
           params: {
             ...(source ? {} : { [promptKey]: prompt }),
             chat_language: chatLanguage,
             card_language: cardLanguage,
-            ...(hasNsfw ? { nsfw: nsfw && nsfwAccess === "adult" ? "on" : "off" } : {}),
+            ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
+            ...Object.fromEntries(toggles.map((k) => [k, toggleValues[k] ? "on" : "off"])),
           },
         }),
       });
@@ -85,6 +118,7 @@ export function StartForm({
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setError(
           body.error === "invalid_input" ||
+            body.error === "rating_not_allowed" ||
             body.error === "rate_limited" ||
             body.error === "forbidden_origin" ||
             body.error === "not_found"
@@ -95,6 +129,10 @@ export function StartForm({
         return;
       }
       const { id } = (await res.json()) as { id: string };
+      // Stan strony zostaje zachowany przy powrocie: odblokuj formularz i wyczyść pola.
+      setPending(false);
+      setPrompt("");
+      setFirstMessage("");
       router.push(`/create/session/${id}`);
     } catch {
       setError("generic");
@@ -111,7 +149,7 @@ export function StartForm({
       const res = await fetch("/api/cards/import", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
-        card?: { description: string };
+        card?: { description: string; firstMessage: string };
       };
       if (!res.ok || !body.card) {
         setError(
@@ -125,6 +163,8 @@ export function StartForm({
       }
       setSource(null);
       setPrompt(body.card.description);
+      // Kompresor: First Message wczytanej karty zostaje bez zmian w nowej karcie Small.
+      if (compress) setFirstMessage(body.card.firstMessage);
     } catch {
       setError("generic");
     } finally {
@@ -190,18 +230,47 @@ export function StartForm({
       )}
 
       <div className={source ? "hidden" : "flex flex-col gap-2"}>
-        <Label htmlFor={`${ids}-prompt`}>{t(`${promptKey}.label`)}</Label>
+        <Label htmlFor={`${ids}-prompt`}>{t(`${promptTextKey}.label`)}</Label>
         <Textarea
           id={`${ids}-prompt`}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder={t(`${promptKey}.placeholder`)}
+          placeholder={t(`${promptTextKey}.placeholder`)}
           rows={promptKey === "card" ? 14 : 6}
           maxLength={promptKey === "card" ? 30000 : 6000}
           required={!source}
         />
-        <p className="text-xs text-muted-foreground">{t(`${promptKey}.hint`)}</p>
+        <p className="text-xs text-muted-foreground">{t(`${promptTextKey}.hint`)}</p>
       </div>
+
+      {compress && !source && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-first`}>{t("compressFirstMessage.label")}</Label>
+          <Textarea
+            id={`${ids}-first`}
+            value={firstMessage}
+            onChange={(e) => setFirstMessage(e.target.value)}
+            rows={6}
+            maxLength={20000}
+          />
+          <p className="text-xs text-muted-foreground">{t("compressFirstMessage.hint")}</p>
+        </div>
+      )}
+
+      {toggles.map((key) => (
+        <label key={key} className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={toggleValues[key] === true}
+            onChange={(e) => setToggleValues((v) => ({ ...v, [key]: e.target.checked }))}
+            className="mt-1"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span>{t(`toggles.${key}.label`)}</span>
+            <span className="text-xs text-muted-foreground">{t(`toggles.${key}.hint`)}</span>
+          </span>
+        </label>
+      ))}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <LanguageField
@@ -219,29 +288,50 @@ export function StartForm({
       </div>
 
       {hasNsfw && (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={`${ids}-nsfw`}
-              checked={nsfwAccess === "adult" && nsfw}
-              disabled={nsfwAccess !== "adult"}
-              onCheckedChange={(checked) => setNsfw(checked === true)}
-            />
-            <Label
-              htmlFor={`${ids}-nsfw`}
-              className={nsfwAccess === "adult" ? undefined : "text-muted-foreground"}
-            >
-              {t("nsfw.label")}
-            </Label>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {nsfwAccess === "guest"
-              ? t("nsfw.guestHint")
-              : nsfwAccess === "no-adult"
-                ? t("nsfw.noAdultHint")
-                : t("nsfw.adultHint")}
-          </p>
-        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("rating.label")}</legend>
+          {cardRatings.map((r) => {
+            const enabled = ratingAllowed(r, ratingAccess.max);
+            return (
+              <label
+                key={r}
+                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-sm ${
+                  enabled ? "" : "opacity-60"
+                } ${rating === r ? ratingBorder[r] : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`${ids}-rating`}
+                  value={r}
+                  checked={rating === r}
+                  onChange={() => setRating(r)}
+                  className="mt-1"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className={`font-medium ${ratingText[r]}`}>{tc(`ratings.${r}`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(`rating.descriptions.${r}`)}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+          {ratingAccess.max !== "NSFW" && (
+            <p className="text-xs text-muted-foreground">
+              {ratingAccess.guest
+                ? t("rating.guestHint")
+                : ratingAccess.max === "SAFE"
+                  ? t("rating.safeOnlyHint")
+                  : t("rating.adultOnlyHint")}
+            </p>
+          )}
+          <RatingPermissionNotice
+            rating={rating}
+            maxRating={ratingAccess.max}
+            guest={ratingAccess.guest}
+          />
+          {rating === "NSFW" && allowed && <NsfwWarning />}
+        </fieldset>
       )}
 
       {error && (
@@ -252,7 +342,7 @@ export function StartForm({
 
       <Button
         type="submit"
-        disabled={pending || importing || (!source && !prompt.trim())}
+        disabled={pending || importing || !allowed || (!source && !prompt.trim())}
         className="self-start"
       >
         {pending ? t("submitting") : t("submit")}

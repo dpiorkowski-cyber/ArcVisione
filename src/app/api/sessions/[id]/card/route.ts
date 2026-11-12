@@ -1,6 +1,9 @@
 import { z } from "zod";
+import { artStyleSchema, cardRatingSchema, maxRating, ratingAllowed } from "@/lib/cards/rating";
+import { recipeLanguageSchema } from "@/lib/recipes/languages";
+import { recipeCardSize } from "@/lib/recipes/schema";
 import {
-  cardIsNsfw,
+  sourceCardFacts,
   cardVisibilitySchema,
   getEditableCard,
   saveSessionCard,
@@ -13,15 +16,27 @@ import { consumeRateLimit } from "@/lib/ratelimit";
 import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
 import { getViewer } from "@/lib/viewer";
 
-// Zapis karty z kreatora. Gość: zawsze PUBLIC i bez NSFW (wymuszone na serwerze),
+// Zapis karty z kreatora. Gość: zawsze PUBLIC i SAFE (wymuszone na serwerze),
 // edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
-// flaga NSFW automatycznie z sesji (`nsfw: on` przy włączonym 18+). Sesja zostaje zamknięta.
+// kategoria automatycznie z sesji (`nsfw`: off -> Safe, limited -> +18, on -> NSFW).
+// Sesja zostaje zamknięta.
 // First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
-// cudza zapisuje się jako fork (dziedziczy NSFW źródła; gość nie zrobi forka karty NSFW).
+// cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
+// Kompresor (Odchudź kartę) NIGDY nie nadpisuje źródła: zawsze nowa karta Small (fork).
+// Rozmiar: z recipe (minimal / compressor = SMALL), FM Builder dziedziczy rozmiar źródła.
 
 const bodySchema = z.object({
   card: storedFieldsSchema,
   visibility: cardVisibilitySchema.default("PUBLIC"),
+  /** Potwierdzenie zapisu w kategorii obniżonej w trakcie sesji (uprawnienia wyłączone). */
+  confirmDowngrade: z.boolean().default(false),
+  /**
+   * Kategoria wybrana przy zapisie (decyzja autora: każda w uprawnieniach właściciela).
+   * Brak = kategoria sesji. Ponad uprawnienia = 403 rating_not_allowed.
+   */
+  rating: cardRatingSchema.optional(),
+  /** Styl grafiki wybrany przy zapisie; brak = styl karty źródłowej albo nie określono. */
+  artStyle: artStyleSchema.nullable().optional(),
 });
 
 export async function POST(
@@ -35,11 +50,29 @@ export async function POST(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, visibility } = parsed.data;
+  const { card, visibility, confirmDowngrade, artStyle } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
+  const chosenRating = parsed.data.rating ?? session.rating;
+  if (owner.kind === "user" && !ratingAllowed(chosenRating, session.maxRating)) {
+    return apiError("rating_not_allowed", 403);
+  }
+
+  // Uprawnienia wyłączone w trakcie sesji (np. NSFW): karta zapisze się w niższej kategorii,
+  // ale tylko po jawnym potwierdzeniu - ostrzeżenie w UI może być nieaktualne (widok kreatora
+  // przywrócony bez odświeżenia). 409 niesie kategorie, żeby UI pokazał ostrzeżenie.
+  if (!ratingAllowed(session.requestedRating, session.rating) && !confirmDowngrade) {
+    return Response.json(
+      {
+        error: "rating_downgraded",
+        rating: session.rating,
+        requestedRating: session.requestedRating,
+      },
+      { status: 409 },
+    );
+  }
 
   const sourceId = session.draft.sourceCardId;
-  if (sourceId) {
+  if (sourceId && session.recipeKey !== "compressor") {
     const editable = await getEditableCard(await getViewer(), sourceId);
     if (editable) {
       // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
@@ -48,8 +81,10 @@ export async function POST(
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }
-  const sourceNsfw = sourceId ? await cardIsNsfw(sourceId) : false;
-  if (sourceNsfw && owner.kind === "guest") return apiError("not_found", 404);
+  const source = sourceId ? await sourceCardFacts(sourceId) : null;
+  if (source && source.rating !== "SAFE" && owner.kind === "guest") {
+    return apiError("not_found", 404);
+  }
 
   const config = env();
   if (owner.kind === "guest") {
@@ -68,10 +103,23 @@ export async function POST(
       recipeKey: session.recipeKey,
       recipeVersion: session.recipeVersion,
       forkedFromId: sourceId,
+      cardSize: recipeCardSize(session.recipeKey) ?? source?.cardSize ?? "BIG",
+      // Język karty = język treści z formularza startowego (card_language), inaczej źródła.
+      language:
+        recipeLanguageSchema.safeParse(session.params.card_language).data ??
+        source?.language ??
+        null,
+      artStyle: artStyle !== undefined ? artStyle : (source?.artStyle ?? null),
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
-          : { kind: "user", userId: owner.userId, visibility, nsfw: session.nsfw || sourceNsfw },
+          : {
+              kind: "user",
+              userId: owner.userId,
+              visibility,
+              // Fork nigdy nie ma łagodniejszej kategorii niż źródło.
+              rating: maxRating(chosenRating, source?.rating ?? "SAFE"),
+            },
     },
     card,
   );

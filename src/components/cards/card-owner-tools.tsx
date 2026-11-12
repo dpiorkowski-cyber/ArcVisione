@@ -3,24 +3,35 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
+import { RatingPermissionNotice, useRefreshOnFocus } from "./rating-permission-notice";
+import {
+  artStyleSchema,
+  artStyles,
+  cardRatingSchema,
+  cardRatings,
+  type ArtStyle,
+  type CardRating,
+} from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import { parseTagField } from "@/lib/cards/tags";
+import {
+  recipeLanguages,
+  recipeLanguageSchema,
+  type RecipeLanguage,
+} from "@/lib/recipes/languages";
 import type { CardView } from "@/lib/cards/store";
 
 type Mode = "idle" | "edit" | "confirmDelete";
 
-function splitTags(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, CARD_LIMITS.tags)
-    .map((t) => t.slice(0, CARD_LIMITS.tag));
-}
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
+
+/** Tagi po przecinku albo jako #hashtagi rozdzielone spacją. */
+const splitTags = parseTagField;
 
 /**
  * Narzędzia autora na stronie karty. Uprawnienia sprawdza serwer
@@ -28,6 +39,7 @@ function splitTags(raw: string): string[] {
  */
 export function CardOwnerTools({ card }: { card: CardView }) {
   const t = useTranslations("CardPage");
+  const c = useTranslations("Categories");
   const format = useFormatter();
   const router = useRouter();
   const ids = useId();
@@ -40,6 +52,11 @@ export function CardOwnerTools({ card }: { card: CardView }) {
   const [imagePrompt, setImagePrompt] = useState(card.imagePrompt ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kategoria wybrana ponad uprawnienia: nie zapisujemy, tylko pokazujemy ostrzeżenie
+  // z linkiem do ustawień (nowa karta); po powrocie uprawnienia odświeżają się same.
+  const [wantedRating, setWantedRating] = useState<CardRating | null>(null);
+  const maxRating: CardRating = card.canChange.rating.at(-1) ?? "SAFE";
+  useRefreshOnFocus();
 
   const until = card.guestEditUntil
     ? format.dateTime(new Date(card.guestEditUntil), { dateStyle: "medium", timeStyle: "short" })
@@ -60,7 +77,13 @@ export function CardOwnerTools({ card }: { card: CardView }) {
       const res = await fetch(input, init);
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(body.error === "not_found" ? t("errors.expired") : t("errors.generic"));
+        setError(
+          body.error === "not_found"
+            ? t("errors.expired")
+            : body.error === "rating_not_allowed"
+              ? t("errors.rating_not_allowed")
+              : t("errors.generic"),
+        );
         return false;
       }
       return true;
@@ -86,7 +109,12 @@ export function CardOwnerTools({ card }: { card: CardView }) {
     }
   }
 
-  async function changeSettings(settings: { visibility?: "PUBLIC" | "PRIVATE"; nsfw?: boolean }) {
+  async function changeSettings(settings: {
+    visibility?: "PUBLIC" | "PRIVATE";
+    rating?: CardRating;
+    artStyle?: ArtStyle | null;
+    language?: RecipeLanguage | null;
+  }) {
     const ok = await call(`/api/cards/${card.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -141,7 +169,7 @@ export function CardOwnerTools({ card }: { card: CardView }) {
         </div>
       )}
 
-      {mode === "idle" && (card.canChange.visibility || card.canChange.nsfw) && (
+      {mode === "idle" && (
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {card.canChange.visibility && (
             <div className="flex items-center gap-2">
@@ -155,25 +183,103 @@ export function CardOwnerTools({ card }: { card: CardView }) {
                     visibility: e.target.value === "PRIVATE" ? "PRIVATE" : "PUBLIC",
                   })
                 }
-                className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
+                className={selectClass}
               >
                 <option value="PUBLIC">{t("visibilityPublic")}</option>
                 <option value="PRIVATE">{t("visibilityPrivate")}</option>
               </select>
             </div>
           )}
-          {card.canChange.nsfw && (
+          {card.canChange.rating.length > 0 && (
             <div className="flex items-center gap-2">
-              <Checkbox
-                id={`${ids}-nsfw`}
-                checked={card.nsfw}
+              <Label htmlFor={`${ids}-rating`}>{t("rating")}</Label>
+              <select
+                id={`${ids}-rating`}
+                value={wantedRating ?? card.rating}
                 disabled={busy}
-                onCheckedChange={(checked) => void changeSettings({ nsfw: checked === true })}
-              />
-              <Label htmlFor={`${ids}-nsfw`}>{t("nsfwFlag")}</Label>
+                onChange={(e) => {
+                  const rating = cardRatingSchema.parse(e.target.value);
+                  if (rating === card.rating || card.canChange.rating.includes(rating)) {
+                    setWantedRating(null);
+                    if (rating !== card.rating) void changeSettings({ rating });
+                  } else {
+                    setWantedRating(rating);
+                  }
+                }}
+                className={selectClass}
+              >
+                {cardRatings.map((r) => (
+                  <option key={r} value={r}>
+                    {c(`ratings.${r}`)}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${ids}-style`}>{t("artStyle")}</Label>
+            <select
+              id={`${ids}-style`}
+              value={card.artStyle ?? ""}
+              disabled={busy}
+              onChange={(e) =>
+                void changeSettings({
+                  artStyle: e.target.value ? artStyleSchema.parse(e.target.value) : null,
+                })
+              }
+              className={selectClass}
+            >
+              <option value="">{t("artStyleNone")}</option>
+              {artStyles.map((s) => (
+                <option key={s} value={s}>
+                  {c(`styles.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${ids}-language`}>{t("language")}</Label>
+            <select
+              id={`${ids}-language`}
+              value={card.language ?? ""}
+              disabled={busy}
+              onChange={(e) =>
+                void changeSettings({
+                  language: recipeLanguageSchema.safeParse(e.target.value).data ?? null,
+                })
+              }
+              className={selectClass}
+            >
+              <option value="">{t("languageNone")}</option>
+              {recipeLanguages.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+      )}
+      {mode === "idle" && wantedRating && card.canChange.rating.includes(wantedRating) && (
+        // Uprawnienia włączone w ustawieniach (nowa karta), strona odświeżona: można zapisać.
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={busy}
+          onClick={() => {
+            void changeSettings({ rating: wantedRating });
+            setWantedRating(null);
+          }}
+        >
+          {t("saveRating", { rating: c(`ratings.${wantedRating}`) })}
+        </Button>
+      )}
+      {mode === "idle" && card.canChange.rating.length > 0 && (
+        <RatingPermissionNotice
+          rating={wantedRating ?? card.rating}
+          maxRating={maxRating}
+          guest={false}
+        />
       )}
 
       {mode === "confirmDelete" && (

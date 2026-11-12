@@ -1,16 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CardPanel } from "@/components/cards/card-panel";
 import { SaveCardControls } from "@/components/cards/save-card-controls";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@/i18n/navigation";
 import type { SessionView } from "@/lib/sessions/types";
 import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
+import { activityLabelKey, flowActivities, primaryActivities } from "./activity-labels";
 import { ChatPane, type ManualTarget } from "./chat-pane";
 import { LlmStatusBadge } from "./llm-status-badge";
 import { PhaseStatusBar } from "./phase-status";
@@ -22,18 +24,56 @@ type Tab = "chat" | "card";
 
 export function CreatorScreen({ session }: { session: SessionView }) {
   const t = useTranslations("Session");
-  const { messages, context, draft, phase, error, truncated, send } = useSessionStream({
-    sessionId: session.id,
-    initialMessages: session.messages,
-    initialContext: session.context,
-  });
+  const ta = useTranslations("Actions");
+  const { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop } =
+    useSessionStream({
+      sessionId: session.id,
+      initialMessages: session.messages,
+      initialContext: session.context,
+    });
   const card = useCardDraft(session.id, session.draft, messages, {
     loneFirstMessage: session.mode === "first-message",
+    keepFirstMessage: session.mode === "compress",
   });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
+  const [follow, setFollow] = useState(true);
+  const followId = useId();
+  const stopFollowing = useCallback(() => setFollow(false), []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoStarted = useRef(false);
+  // Kategoria sesji odświeżana po powrocie do karty przeglądarki (np. z ustawień konta):
+  // wyłączenie NSFW / +18 w trakcie sesji obniża kategorię, a panel zapisu ostrzega o tym.
+  const ratingsMounted = useRef(false);
+  const [ratings, setRatings] = useState({
+    rating: session.rating,
+    requestedRating: session.requestedRating,
+    maxRating: session.maxRating,
+  });
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch(`/api/sessions/${session.id}/rating`)
+        .then((res) => (res.ok ? (res.json() as Promise<typeof ratings>) : null))
+        .then((next) => {
+          if (next) {
+            const { rating, requestedRating, maxRating } = next;
+            setRatings({ rating, requestedRating, maxRating });
+          }
+        })
+        .catch(() => {});
+    };
+    // Powrót na stronę w tej samej karcie (Next.js przywraca widok ze stanem, efekty
+    // uruchamiają się ponownie): odśwież od razu; przy pierwszym montażu dane są świeże.
+    if (ratingsMounted.current) refresh();
+    ratingsMounted.current = true;
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [session.id]);
 
   const busy = phase.kind !== "idle";
   const awaitingReply = messages.at(-1)?.role === "user";
@@ -49,6 +89,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     const content = text.trim();
     if (!content || busy) return;
     setInput("");
+    setFollow(true);
     const result = await send(content);
     if (!result?.ok && result?.rejected) setInput(content);
   }
@@ -69,7 +110,15 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-heading text-xl font-semibold">{session.recipeTitle}</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor={followId} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id={followId}
+              checked={follow}
+              onCheckedChange={(checked) => setFollow(checked === true)}
+            />
+            {t("follow")}
+          </label>
           <LlmStatusBadge />
           <Link href="/create" className="text-sm underline underline-offset-4">
             {t("newSession")}
@@ -81,7 +130,9 @@ export function CreatorScreen({ session }: { session: SessionView }) {
         sessionId={session.id}
         draft={card.draft}
         ownerKind={session.ownerKind}
-        nsfw={session.nsfw}
+        rating={ratings.rating}
+        requestedRating={ratings.requestedRating}
+        maxRating={ratings.maxRating}
       />
 
       <div role="tablist" className="flex gap-1 lg:hidden">
@@ -112,19 +163,26 @@ export function CreatorScreen({ session }: { session: SessionView }) {
           <ChatPane
             messages={messages}
             draft={draft}
-            firstMessageLabel={session.mode === "first-message" ? t("card") : t("concept")}
+            firstMessageLabel={
+              session.mode === "first-message" || session.mode === "compress"
+                ? t("card")
+                : t("concept")
+            }
             onUseAs={moveToCard}
+            follow={follow}
+            onUserScrollUp={stopFollowing}
           />
 
           <div className="flex min-h-6 flex-wrap items-center gap-2">
             <QueueBadge phase={phase} />
             {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
+            {stopped && <p className="text-sm text-amber-600">{t("stopped")}</p>}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {t(`errors.${error}`)}
               </p>
             )}
-            {!busy && awaitingReply && error && (
+            {!busy && awaitingReply && (error || stopped) && (
               <Button size="sm" variant="secondary" onClick={() => void send()}>
                 {t("retry")}
               </Button>
@@ -133,7 +191,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
 
           <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
             <ActionBar
-              activities={session.activities}
+              activities={session.activities.filter((a) => !flowActivities.includes(a))}
               withBackCommand={session.mode === "full"}
               disabled={busy || awaitingReply}
               onSend={(command) => void submit(command)}
@@ -164,9 +222,37 @@ export function CreatorScreen({ session }: { session: SessionView }) {
                 rows={3}
                 className="flex-1"
               />
-              <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
-                {t("send")}
-              </Button>
+              <div className="flex flex-col gap-2">
+                {/* Przebieg kreatora nad „Wyślij”: Dalej (next / go), Dokończ uciętą (continue). */}
+                {!busy &&
+                  flowActivities
+                    .filter((a) => session.activities.includes(a))
+                    .map((activity) => (
+                      <Button
+                        key={activity}
+                        type="button"
+                        variant={primaryActivities.has(activity) ? "default" : "outline"}
+                        disabled={awaitingReply}
+                        title={ta("sendsCommand", { command: activity })}
+                        onClick={() => void submit(activity)}
+                      >
+                        {ta(`items.${activityLabelKey(activity) ?? "next"}`)}
+                      </Button>
+                    ))}
+                {busy && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={stopping}
+                    onClick={() => void stop()}
+                  >
+                    {stopping ? t("stopping") : t("stop")}
+                  </Button>
+                )}
+                <Button type="submit" disabled={busy || awaitingReply || !input.trim()}>
+                  {t("send")}
+                </Button>
+              </div>
             </form>
           </div>
         </div>

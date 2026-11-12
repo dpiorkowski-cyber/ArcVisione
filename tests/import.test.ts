@@ -60,3 +60,39 @@ describe("import karty (First Message Builder)", () => {
     expect(card.description).toBe("{{char}} and {{user}}");
   });
 });
+
+describe("import karty V3 (nowsze SillyTavern)", () => {
+  const v3 = {
+    spec: "chara_card_v3",
+    spec_version: "3.0",
+    data: {
+      name: "Nova",
+      description: "[Basic Info] Nova. {{user}} is her pilot.",
+      first_mes: "Engines hum as {{user}} boards.",
+      tags: ["sci-fi"],
+      group_only_greetings: [],
+    },
+  };
+  const expected = {
+    name: "Nova",
+    description: "[Basic Info] Nova. {{user}} is her pilot.",
+    firstMessage: "Engines hum as {{user}} boards.",
+    tags: ["sci-fi"],
+  };
+
+  it("JSON z spec chara_card_v3", () => {
+    expect(parseImportedCard(Buffer.from(JSON.stringify(v3)))).toEqual(expected);
+  });
+
+  it("PNG tylko z chunkiem ccv3 (bez chara)", async () => {
+    const { readChunks, encodeChunks } = await import("@/lib/cards/png");
+    const chunks = readChunks(await png());
+    const payload = Buffer.from(JSON.stringify(v3), "utf8").toString("base64");
+    const ccv3 = {
+      type: "tEXt",
+      data: Buffer.concat([Buffer.from("ccv3\0", "latin1"), Buffer.from(payload, "latin1")]),
+    };
+    const file = encodeChunks([...chunks.slice(0, -1), ccv3, chunks.at(-1)!]);
+    expect(parseImportedCard(file)).toEqual(expected);
+  });
+});

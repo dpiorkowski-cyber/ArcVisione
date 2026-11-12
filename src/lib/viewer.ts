@@ -11,6 +11,8 @@ export interface CurrentUser {
   username: string;
   email: string;
   role: "USER" | "ADMIN";
+  showAdult: boolean;
+  /** NSFW działa tylko razem z +18. */
   showNsfw: boolean;
   locale: "pl" | "en";
 }
@@ -30,7 +32,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     username: u.username,
     email: u.email,
     role: roleSchema.catch("USER").parse(u.role),
-    showNsfw: u.showNsfw === true,
+    showAdult: u.showAdult === true,
+    showNsfw: u.showAdult === true && u.showNsfw === true,
     locale: localeSchema.catch("pl").parse(u.locale),
   };
 });
@@ -38,6 +41,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 /** Kto ogląda stronę / woła API: zalogowany użytkownik albo gość (cookie guest_id). */
 export async function getViewer(): Promise<Viewer> {
   const user = await getCurrentUser();
-  if (user) return { kind: "user", userId: user.id, role: user.role, showNsfw: user.showNsfw };
+  if (user) {
+    const { id: userId, role, showAdult, showNsfw } = user;
+    return { kind: "user", userId, role, showAdult, showNsfw };
+  }
   return { kind: "guest", guestId: await readGuestId() };
 }

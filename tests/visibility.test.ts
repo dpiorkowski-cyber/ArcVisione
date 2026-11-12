@@ -28,13 +28,18 @@ const viewerA: Viewer = { kind: "guest", guestId: guestA };
 const viewerB: Viewer = { kind: "guest", guestId: guestB };
 
 let author: Viewer;
+/** +18 i NSFW włączone. */
 let adultUser: Viewer;
+/** Tylko +18 (stan po migracji dawnego 18+). */
+let adultOnlyUser: Viewer;
 let minorUser: Viewer;
 let admin: Viewer;
+/** Viewer z NSFW, ale bez +18: canSeeNsfw wymaga obu (getViewer i tak tego nie zwróci). */
+let nsfwWithoutAdult: Viewer;
 const ids: Record<string, string> = {};
 const tagMarker = `tag-${run}`;
 
-async function user(role: "USER" | "ADMIN", showNsfw: boolean) {
+async function user(role: "USER" | "ADMIN", showAdult: boolean, showNsfw = showAdult) {
   const u = await db.user.create({
     data: {
       email: `${randomUUID()}@test.local`,
@@ -42,10 +47,11 @@ async function user(role: "USER" | "ADMIN", showNsfw: boolean) {
       name: "Test",
       role,
       status: "ACTIVE",
+      showAdult,
       showNsfw,
     },
   });
-  return { kind: "user" as const, userId: u.id, role, showNsfw };
+  return { kind: "user" as const, userId: u.id, role, showAdult, showNsfw };
 }
 
 async function card(name: string, data: Record<string, unknown>) {
@@ -70,12 +76,15 @@ async function card(name: string, data: Record<string, unknown>) {
 beforeAll(async () => {
   author = await user("USER", false);
   adultUser = await user("USER", true);
+  adultOnlyUser = await user("USER", true, false);
   minorUser = await user("USER", false);
+  nsfwWithoutAdult = await user("USER", false, true);
   admin = await user("ADMIN", false);
   const authorId = author.kind === "user" ? author.userId : "";
 
   ids.publicGuest = await card(`Żaneta ${run}`, { guestId: guestA, imageKey: key(1) });
-  ids.nsfw = await card(`Nsfw ${run}`, { ownerId: authorId, nsfw: true, imageKey: key(2) });
+  ids.nsfw = await card(`Nsfw ${run}`, { ownerId: authorId, rating: "NSFW", imageKey: key(2) });
+  ids.adult = await card(`Adult ${run}`, { ownerId: authorId, rating: "ADULT", imageKey: key(5) });
   ids.private = await card(`Private ${run}`, {
     ownerId: authorId,
     visibility: "PRIVATE",
@@ -99,6 +108,8 @@ describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () 
     ["gość bez cookie", () => anonymous],
     ["gość z cookie", () => viewerB],
     ["użytkownik bez 18+", () => minorUser],
+    ["użytkownik tylko z +18 (bez NSFW)", () => adultOnlyUser],
+    ["NSFW bez +18 (niespójny stan) nic nie daje", () => nsfwWithoutAdult],
   ] as const) {
     it(`${label}: galeria, link bezpośredni, eksport (getVisibleCard), obraz`, async () => {
       const viewer = get();
@@ -119,14 +130,38 @@ describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () 
     expect(await galleryIds(author)).not.toContain(ids.nsfw);
   });
 
+  it("+18: gość i użytkownik bez +18 nie, użytkownik z +18 (z NSFW i bez) tak", async () => {
+    for (const viewer of [anonymous, viewerB, minorUser, nsfwWithoutAdult]) {
+      expect(await galleryIds(viewer)).not.toContain(ids.adult);
+      expect(await getVisibleCard(viewer, ids.adult)).toBeNull();
+      expect(await imageVisibleTo(viewer, key(5))).toBe(false);
+    }
+    for (const viewer of [adultOnlyUser, adultUser]) {
+      expect(await galleryIds(viewer)).toContain(ids.adult);
+      expect(await getVisibleCard(viewer, ids.adult)).not.toBeNull();
+      expect(await imageVisibleTo(viewer, key(5))).toBe(true);
+    }
+    const view = await getVisibleCard(adultOnlyUser, ids.adult);
+    expect(view).toMatchObject({ rating: "ADULT", cardSize: "BIG", artStyle: null });
+  });
+
   it("tagi z galerii nie zdradzają kart NSFW", async () => {
     const nsfwOnlyTag = `nsfwonly-${run}`;
     await db.card.update({
       where: { id: ids.nsfw },
       data: { tags: { create: [{ tag: { create: { name: nsfwOnlyTag } } }] } },
     });
-    expect(await popularTags(anonymous, 1000)).not.toContain(nsfwOnlyTag);
-    expect(await popularTags(adultUser, 1000)).toContain(nsfwOnlyTag);
+    expect(await popularTags(anonymous, undefined, 1000)).not.toContain(nsfwOnlyTag);
+    expect(await popularTags(adultUser, undefined, 1000)).toContain(nsfwOnlyTag);
+    // Filtr panelu: przy wybranym tylko Safe tag kart NSFW znika z propozycji.
+    const safeOnly = {
+      ratings: ["SAFE" as const],
+      style: null,
+      size: null,
+      language: null,
+      reveal: false,
+    };
+    expect(await popularTags(adultUser, safeOnly, 1000)).not.toContain(nsfwOnlyTag);
   });
 });
 
@@ -160,7 +195,7 @@ describe("karty prywatne, usunięte i ukryte", () => {
 describe("Moje karty (Faza 4)", () => {
   it("tylko karty autora (także prywatne i NSFW); nic dla innych i gości", async () => {
     const mine = (await listMyCards(author)).map((c) => c.id);
-    expect(mine).toEqual(expect.arrayContaining([ids.nsfw, ids.private]));
+    expect(mine).toEqual(expect.arrayContaining([ids.nsfw, ids.adult, ids.private]));
     expect(mine).not.toContain(ids.publicGuest);
     for (const viewer of [adultUser, minorUser, admin]) {
       const theirs = (await listMyCards(viewer)).map((c) => c.id);
@@ -170,6 +205,20 @@ describe("Moje karty (Faza 4)", () => {
     expect(await listMyCards(viewerA)).toEqual([]);
   });
   // Ścieżki HTTP (eksport, obraz + blur, FM Builder, sesja Better Auth): tests/routes-visibility.test.ts
+});
+
+describe("galeria: pole „Tagi” (wszystkie wpisane tagi)", () => {
+  it("karta musi mieć każdy wpisany tag; wielkość liter bez znaczenia", async () => {
+    const extra = `extra-${run}`;
+    await db.card.update({
+      where: { id: ids.publicGuest },
+      data: { tags: { create: [{ tag: { create: { name: extra } } }] } },
+    });
+    const search = async (tags: string[]) =>
+      (await listGallery(anonymous, { tags })).items.map((i) => i.id);
+    expect(await search([tagMarker.toUpperCase(), extra])).toEqual([ids.publicGuest]);
+    expect(await search([tagMarker, "nie-ma-takiego-tagu"])).toEqual([]);
+  });
 });
 
 describe("galeria", () => {
@@ -214,13 +263,14 @@ describe("edycja karty gościa przez 24 h", () => {
     );
   });
 
-  it("zapis: PUBLIC, bez NSFW, tagi znormalizowane, sesja zamknięta", async () => {
+  it("zapis: PUBLIC, SAFE, BIG, tagi znormalizowane, sesja zamknięta", async () => {
     const row = await db.card.findUniqueOrThrow({
       where: { id: cardId },
       include: { tags: { include: { tag: true } } },
     });
     expect(row.visibility).toBe("PUBLIC");
-    expect(row.nsfw).toBe(false);
+    expect(row.rating).toBe("SAFE");
+    expect(row.cardSize).toBe("BIG");
     expect(row.name).toBe("Kael");
     expect(row.searchName).toBe("kael");
     expect(row.tags.map((t) => t.tag.name).sort()).toEqual(["fantasy", "slow burn"]);

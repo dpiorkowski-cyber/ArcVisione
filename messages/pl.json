@@ -19,7 +19,7 @@
   },
   "HomePage": {
     "title": "ArcVisione",
-    "tagline": "Kreator kart postaci do SillyTavern prowadzony przez LLM.",
+    "tagline": "Kreator kart postaci do RolePlay'u w SillyTavern prowadzony przez LLM.",
     "cta": "Utwórz kartę"
   },
   "NotFound": {
@@ -30,16 +30,28 @@
     "title": "Utwórz kartę",
     "subtitle": "Wybierz tryb kreatora.",
     "full": {
-      "title": "Pełny kreator",
+      "title": "Pełny kreator (Big Card)",
       "description": "Wywiad sekcja po sekcji. Model proponuje pomysły, a Ty zatwierdzasz każdy fragment karty."
     },
     "quick": {
-      "title": "Szybki kreator",
+      "title": "Szybki kreator (Big Card)",
       "description": "Kilka pytań w jednej lub dwóch rundach, potem model sam pisze całą kartę. Wymyślone elementy możesz zawetować."
     },
     "firstMessage": {
       "title": "First Message Builder",
       "description": "Masz już opis postaci? Wklej go, a model napisze scenę otwierającą (First Message)."
+    },
+    "manual": {
+      "title": "Ręcznie / import z SillyTavern",
+      "description": "Bez czatu z modelem: wklej tekst z notatek albo wczytaj gotową kartę (PNG/JSON) z SillyTavern."
+    },
+    "small": {
+      "title": "Small Card",
+      "description": "Minimalna karta w formacie tagów (150-350 tokenów): od razu albo po maks. 3 pytaniach. Mniej tokenów w każdej turze roleplayu."
+    },
+    "compress": {
+      "title": "Odchudź kartę (Big → Small)",
+      "description": "Masz dużą kartę? Model zamieni jej Description w Small Card w formacie tagów, bez wymyślania nowych faktów. First Message zostaje bez zmian, oryginał też."
     }
   },
   "StartForm": {
@@ -56,11 +68,16 @@
     },
     "chatLanguage": "Język rozmowy",
     "cardLanguage": "Język karty",
-    "nsfw": {
-      "label": "Sekcja Intimacy (18+)",
-      "guestHint": "Dostępne po zalogowaniu i włączeniu treści 18+ w ustawieniach konta.",
-      "noAdultHint": "Włącz treści 18+ w ustawieniach konta, żeby korzystać z tej sekcji.",
-      "adultHint": "Karta utworzona z tą opcją zostanie oznaczona jako NSFW."
+    "rating": {
+      "label": "Kategoria karty",
+      "guestHint": "Gość tworzy tylko karty Safe. +18 i NSFW są dostępne po zalogowaniu i włączeniu w ustawieniach konta.",
+      "safeOnlyHint": "Włącz +18 (i ewentualnie NSFW) w ustawieniach konta, żeby tworzyć takie karty.",
+      "adultOnlyHint": "NSFW wymaga włączenia w ustawieniach konta.",
+      "descriptions": {
+        "SAFE": "Bez sekcji Intimacy i treści dla dorosłych.",
+        "ADULT": "Dojrzałe motywy w całej karcie i sekcja Intimacy (orientacja, preferencje, granice postaci) bez dosłownych opisów - w granicach akceptowanych przez publiczne modele. Karta nie zawiera żadnych zakazów ani instrukcji dla roleplayu.",
+        "NSFW": "Pełna sekcja Intimacy, dosłowne opisy dozwolone. Obraz karty jest rozmyty w galerii."
+      }
     },
     "submit": "Rozpocznij",
     "submitting": "Tworzenie sesji…",
@@ -72,7 +89,8 @@
       "not_found": "Wybrana karta jest niedostępna.",
       "import_too_large": "Plik jest za duży (maks. 5 MB).",
       "import_no_card": "W pliku nie ma karty postaci (brak Description).",
-      "import_invalid": "Nie udało się odczytać karty z pliku."
+      "import_invalid": "Nie udało się odczytać karty z pliku.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "source": {
       "title": "Źródło karty",
@@ -82,6 +100,21 @@
       "clear": "Zmień",
       "import": "Import pliku PNG / JSON (SillyTavern)",
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
+    },
+    "compressCard": {
+      "label": "Description karty do odchudzenia",
+      "placeholder": "Wklej Description karty.",
+      "hint": "Model nie zmienia postaci ani nie dodaje faktów - tylko kompresuje Description do tagów. Wynik zapisze się jako nowa karta Small."
+    },
+    "toggles": {
+      "interview": {
+        "label": "Najpierw pytania (maks. 3)",
+        "hint": "Bez zaznaczenia model od razu pisze kartę i sam uzupełnia luki."
+      }
+    },
+    "compressFirstMessage": {
+      "label": "First Message (opcjonalnie)",
+      "hint": "Nie jest skracany ani wysyłany do modelu - trafi bez zmian do nowej karty Small."
     }
   },
   "Session": {
@@ -97,7 +130,12 @@
     "thinking": "Model myśli…",
     "generating": "Model pisze…",
     "queue": "W kolejce: pozycja {position}",
-    "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Napisz „continue”, żeby model dokończył.",
+    "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Kliknij „Dokończ uciętą odpowiedź” (albo napisz „continue”), żeby model dokończył.",
+    "stopped": "Zatrzymano. Fragment odpowiedzi został zapisany – „Kontynuuj” pozwala go dokończyć.",
+    "interrupted": "przerwano",
+    "stop": "Stop",
+    "stopping": "Zatrzymywanie…",
+    "follow": "Podążaj za tekstem",
     "contextWarning": "Rozmowa zajmuje ok. {percent}% okna kontekstu modelu. Przy zapełnieniu model zacznie gubić wcześniejsze ustalenia.",
     "newSession": "Nowa karta",
     "errors": {
@@ -140,8 +178,13 @@
       "moreTension": "Więcej napięcia",
       "tags": "Tagi",
       "imagePrompt": "Prompt obrazu",
-      "next": "Dalej",
-      "continue": "Kontynuuj"
+      "next": "Dalej →",
+      "continue": "Dokończ uciętą odpowiedź",
+      "go": "Pisz kartę",
+      "moreSpecificTags": "Konkretniejsze tagi",
+      "anotherFirstMessage": "Inny First Message",
+      "restoreDropped": "Przywróć pominięte",
+      "evenShorter": "Jeszcze krócej"
     }
   },
   "LlmStatus": {
@@ -182,7 +225,7 @@
     "description": "Description",
     "firstMessage": "First Message",
     "tags": "Tagi",
-    "tagsPlaceholder": "fantasy, dramat, slow burn",
+    "tagsPlaceholder": "fantasy, dramat, slow burn albo #fantasy #dramat",
     "tokens": "~{count} tokenów",
     "modelTokens": "model: {count}",
     "pending": "Model zaproponował nową wersję tego pola.",
@@ -218,7 +261,7 @@
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna (w galerii)",
     "visibilityPrivate": "Prywatna (tylko dla mnie)",
-    "nsfwFlagHint": "Kreator działał z treściami 18+: karta zapisze się z oznaczeniem NSFW.",
+    "ratingHint": "Karta zapisze się w kategorii:",
     "saveCardUser": "Zapisz kartę",
     "imagePrompt": "Prompt do generowania obrazu",
     "imagePromptPlaceholder": "Kreator przygotuje go na końcu rozmowy (512×768, po angielsku).",
@@ -226,7 +269,15 @@
     "copy": "Kopiuj",
     "copied": "Skopiowano",
     "askTags": "Poproś model o tagi",
-    "askImagePrompt": "Poproś model o prompt obrazu"
+    "askImagePrompt": "Poproś model o prompt obrazu",
+    "ratingDowngraded": "Uprawnienia do kategorii {requested} zostały wyłączone w trakcie tej sesji: karta zapisze się jako {rating}, a model od teraz pisze w granicach {rating}.",
+    "ratingDowngradedCheckSafe": "Przed zapisem zweryfikuj kartę pod wymogi Safe: usuń sekcję Intimacy i wszystkie treści dla dorosłych.",
+    "ratingDowngradedCheckAdult": "Przed zapisem zweryfikuj kartę pod wymogi +18: sekcja Intimacy bez dosłownych opisów aktów i anatomii, w granicach akceptowanych przez publiczne modele.",
+    "saveDowngraded": "Zweryfikowałem - zapisz jako {rating}",
+    "rating": "Kategoria",
+    "artStyle": "Styl grafiki",
+    "artStyleNone": "nie określono",
+    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
   },
   "Gallery": {
     "search": "Szukaj",
@@ -235,12 +286,28 @@
     "allTags": "Wszystkie",
     "count": "{count, plural, =0 {Brak kart} one {# karta} few {# karty} many {# kart} other {# karty}}",
     "empty": "Galeria jest jeszcze pusta. Utwórz pierwszą kartę!",
-    "emptyFiltered": "Brak kart pasujących do wyszukiwania.",
+    "emptyFiltered": "Brak kart pasujących do wyszukiwania lub filtrów.",
     "pagination": "Strony",
     "prev": "← Poprzednia",
     "next": "Następna →",
     "page": "Strona {page} z {pages}",
-    "yours": "Twoja"
+    "yours": "Twoja",
+    "guestAuthor": "gość",
+    "tagsSearch": "Tagi",
+    "tagsSearchPlaceholder": "Tagi: noir, slow burn albo #noir #mystery"
+  },
+  "Filters": {
+    "title": "Filtry",
+    "reveal": "Odsłoń grafiki",
+    "blur": "Rozmyj grafiki",
+    "rating": "Kategoria",
+    "style": "Styl grafiki",
+    "styleNone": "Nie określono",
+    "size": "Rozmiar karty",
+    "all": "Wszystkie",
+    "clear": "Wyczyść filtry",
+    "language": "Język karty",
+    "languageNone": "Nie określono"
   },
   "CardPage": {
     "back": "Galeria",
@@ -248,7 +315,7 @@
     "downloadPng": "Pobierz PNG",
     "downloadJson": "Pobierz JSON",
     "downloadHint": "PNG z osadzoną kartą – przeciągnij do SillyTavern.",
-    "meta": "Dodano {date} · wersja {version}",
+    "meta": "Dodano {date} · {author} · wersja {version}",
     "firstMessage": "First Message",
     "description": "Description",
     "empty": "(puste)",
@@ -263,16 +330,19 @@
     "cancel": "Anuluj",
     "save": "Zapisz zmiany",
     "name": "Imię",
-    "tags": "Tagi (po przecinku)",
+    "tags": "Tagi (po przecinku albo #tag #tag)",
     "errors": {
       "expired": "Edycja nie jest już możliwa (minęło 24 h albo karta została usunięta).",
-      "generic": "Nie udało się zapisać zmian."
+      "generic": "Nie udało się zapisać zmian.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna",
     "visibilityPrivate": "Prywatna",
-    "nsfwFlag": "Karta NSFW (18+)",
-    "nsfwHidden": "Karta oznaczona jako 18+. Obraz jest rozmyty, a treść ukryta.",
+    "rating": "Kategoria",
+    "artStyle": "Styl grafiki",
+    "artStyleNone": "nie określono",
+    "nsfwHidden": "Karta oznaczona jako NSFW. Obraz jest rozmyty, a treść ukryta.",
     "nsfwReveal": "Odsłoń kartę",
     "firstMessageBuilder": "First Message Builder",
     "firstMessageBuilderOwn": "Nowy First Message zapisze się do tej karty.",
@@ -282,7 +352,13 @@
     "expand": "Rozwiń",
     "collapse": "Zwiń",
     "copy": "Kopiuj",
-    "copied": "Skopiowano"
+    "copied": "Skopiowano",
+    "saveRating": "Zapisz kategorię {rating}",
+    "compress": "Odchudź kartę",
+    "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian.",
+    "guestAuthor": "gość",
+    "language": "Język karty",
+    "languageNone": "nie określono"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -362,23 +438,56 @@
     "username": "Nazwa użytkownika",
     "email": "E-mail",
     "language": "Język interfejsu",
-    "showNsfw": "Pokaż treści 18+",
-    "showNsfwHint": "Karty NSFW w galerii i kreator z treściami dla dorosłych. Karty są domyślnie rozmyte i odsłaniane kliknięciem.",
+    "showAdult": "Pokaż treści +18",
+    "showAdultHint": "Karty +18: dojrzałe motywy bez treści erotycznych (przemoc, używki, intymność w granicach). Bez rozmycia.",
+    "showNsfw": "Pokaż treści NSFW",
+    "showNsfwHint": "Karty erotyczne i kreator NSFW (tylko model lokalny). Obrazy są domyślnie rozmyte. Wymaga włączonego +18.",
     "confirmedAt": "Pełnoletność potwierdzona: {date}",
     "confirmAdult": "Potwierdzam, że mam ukończone 18 lat i chcę widzieć treści dla dorosłych.",
     "save": "Zapisz",
     "saved": "Zapisano.",
-    "error": "Nie udało się zapisać ustawień."
+    "error": "Nie udało się zapisać ustawień.",
+    "returnHint": "Ustawienia otwarte z formularza karty. Po zapisaniu wróć do tamtej karty przeglądarki - Twoja praca jest zachowana.",
+    "returnClose": "Zamknij i wróć do karty"
   },
   "CardBadges": {
     "private": "prywatna",
-    "nsfw": "18+"
+    "small": "Small"
+  },
+  "Categories": {
+    "ratings": {
+      "SAFE": "Safe",
+      "ADULT": "+18",
+      "NSFW": "NSFW"
+    },
+    "styles": {
+      "REALISTIC": "Realistyczny",
+      "SEMI_REALISTIC": "Półrealistyczny",
+      "ANIME": "Anime / Manga",
+      "CARTOON": "Kreskówka / Komiks",
+      "RENDER_3D": "Render 3D",
+      "PAINTERLY": "Malarski / Ilustracja",
+      "PIXEL_ART": "Pixel art",
+      "OTHER": "Inny"
+    },
+    "sizes": {
+      "BIG": "Big Card",
+      "SMALL": "Small Card"
+    },
+    "nsfwWarning": "NSFW: tylko do tworzenia i roleplayu na lokalnym modelu LLM!",
+    "notAllowed": "Nie masz uprawnień do zapisu karty {rating}. Włącz {rating} w ustawieniach konta.",
+    "notAllowedGuest": "Karty {rating} mogą zapisywać tylko zalogowani użytkownicy z włączonym {rating} w ustawieniach konta.",
+    "openSettings": "Otwórz ustawienia konta",
+    "openLogin": "Zaloguj się",
+    "keepProgress": "Otworzy się w nowej karcie przeglądarki. Po zmianie wróć tutaj - wpisane dane zostaną, a uprawnienia odświeżą się same.",
+    "mislabelWarning": "Uwaga: karta z treściami NSFW zapisana jako +18 albo Safe może zostać usunięta, a konto otrzymać ostrzeżenie lub blokadę."
   },
   "MyCards": {
     "title": "Moje karty",
     "subtitle": "Twoje karty publiczne i prywatne. Edycja, usuwanie i widoczność - na stronie karty.",
     "create": "Utwórz kartę",
     "empty": "Nie masz jeszcze żadnych kart.",
+    "emptyFiltered": "Brak Twoich kart pasujących do filtrów.",
     "loginRequired": "Ta strona jest dostępna po zalogowaniu.",
     "loginLink": "Zaloguj się"
   },
@@ -386,5 +495,43 @@
     "label": "Motyw",
     "dark": "Ciemny motyw",
     "light": "Jasny motyw"
+  },
+  "ManualCard": {
+    "title": "Karta ręcznie / import z SillyTavern",
+    "subtitle": "Wypełnij pola samodzielnie albo wczytaj gotową kartę. Obraz możesz wybrać z pliku lub wkleić ze schowka (Ctrl+V).",
+    "import": "Wczytaj kartę z SillyTavern (PNG lub JSON)",
+    "importHint": "Pola zostaną wypełnione z pliku; obraz PNG karty stanie się obrazem karty. Wszystko możesz potem zmienić.",
+    "imported": "Wczytano: {file}. Sprawdź pola przed zapisem.",
+    "image": "Obraz",
+    "imageHint": "PNG, JPG lub WebP do 5 MB, przycinany do 2:3. Możesz też wkleić obraz (Ctrl+V).",
+    "removeImage": "Usuń obraz",
+    "name": "Imię",
+    "tags": "Tagi (po przecinku albo #tag #tag)",
+    "imagePrompt": "Prompt do generowania obrazu",
+    "imagePromptHint": "Opcjonalny. Nie jest częścią pliku dla SillyTavern.",
+    "rating": "Kategoria",
+    "artStyle": "Styl grafiki",
+    "artStyleNone": "nie określono",
+    "size": "Rozmiar karty",
+    "visibility": "Widoczność",
+    "visibilityPublic": "Publiczna",
+    "visibilityPrivate": "Prywatna",
+    "guestHint": "Jako gość zapisujesz kartę publiczną w kategorii Safe; edycja z tej przeglądarki przez 24 h.",
+    "save": "Zapisz kartę",
+    "saving": "Zapisywanie…",
+    "errors": {
+      "invalid_input": "Uzupełnij imię i Description.",
+      "rate_limited": "Osiągnięto dzienny limit zapisanych kart. Spróbuj jutro.",
+      "image_too_large": "Obraz jest za duży (maks. 5 MB).",
+      "image_unsupported": "Nieobsługiwany format obrazu (PNG, JPG, WebP).",
+      "image_invalid": "Nie udało się odczytać obrazu.",
+      "import_too_large": "Plik jest za duży (maks. 5 MB).",
+      "import_no_card": "W pliku nie ma karty postaci (brak Description).",
+      "import_invalid": "Nie udało się odczytać karty z pliku.",
+      "generic": "Nie udało się zapisać karty. Spróbuj ponownie.",
+      "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
+    },
+    "language": "Język karty",
+    "languageNone": "nie określono"
   }
 }

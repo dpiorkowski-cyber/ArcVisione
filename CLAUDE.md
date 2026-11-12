@@ -110,6 +110,28 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   `createIsolatedDatabase()` z `tests/setup/isolated-db.ts` + `vi.mock("next/headers")`
   (wzór: `tests/routes-visibility.test.ts`).
 
+- Z Fazy 4.1: kategoria karty to `Card.rating` (SAFE | ADULT | NSFW, `src/lib/cards/rating.ts`),
+  nie flaga `nsfw`. Uprawnienia: `allowedRatings` (visibility.ts), `ownerMaxRating`
+  (sessions/store.ts; NSFW tylko `providerRef: local`). Kategoria ponad uprawnienia = 403
+  `rating_not_allowed`, nigdy ciche obniżenie (wyjątek: uprawnienia wyłączone w trakcie sesji -
+  wtedy ostrzeżenie przy zapisie). Karta nigdy nie zawiera zakazów ani instrukcji dla roleplayu.
+- Parametr recipe `nsfw` = off / limited / on. First Message nigdy nie jest skracany (Small Card,
+  kompresor). Kompresor zawsze tworzy nową kartę Small (fork), nie nadpisuje źródła.
+- Filtry galerii (`src/lib/cards/filters.ts`) tylko zawężają warunek z visibility.ts (AND).
+- `router.refresh()` w kreatorze odradzane (stan rozmowy); świeże dane przez osobny GET
+  (`/api/sessions/[id]/rating`). Formularze poza kreatorem: `useRefreshOnFocus`.
+- Edycje plików przez `node -e` w Bashu psują backticki (podstawienie komend): skrypty
+  jednorazowe zapisuj w `data/tmp/*.mjs` (Write) i uruchamiaj `node data/tmp/...`.
+- Katalog projektu jest synchronizowany przez dysk w chmurze, który przy konflikcie zmienia nazwy
+  folderów na `nazwa (# Name clash <data> <id> #)` (tak zniknęło `.next/server` i `data/tmp/test`).
+  Objaw: 500 „client reference manifest … does not exist”. Najpierw `ls .next` / szukaj
+  „Name clash”; naprawa = `npm run build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
+  `node_modules` i `data/` (baza SQLite!). Po `npm run typecheck` i tak buduj przed restartem.
+- Karty NSFW są rozmyte dla każdego, także dla autora (galeria, Moje karty, strona karty),
+  do kliknięcia „Odsłoń grafiki” / „Odsłoń kartę” (`?reveal=1`).
+- `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
+  SQLite przy migracji): sprawdź `Get-NetTCPConnection -LocalPort 3000` i zatrzymaj ten PID.
+
 ## Komendy
 - `npm run dev` - tryb deweloperski
 - `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
@@ -123,6 +145,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 2 - Parser, edytor, eksport
 - [x] Faza 3 - Zapis kart i galeria
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
+- [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [ ] Faza 5 - Własne połączenia API
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda

@@ -16,16 +16,60 @@ interface Props {
   firstMessageLabel: string;
   /** Tryb ręczny: przeniesienie zaznaczenia (albo całej odpowiedzi) do pola karty. */
   onUseAs?: (target: ManualTarget, text: string) => void;
+  /** „Podążaj za tekstem”: przewijanie do końca przy każdej nowej porcji odpowiedzi. */
+  follow: boolean;
+  /** Użytkownik sam przewinął w górę - wtedy przestajemy podążać za tekstem. */
+  onUserScrollUp: () => void;
 }
 
+const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
+
 // Treść wiadomości zawsze jako zwykły tekst (bez interpretacji HTML/markdown).
-export function ChatPane({ messages, draft, firstMessageLabel, onUseAs }: Props) {
+export function ChatPane({
+  messages,
+  draft,
+  firstMessageLabel,
+  onUseAs,
+  follow,
+  onUserScrollUp,
+}: Props) {
   const t = useTranslations("Session");
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, draft]);
+    if (follow) endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, draft, follow]);
+
+  // Ręczne przewijanie w górę (kółko, dotyk, klawisze) wyłącza podążanie za tekstem,
+  // żeby nowe porcje odpowiedzi nie ściągały strony z powrotem na dół.
+  useEffect(() => {
+    let touchY: number | null = null;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY < 0) onUserScrollUp();
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0]?.clientY ?? null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY;
+      if (touchY !== null && y !== undefined && y > touchY + 10) onUserScrollUp();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (SCROLL_UP_KEYS.has(e.key) && !(e.target instanceof HTMLTextAreaElement)) {
+        onUserScrollUp();
+      }
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onUserScrollUp]);
 
   return (
     <div className="flex flex-col gap-4" aria-live="polite">
@@ -33,13 +77,22 @@ export function ChatPane({ messages, draft, firstMessageLabel, onUseAs }: Props)
         <Bubble
           key={`${i}-${m.createdAt}`}
           role={m.role}
-          label={i === 0 ? firstMessageLabel : m.role === "user" ? t("you") : t("assistant")}
+          label={
+            i === 0
+              ? firstMessageLabel
+              : m.role === "user"
+                ? t("you")
+                : m.interrupted
+                  ? `${t("assistant")} · ${t("interrupted")}`
+                  : t("assistant")
+          }
           content={m.content}
           onUseAs={m.role === "assistant" ? onUseAs : undefined}
         />
       ))}
       {draft && <Bubble role="assistant" label={t("assistant")} content={draft} />}
-      <div ref={endRef} />
+      {/* Zapas pod ostatnią wiadomością: przewinięcie zostawia ją nad polem odpowiedzi. */}
+      <div ref={endRef} className="h-4 scroll-mb-80" />
     </div>
   );
 }

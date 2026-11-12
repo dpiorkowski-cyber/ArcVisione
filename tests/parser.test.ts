@@ -375,3 +375,113 @@ describe("parser: ucięcie i „continue” (karta „Pani Zbigniewa”)", () =>
     expect(parsed.description).toBeUndefined();
   });
 });
+
+describe("parser: Small Card (minimal 1.1.0) i kompresor (1.1.0), scenariusze mock", () => {
+  it("minimal: Description w formacie tagów, First Message, linia „Tags:”, makra nietknięte", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("minimal/happy/01.md") },
+    ]);
+    expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
+    expect(draft.description).toContain("{{user}}");
+    expect(draft.description).toMatch(/\{\{char\}\}: "Quiet\./);
+    expect(draft.description).not.toMatch(/tokens/i);
+    expect(draft.firstMessage).toMatch(/^Rain needles the cabin window/);
+    expect(draft.tags).toEqual(["noir", "harbour", "ferry pilot", "slow burn", "mystery", "1970s"]);
+    expect(draft.name).toBe("Vesna Kral");
+    // minimal 1.3.0: prompt obrazu w tej samej odpowiedzi, w osobnym bloku.
+    expect(draft.imagePrompt).toMatch(/^Half-body portrait of a wiry woman/);
+    expect(draft.imagePrompt).toMatch(/512x768$/);
+    expect(draft.firstMessage).not.toContain("Half-body portrait");
+  });
+
+  it("minimal: „another first message” podmienia tylko First Message", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: fixture("minimal/happy/01.md") },
+      { role: "user", content: "another first message" },
+      { role: "assistant", content: fixture("minimal/happy/02.md") },
+    ]);
+    expect(draft.firstMessage).toMatch(/^The ferry rocks against the pier/);
+    expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
+  });
+
+  it("kompresor: linia „Tokens: ~X -> ~Y” poza kartą, Description i tagi, lista pominiętych nie trafia do pól", () => {
+    const parsed = parseAssistantMessage(fixture("compressor/happy/01.md"));
+    expect(parsed.description).toMatch(/^\[Basic Info\] Name: Mira Solenne/);
+    expect(parsed.description).not.toContain("Tokens:");
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.tags).toEqual([
+      "archive",
+      "librarian",
+      "slow burn",
+      "mystery",
+      "cozy",
+      "academia",
+    ]);
+    expect(parsed.name).toBe("Mira Solenne");
+  });
+});
+
+describe("parser: karta „Papa Bruno” (quick 1.5.2, Orion) - formaty spoza recipe", () => {
+  const description = fixture("quick-bruno-description-next-hint.pl.txt");
+  const firstMessage = fixture("quick-bruno-first-message-bracket-label.pl.txt");
+  const rest = fixture("quick-bruno-tags-and-image-prompt-one-block.pl.txt");
+
+  it("Description bez etykiety: imię z [Basic Info] w następnej linii, bez podpowiedzi „next”", () => {
+    const parsed = parseAssistantMessage(description);
+    expect(parsed.name).toBe("Papa Bruno");
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.description).not.toMatch(/next/i);
+    expect(parsed.description).toMatch(/nawigować bezpiecznie\.$/);
+    expect(parsed.tokenEstimate).toBe(680);
+  });
+
+  it("First Message z etykietą [First Message] wewnątrz bloku, bez podpowiedzi „next”", () => {
+    const parsed = parseAssistantMessage(firstMessage, description);
+    expect(parsed.firstMessage).toMatch(/^Wieczorne światło wpada do kuchni/);
+    expect(parsed.firstMessage).not.toContain("[First Message]");
+    expect(parsed.firstMessage).not.toMatch(/Kliknij/);
+    expect(parsed.firstMessage).toContain("{{user}}");
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("Tags i [Image Prompt] w jednym bloku: oba rozpoznane osobno", () => {
+    const parsed = parseAssistantMessage(rest, firstMessage);
+    expect(parsed.tags).toEqual([
+      "baśniowy",
+      "ojciec",
+      "melancholijny",
+      "opiekuńczy",
+      "mądrze mówiący",
+      "baśniowa przygoda",
+      "emocjonalny",
+    ]);
+    expect(parsed.imagePrompt).toMatch(/^A large anthropomorphic creature/);
+    expect(parsed.imagePrompt).toMatch(/512x768$/);
+    expect(parsed.imagePrompt).not.toContain("Tags:");
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("cały przebieg składa się w kompletną kartę (także powtórzenie całości na prośbę)", () => {
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "concept" },
+      { role: "assistant", content: description },
+      { role: "user", content: "next" },
+      { role: "assistant", content: firstMessage },
+      { role: "user", content: "next" },
+      { role: "assistant", content: rest },
+    ]);
+    expect(draft.name).toBe("Papa Bruno");
+    expect(draft.firstMessage).toMatch(/^Wieczorne światło/);
+    expect(draft.imagePrompt).toMatch(/512x768$/);
+    expect(draft.tags.length).toBe(7);
+
+    const repeat = parseAssistantMessage(fixture("quick-bruno-full-card-repeat.pl.txt"));
+    expect(repeat.name).toBe("Papa Bruno");
+    expect(repeat.description).toMatch(/^\[Overview\]/);
+    expect(repeat.firstMessage).toMatch(/^Wieczorne światło/);
+    expect(repeat.imagePrompt).toMatch(/512x768$/);
+    expect(repeat.tags).toContain("cozy");
+  });
+});

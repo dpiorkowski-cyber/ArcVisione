@@ -19,6 +19,14 @@ Odstępstwa od formatu z recipe widoczne w `quick-final-card-*` (parser musi je 
 - tagi w linii `**Suggested tags:** a, b, c` (markdown),
 - komentarz modelu przed blokami w innym języku (pl) niż karta (en).
 
+Karta „Papa Bruno” (`quick-bruno-*.pl.txt`, quick 1.5.2, Orion 26B, 2026-11-12):
+
+- Description bez etykiety, `[Basic Info]` w osobnej linii (imię w następnej), podpowiedź
+  „Kliknij „next”…” jako ostatnia linia WEWNĄTRZ bloku,
+- First Message z etykietą `[First Message]` w nawiasach wewnątrz bloku + ta sama podpowiedź,
+- linia `Tags: …` i `[Image Prompt]` z promptem w jednym wspólnym bloku,
+- na prośbę użytkownika: cała karta jeszcze raz w trzech blokach (`quick-bruno-full-card-repeat`).
+
 Brakuje jeszcze: karty bez ucięcia, linii `Status:` z pełnego kreatora, odpowiedzi First Message Buildera z blokiem.
 
 ## Scenariusze trybu mock
@@ -33,3 +41,5 @@ Scenariusz wybiera `MOCK_SCENARIO`. Pliki to surowe odpowiedzi - poza Prettierem
 | `quick/broken-format`         | jw., ale karta bez bloków ```text i z literalnymi `@user`             |
 | `builder/happy`               | ręcznie: pytania z linią `Status:`, potem szkic Description           |
 | `first-message/happy`         | ręcznie: analiza A/B/C, potem blok First Message                      |
+| `minimal/happy`               | ręcznie: Small Card od razu (tagi), potem „another first message”     |
+| `compressor/happy`            | ręcznie: linia `Tokens: ~X -> ~Y`, Description w tagach, lista pominiętych |

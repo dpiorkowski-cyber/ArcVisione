@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
@@ -6,6 +7,7 @@ import { CardBadges } from "@/components/cards/card-badges";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
+import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -13,8 +15,8 @@ import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
-// Karta NSFW (dla innych niż autor) jest rozmyta: rozmyty obraz z serwera, treść ukryta,
-// dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
+// Karta NSFW jest rozmyta dla każdego, także dla autora: rozmyty obraz z serwera, treść
+// ukryta, dopóki oglądający nie kliknie "odsłoń" (?reveal=1).
 export default function CardPage({ params, searchParams }: PageProps<"/[locale]/cards/[id]">) {
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
@@ -29,9 +31,13 @@ async function CardContent({
 }: Pick<PageProps<"/[locale]/cards/[id]">, "params" | "searchParams">) {
   const { locale, id } = await params;
   setRequestLocale(locale as Locale);
+  // Dane per żądanie: najpierw dynamiczne wejścia, potem `new Date()` w getVisibleCard
+  // (inaczej prerender zgłasza „unstable value new Date()”).
+  const { reveal } = await searchParams;
+  await connection();
   const card = await getVisibleCard(await getViewer(), id);
   if (!card) notFound();
-  const hidden = isBlurred(card) && (await searchParams).reveal !== "1";
+  const hidden = isBlurred(card) && reveal !== "1";
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();
@@ -41,6 +47,9 @@ async function CardContent({
       <Link href="/" className="text-sm text-muted-foreground hover:underline">
         ← {t("back")}
       </Link>
+
+      {/* Narzędzia autora („To Twoja karta”) na samej górze strony. */}
+      {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
 
       <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
@@ -74,6 +83,17 @@ async function CardContent({
           <p className="text-xs text-muted-foreground">
             {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
           </p>
+          {card.cardSize === "BIG" && (
+            <>
+              <Link
+                href={{ pathname: "/create/compress", query: { card: card.id } }}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                {t("compress")}
+              </Link>
+              <p className="text-xs text-muted-foreground">{t("compressHint")}</p>
+            </>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -82,10 +102,15 @@ async function CardContent({
             <p className="text-sm text-muted-foreground">
               {t("meta", {
                 date: format.dateTime(new Date(card.createdAt), { dateStyle: "medium" }),
+                author: card.ownerName ?? t("guestAuthor"),
                 version: card.version,
               })}
             </p>
-            <CardBadges visibility={card.visibility} nsfw={card.nsfw} />
+            <CardBadges
+              visibility={card.visibility}
+              rating={card.rating}
+              cardSize={card.cardSize}
+            />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">
                 {card.tags.map((tag) => (
@@ -101,6 +126,8 @@ async function CardContent({
               </ul>
             )}
           </header>
+
+          {card.rating === "NSFW" && <NsfwWarning />}
 
           {hidden ? (
             <section className="flex flex-col items-start gap-3 rounded-xl border border-red-500/40 p-4">
@@ -154,9 +181,6 @@ async function CardContent({
               )}
             </>
           )}
-
-          {/* Narzędzia autora pod treścią: tagi i teksty karty są na górze. */}
-          {(card.isAuthor || card.canEdit) && <CardOwnerTools card={card} />}
         </div>
       </div>
     </article>
