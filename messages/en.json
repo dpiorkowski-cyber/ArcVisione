@@ -268,7 +268,7 @@
     "registerLink": "Sign up",
     "haveAccount": "Already have an account?",
     "loginLink": "Log in",
-    "registeredPending": "Account created. It is waiting for administrator approval - try logging in later.",
+    "registeredPending": "Account created. It is waiting for administrator approval - try logging in later. Cards you created as a guest in this browser will then be attached to your account.",
     "registeredAdmin": "Administrator account created (the first account in the app). You can log in now.",
     "goToLogin": "Go to login",
     "errors": {

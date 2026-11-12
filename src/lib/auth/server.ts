@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { isSecureRequest } from "@/lib/guest";
 import { rejectForeignOrigin } from "@/lib/http/responses";
+import { attachGuestCards, guestIdFromCookieHeader } from "./guest-cards";
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -67,12 +68,13 @@ function createAuth(secure: boolean) {
         status: { type: "string", required: false, input: false, defaultValue: "PENDING" },
         showNsfw: { type: "boolean", required: false, input: false, defaultValue: false },
         locale: { type: "string", required: false, input: false, defaultValue: "pl" },
+        pendingGuestId: { type: "string", required: false, input: false, returned: false },
       },
     },
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          before: async (user, ctx) => {
             const username = usernameSchema.safeParse(user.username);
             if (!username.success) {
               throw new APIError("BAD_REQUEST", {
@@ -91,9 +93,25 @@ function createAuth(secure: boolean) {
               });
             }
             const account = initialAccount(await db.user.count());
+            // Karty gościa z tej przeglądarki przejdą na konto po akceptacji.
+            const headers = ctx?.request?.headers ?? ctx?.headers;
+            const pendingGuestId = guestIdFromCookieHeader(
+              headers?.get("cookie") ?? null,
+              config.BETTER_AUTH_SECRET,
+            );
             return {
-              data: { ...user, username: username.data, name: username.data, ...account },
+              data: {
+                ...user,
+                username: username.data,
+                name: username.data,
+                ...account,
+                pendingGuestId,
+              },
             };
+          },
+          // Pierwsze konto (admin) jest aktywne od razu: przepinamy karty gościa od razu.
+          after: async (user) => {
+            await db.$transaction((tx) => attachGuestCards(tx, user.id));
           },
         },
       },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { AccountStatus } from "./account";
+import { attachGuestCards } from "./guest-cards";
 
 // Panel admina (/admin/users): akceptacja, odrzucenie, blokada kont.
 // Autoryzację (rola ADMIN) sprawdza wywołujący endpoint / strona.
@@ -66,6 +67,8 @@ export async function changeUserStatus(
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: targetId }, data: { status } });
     if (status !== "ACTIVE") await tx.session.deleteMany({ where: { userId: targetId } });
+    // Po akceptacji karty gościa z przeglądarki rejestracji przechodzą na konto.
+    else await attachGuestCards(tx, targetId);
   });
   return { ok: true, status };
 }

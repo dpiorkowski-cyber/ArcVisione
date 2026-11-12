@@ -268,7 +268,7 @@
     "registerLink": "Załóż konto",
     "haveAccount": "Masz już konto?",
     "loginLink": "Zaloguj się",
-    "registeredPending": "Konto utworzone. Czeka na akceptację administratora - spróbuj zalogować się później.",
+    "registeredPending": "Konto utworzone. Czeka na akceptację administratora - spróbuj zalogować się później. Karty utworzone w tej przeglądarce jako gość zostaną wtedy przypięte do konta.",
     "registeredAdmin": "Konto administratora utworzone (pierwsze konto w aplikacji). Możesz się zalogować.",
     "goToLogin": "Przejdź do logowania",
     "errors": {

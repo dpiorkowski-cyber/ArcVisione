@@ -231,3 +231,79 @@ describe("ustawienia konta", () => {
     expect(settingsUpdateSchema.safeParse({ locale: "de" }).success).toBe(false);
   });
 });
+
+describe("przepięcie kart gościa na konto po akceptacji", () => {
+  const SECRET = "test-secret-0123456789";
+
+  async function guestCard(guestId: string, name: string) {
+    return db.card.create({
+      data: {
+        guestId,
+        guestEditUntil: new Date(Date.now() + 3_600_000),
+        visibility: "PUBLIC",
+        name,
+        searchName: name.toLowerCase(),
+        description: "d",
+        firstMessage: "f",
+      },
+    });
+  }
+
+  it("cookie gościa z poprawnym podpisem jest rozpoznawane, sfałszowane nie", async () => {
+    const { guestIdFromCookieHeader } = await import("@/lib/auth/guest-cards");
+    const { signGuestId, GUEST_COOKIE } = await import("@/lib/guest");
+    const id = "11111111-2222-4333-8444-555555555555";
+    const header = `foo=bar; ${GUEST_COOKIE}=${encodeURIComponent(signGuestId(id, SECRET))}`;
+    expect(guestIdFromCookieHeader(header, SECRET)).toBe(id);
+    expect(guestIdFromCookieHeader(`${GUEST_COOKIE}=${id}.forged`, SECRET)).toBeNull();
+    expect(guestIdFromCookieHeader(null, SECRET)).toBeNull();
+  });
+
+  it("karty i sesje z przeglądarki rejestracji przechodzą na konto dopiero po akceptacji", async () => {
+    const { signGuestId, GUEST_COOKIE } = await import("@/lib/guest");
+    const { changeUserStatus } = await import("@/lib/auth/admin");
+    const guestId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const otherGuest = "aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff";
+    const mine = await guestCard(guestId, "Mine");
+    const foreign = await guestCard(otherGuest, "Foreign");
+    const session = await db.creatorSession.create({
+      data: {
+        guestId,
+        recipeKey: "quick",
+        recipeVersion: "1",
+        params: "{}",
+        providerRef: "local",
+        messages: "[]",
+        status: "ACTIVE",
+      },
+    });
+
+    const res = await post(
+      "/sign-up/email",
+      { name: "dave", username: "dave", email: "dave@test.local", password: "password123" },
+      { cookie: `${GUEST_COOKIE}=${encodeURIComponent(signGuestId(guestId, SECRET))}` },
+    );
+    expect(res.status).toBe(200);
+    const dave = await db.user.findUniqueOrThrow({ where: { email: "dave@test.local" } });
+    expect(dave.pendingGuestId).toBe(guestId);
+    expect(JSON.stringify(await res.json())).not.toContain("pendingGuestId");
+
+    // PENDING: karty jeszcze przy gościu.
+    expect((await db.card.findUniqueOrThrow({ where: { id: mine.id } })).ownerId).toBeNull();
+
+    const admin = await db.user.findUniqueOrThrow({ where: { email: "admin@test.local" } });
+    await changeUserStatus(admin.id, dave.id, "approve");
+
+    const moved = await db.card.findUniqueOrThrow({ where: { id: mine.id } });
+    expect(moved).toMatchObject({ ownerId: dave.id, guestId: null, guestEditUntil: null });
+    expect(await db.card.findUniqueOrThrow({ where: { id: foreign.id } })).toMatchObject({
+      ownerId: null,
+      guestId: otherGuest,
+    });
+    expect(await db.creatorSession.findUniqueOrThrow({ where: { id: session.id } })).toMatchObject({
+      userId: dave.id,
+      guestId: null,
+    });
+    expect((await db.user.findUniqueOrThrow({ where: { id: dave.id } })).pendingGuestId).toBeNull();
+  });
+});
