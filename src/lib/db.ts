@@ -19,9 +19,13 @@ function sqliteFilePath(url: string): string {
  */
 function prepareSqlite(filePath: string): void {
   mkdirSync(path.dirname(filePath), { recursive: true });
-  const conn = new Database(filePath);
+  // timeout = busy_timeout: przy równoległym otwarciu (kilka procesów, testy) czekamy
+  // na zwolnienie blokady zamiast od razu zgłaszać "database is locked".
+  const conn = new Database(filePath, { timeout: 5000 });
   try {
-    conn.pragma("journal_mode = WAL");
+    if (conn.pragma("journal_mode", { simple: true }) !== "wal") {
+      conn.pragma("journal_mode = WAL");
+    }
   } finally {
     conn.close();
   }
