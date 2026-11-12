@@ -5,7 +5,12 @@
   },
   "Header": {
     "home": "Gallery",
-    "create": "Create a card"
+    "create": "Create a card",
+    "login": "Log in",
+    "register": "Sign up",
+    "logout": "Log out",
+    "myCards": "My cards",
+    "admin": "Admin"
   },
   "LocaleSwitcher": {
     "label": "Language",
@@ -231,6 +236,40 @@
     "errors": {
       "expired": "Editing is no longer possible (24 h have passed or the card was deleted).",
       "generic": "Could not save the changes."
+    }
+  },
+  "Auth": {
+    "loginTitle": "Log in",
+    "loginSubtitle": "Log in to save private cards and use account settings.",
+    "registerTitle": "New account",
+    "registerSubtitle": "Your account becomes active once an administrator approves it.",
+    "username": "Username",
+    "usernameHint": "{min}-{max} characters: letters, digits, _ . -",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least {min} characters.",
+    "loginSubmit": "Log in",
+    "registerSubmit": "Sign up",
+    "submitting": "Sending…",
+    "noAccount": "No account yet?",
+    "registerLink": "Sign up",
+    "haveAccount": "Already have an account?",
+    "loginLink": "Log in",
+    "registeredPending": "Account created. It is waiting for administrator approval - try logging in later.",
+    "registeredAdmin": "Administrator account created (the first account in the app). You can log in now.",
+    "goToLogin": "Go to login",
+    "errors": {
+      "ACCOUNT_PENDING": "Your account is waiting for administrator approval.",
+      "ACCOUNT_REJECTED": "The registration of this account was rejected.",
+      "ACCOUNT_BLOCKED": "This account is blocked.",
+      "INVALID_EMAIL_OR_PASSWORD": "Invalid email or password.",
+      "USER_ALREADY_EXISTS": "An account with this email already exists.",
+      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "An account with this email already exists.",
+      "USERNAME_TAKEN": "This username is taken.",
+      "INVALID_USERNAME": "Invalid username.",
+      "TOO_MANY_REQUESTS": "Too many attempts. Try again in a moment.",
+      "invalid_input": "Check the form fields.",
+      "generic": "Something went wrong. Please try again."
     }
   }
 }

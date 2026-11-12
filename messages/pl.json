@@ -5,7 +5,12 @@
   },
   "Header": {
     "home": "Galeria",
-    "create": "Utwórz kartę"
+    "create": "Utwórz kartę",
+    "login": "Zaloguj",
+    "register": "Załóż konto",
+    "logout": "Wyloguj",
+    "myCards": "Moje karty",
+    "admin": "Admin"
   },
   "LocaleSwitcher": {
     "label": "Język",
@@ -231,6 +236,40 @@
     "errors": {
       "expired": "Edycja nie jest już możliwa (minęło 24 h albo karta została usunięta).",
       "generic": "Nie udało się zapisać zmian."
+    }
+  },
+  "Auth": {
+    "loginTitle": "Logowanie",
+    "loginSubtitle": "Zaloguj się, żeby zapisywać prywatne karty i korzystać z ustawień konta.",
+    "registerTitle": "Nowe konto",
+    "registerSubtitle": "Konto zacznie działać po akceptacji administratora.",
+    "username": "Nazwa użytkownika",
+    "usernameHint": "{min}-{max} znaków: litery, cyfry, _ . -",
+    "email": "E-mail",
+    "password": "Hasło",
+    "passwordHint": "Co najmniej {min} znaków.",
+    "loginSubmit": "Zaloguj",
+    "registerSubmit": "Załóż konto",
+    "submitting": "Wysyłanie…",
+    "noAccount": "Nie masz konta?",
+    "registerLink": "Załóż konto",
+    "haveAccount": "Masz już konto?",
+    "loginLink": "Zaloguj się",
+    "registeredPending": "Konto utworzone. Czeka na akceptację administratora - spróbuj zalogować się później.",
+    "registeredAdmin": "Konto administratora utworzone (pierwsze konto w aplikacji). Możesz się zalogować.",
+    "goToLogin": "Przejdź do logowania",
+    "errors": {
+      "ACCOUNT_PENDING": "Konto czeka na akceptację administratora.",
+      "ACCOUNT_REJECTED": "Rejestracja tego konta została odrzucona.",
+      "ACCOUNT_BLOCKED": "Konto jest zablokowane.",
+      "INVALID_EMAIL_OR_PASSWORD": "Nieprawidłowy e-mail lub hasło.",
+      "USER_ALREADY_EXISTS": "Konto z tym adresem e-mail już istnieje.",
+      "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "Konto z tym adresem e-mail już istnieje.",
+      "USERNAME_TAKEN": "Ta nazwa użytkownika jest zajęta.",
+      "INVALID_USERNAME": "Niepoprawna nazwa użytkownika.",
+      "TOO_MANY_REQUESTS": "Za dużo prób. Spróbuj za chwilę.",
+      "invalid_input": "Sprawdź pola formularza.",
+      "generic": "Coś poszło nie tak. Spróbuj ponownie."
     }
   }
 }

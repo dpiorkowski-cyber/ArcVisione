@@ -1,5 +1,7 @@
 import { useTranslations } from "next-intl";
+import { Suspense } from "react";
 import { Link } from "@/i18n/navigation";
+import { AccountMenu } from "./account-menu";
 import { LocaleSwitcher } from "./locale-switcher";
 
 export function SiteHeader() {
@@ -18,6 +20,9 @@ export function SiteHeader() {
           <Link href="/create" className="hover:underline">
             {t("create")}
           </Link>
+          <Suspense fallback={null}>
+            <AccountMenu />
+          </Suspense>
           <LocaleSwitcher />
         </nav>
       </div>
