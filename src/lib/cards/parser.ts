@@ -98,6 +98,59 @@ function classifyContent(content: string): BlockKind {
   return "firstMessage";
 }
 
+/**
+ * Etykieta First Message / Image Prompt wpisana WEWNĄTRZ bloku, także w nawiasach
+ * („[First Message]”, „[Image Prompt]”, „Image Prompt:”). Sekcje Description w nawiasach
+ * ([Overview], [Relationships]…) etykietami nie są.
+ */
+function innerLabelKind(line: string): BlockKind | undefined {
+  const plain = stripMarkdown(line)
+    .replace(/^\[(.+)\]$/, "$1")
+    .replace(/:$/, "")
+    .trim();
+  if (!plain || plain.split(/\s+/).length > 4) return undefined;
+  const kind = classifyLabel(plain);
+  return kind === "firstMessage" || kind === "imagePrompt" ? kind : undefined;
+}
+
+/**
+ * Podpowiedź modelu wpisana do bloku zamiast pod nim („Kliknij „next”, aby otrzymać kolejną
+ * część karty.”, „Reply "next" to continue.”) - nie jest częścią karty (karta „Papa Bruno”).
+ */
+const NEXT_HINT =
+  /(?:kliknij|naciśnij|wciśnij|wpisz|napisz|odpowiedz|wyślij|press|click|type|reply|send|say)\b.{0,40}?["'„“”`«]?(?:next|dalej)["'”“`»]?/i;
+
+function isNextHint(line: string): boolean {
+  const plain = stripMarkdown(line);
+  return plain.length <= 200 && NEXT_HINT.test(plain);
+}
+
+/**
+ * Dzieli treść jednego bloku ```text na części, gdy model wpisał kilka pól do jednego bloku:
+ * linia „Tags: …” wychodzi poza blok (jak zwykła linia tagów), a etykieta First Message /
+ * Image Prompt w środku bloku zaczyna nowy blok z tą etykietą.
+ */
+function splitInnerBlocks(
+  labelLines: string[],
+  lines: string[],
+): { parts: { labelLines: string[]; lines: string[] }[]; tagLines: string[] } {
+  const parts = [{ labelLines, lines: [] as string[] }];
+  const tagLines: string[] = [];
+  for (const line of lines) {
+    const current = parts[parts.length - 1];
+    if (TAGS_LABEL.test(stripMarkdown(line))) {
+      tagLines.push(line);
+      continue;
+    }
+    if (innerLabelKind(line) && current.lines.some((l) => l.trim())) {
+      parts.push({ labelLines: [line], lines: [] });
+      continue;
+    }
+    current.lines.push(line);
+  }
+  return { parts: parts.filter((p) => p.lines.some((l) => l.trim())), tagLines };
+}
+
 function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
   const lines = text.split(/\r?\n/);
   const blocks: Block[] = [];
@@ -108,7 +161,9 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
   for (const line of lines) {
     if (current) {
       if (FENCE_CLOSE.test(line)) {
-        blocks.push(finishBlock(current.labelLines, current.lines, true));
+        const { parts, tagLines } = splitInnerBlocks(current.labelLines, current.lines);
+        for (const part of parts) blocks.push(finishBlock(part.labelLines, part.lines, true));
+        outside.push(...tagLines);
         current = null;
         pendingLabel = [];
       } else {
@@ -151,16 +206,30 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
       body.splice(0, first + 1);
       continue;
     }
+    // Etykieta w nawiasach („[First Message]”, „[Image Prompt]”) - tylko te dwa pola.
+    if (!innerLabel && innerLabelKind(body[first])) {
+      innerLabel = stripMarkdown(body[first]).replace(/^\[(.+)\]$/, "$1");
+      body.splice(0, first + 1);
+      continue;
+    }
     break;
   }
-  // Linia z liczbą tokenów bywa też ostatnią linią bloku.
-  const last = body.findLastIndex((l) => l.trim());
-  if (last !== -1) {
+  // Na końcu bloku: linia z liczbą tokenów i/lub podpowiedź „kliknij next” (w dowolnej
+  // kolejności) - nie należą do treści karty.
+  for (let pass = 0; pass < 3; pass++) {
+    const last = body.findLastIndex((l) => l.trim());
+    if (last === -1) break;
     const trailing = tokenEstimateOf(body[last]);
     if (trailing !== undefined) {
       tokenEstimate ??= trailing;
       body.splice(last, 1);
+      continue;
     }
+    if (isNextHint(body[last])) {
+      body.splice(last, 1);
+      continue;
+    }
+    break;
   }
   const content = body.join("\n").trim();
   const outerLabel = labelLines.filter((l) => tokenEstimateOf(l) === undefined).at(-1) ?? "";
@@ -245,7 +314,8 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
 
 export function extractName(description: string): string | undefined {
   const named = /^\W*Name\W*:\s*(.+)$/im.exec(description);
-  const basic = /\[Basic Info\][ \t]*(?:Name\s*:\s*)?([^\n]+)/i.exec(description);
+  // Imię w tej samej linii co [Basic Info] albo w następnej (karta „Papa Bruno”).
+  const basic = /\[Basic Info\]\s*(?:Name\s*:\s*)?([^\n[]+)/i.exec(description);
   const raw = named?.[1] ?? basic?.[1];
   if (!raw) return undefined;
   const name = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]).replace(/[.,]$/, "");
