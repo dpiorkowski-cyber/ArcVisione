@@ -245,12 +245,23 @@
     "allTags": "All",
     "count": "{count, plural, =0 {No cards} one {# card} other {# cards}}",
     "empty": "The gallery is still empty. Create the first card!",
-    "emptyFiltered": "No cards match the search.",
+    "emptyFiltered": "No cards match the search or filters.",
     "pagination": "Pages",
     "prev": "← Previous",
     "next": "Next →",
     "page": "Page {page} of {pages}",
     "yours": "Yours"
+  },
+  "Filters": {
+    "title": "Filters",
+    "reveal": "Reveal images",
+    "blur": "Blur images",
+    "rating": "Category",
+    "style": "Art style",
+    "styleNone": "Not set",
+    "size": "Card size",
+    "all": "All",
+    "clear": "Clear filters"
   },
   "CardPage": {
     "back": "Gallery",
@@ -415,6 +426,7 @@
     "subtitle": "Your public and private cards. Edit, delete and change visibility on the card page.",
     "create": "Create a card",
     "empty": "You have no cards yet.",
+    "emptyFiltered": "None of your cards match the filters.",
     "loginRequired": "This page is available after logging in.",
     "loginLink": "Log in"
   },

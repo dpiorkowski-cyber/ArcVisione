@@ -1,15 +1,21 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { CardGrid } from "@/components/cards/card-grid";
+import { FilterPanel } from "@/components/cards/filter-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { parseCardFilters } from "@/lib/cards/filters";
+import { cardRatings } from "@/lib/cards/rating";
 import { listMyCards } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
 // "Moje karty": wszystkie aktywne karty zalogowanego (publiczne, prywatne, NSFW).
 // Edycja, usuwanie i zmiana widoczności na stronie karty.
-export default async function MyCardsPage({ params }: PageProps<"/[locale]/me/cards">) {
+export default async function MyCardsPage({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/me/cards">) {
   const { locale } = await params;
   setRequestLocale(locale as Locale);
   const t = await getTranslations("MyCards");
@@ -26,13 +32,13 @@ export default async function MyCardsPage({ params }: PageProps<"/[locale]/me/ca
         </Link>
       </header>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
-        <MyCards />
+        <MyCards searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function MyCards() {
+async function MyCards({ searchParams }: Pick<PageProps<"/[locale]/me/cards">, "searchParams">) {
   const [viewer, t] = await Promise.all([getViewer(), getTranslations("MyCards")]);
   if (viewer.kind !== "user") {
     return (
@@ -44,7 +50,18 @@ async function MyCards() {
       </p>
     );
   }
-  const items = await listMyCards(viewer);
-  if (items.length === 0) return <p className="text-muted-foreground">{t("empty")}</p>;
-  return <CardGrid items={items} />;
+  // Własne karty nie są rozmywane, więc bez „Odsłoń grafiki”; wszystkie kategorie w panelu.
+  const filters = parseCardFilters(await searchParams);
+  const items = await listMyCards(viewer, filters);
+  const filtered = filters.ratings !== null || filters.style !== null || filters.size !== null;
+  return (
+    <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <FilterPanel pathname="/me/cards" filters={filters} ratings={cardRatings} canReveal={false} />
+      {items.length > 0 ? (
+        <CardGrid items={items} />
+      ) : (
+        <p className="text-muted-foreground">{filtered ? t("emptyFiltered") : t("empty")}</p>
+      )}
+    </div>
+  );
 }

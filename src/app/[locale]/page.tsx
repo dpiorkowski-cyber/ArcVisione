@@ -1,11 +1,14 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { CardGrid } from "@/components/cards/card-grid";
+import { FilterPanel } from "@/components/cards/filter-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { filtersQuery, parseCardFilters } from "@/lib/cards/filters";
 import { listGallery, popularTags } from "@/lib/cards/store";
+import { allowedRatings } from "@/lib/cards/visibility";
 import { cn } from "@/lib/utils";
 import { getViewer } from "@/lib/viewer";
 
@@ -42,84 +45,104 @@ async function Gallery({ searchParams }: Pick<PageProps<"/[locale]">, "searchPar
   const q = param(sp.q);
   const tag = param(sp.tag);
   const page = Number(param(sp.page) ?? 1) || 1;
+  const filters = parseCardFilters(sp);
 
   const viewer = await getViewer();
   const [result, tags] = await Promise.all([
-    listGallery(viewer, { q, tag, page }),
+    listGallery(viewer, { q, tag, page, filters }),
     popularTags(viewer),
   ]);
   const t = await getTranslations("Gallery");
 
+  const ratings = allowedRatings(viewer);
+  const filterQuery = filtersQuery({ ...filters, reveal: false });
+  const searchQuery = { ...(q ? { q } : {}), ...(tag ? { tag } : {}) };
   const pageHref = (p: number) => ({
     pathname: "/" as const,
-    query: { ...(q ? { q } : {}), ...(tag ? { tag } : {}), ...(p > 1 ? { page: String(p) } : {}) },
+    query: { ...searchQuery, ...filterQuery, ...(p > 1 ? { page: String(p) } : {}) },
   });
+  const hasFilters = Object.keys(filterQuery).length > 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <form role="search" className="flex gap-2" action="">
-        <label htmlFor="gallery-q" className="sr-only">
-          {t("search")}
-        </label>
-        <Input id="gallery-q" name="q" defaultValue={q} placeholder={t("searchPlaceholder")} />
-        {tag && <input type="hidden" name="tag" value={tag} />}
-        <button type="submit" className={buttonVariants({ variant: "outline" })}>
-          {t("search")}
-        </button>
-      </form>
-
-      {tags.length > 0 && (
-        <nav aria-label={t("tags")} className="flex flex-wrap gap-1.5">
-          <TagLink href={{ pathname: "/", query: q ? { q } : {} }} active={!tag}>
-            {t("allTags")}
-          </TagLink>
-          {tags.map((name) => (
-            <TagLink
-              key={name}
-              href={{ pathname: "/", query: { ...(q ? { q } : {}), tag: name } }}
-              active={tag === name}
-            >
-              {name}
-            </TagLink>
+    <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <FilterPanel
+        pathname="/"
+        filters={filters}
+        ratings={ratings}
+        baseQuery={searchQuery}
+        canReveal={ratings.includes("NSFW")}
+      />
+      <div className="flex min-w-0 flex-col gap-4">
+        <form role="search" className="flex gap-2" action="">
+          <label htmlFor="gallery-q" className="sr-only">
+            {t("search")}
+          </label>
+          <Input id="gallery-q" name="q" defaultValue={q} placeholder={t("searchPlaceholder")} />
+          {tag && <input type="hidden" name="tag" value={tag} />}
+          {Object.entries(filterQuery).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
           ))}
-        </nav>
-      )}
+          <button type="submit" className={buttonVariants({ variant: "outline" })}>
+            {t("search")}
+          </button>
+        </form>
 
-      <p className="text-sm text-muted-foreground" role="status">
-        {t("count", { count: result.total })}
-      </p>
+        {tags.length > 0 && (
+          <nav aria-label={t("tags")} className="flex flex-wrap gap-1.5">
+            <TagLink
+              href={{ pathname: "/", query: { ...(q ? { q } : {}), ...filterQuery } }}
+              active={!tag}
+            >
+              {t("allTags")}
+            </TagLink>
+            {tags.map((name) => (
+              <TagLink
+                key={name}
+                href={{ pathname: "/", query: { ...(q ? { q } : {}), ...filterQuery, tag: name } }}
+                active={tag === name}
+              >
+                {name}
+              </TagLink>
+            ))}
+          </nav>
+        )}
 
-      {result.items.length > 0 ? (
-        <CardGrid items={result.items} />
-      ) : (
-        <p className="rounded-xl border p-8 text-center text-muted-foreground">
-          {q || tag ? t("emptyFiltered") : t("empty")}
+        <p className="text-sm text-muted-foreground" role="status">
+          {t("count", { count: result.total })}
         </p>
-      )}
 
-      {result.pageCount > 1 && (
-        <nav aria-label={t("pagination")} className="flex items-center justify-center gap-3">
-          {result.page > 1 && (
-            <Link
-              href={pageHref(result.page - 1)}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("prev")}
-            </Link>
-          )}
-          <span className="text-sm text-muted-foreground">
-            {t("page", { page: result.page, pages: result.pageCount })}
-          </span>
-          {result.page < result.pageCount && (
-            <Link
-              href={pageHref(result.page + 1)}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("next")}
-            </Link>
-          )}
-        </nav>
-      )}
+        {result.items.length > 0 ? (
+          <CardGrid items={result.items} reveal={filters.reveal} />
+        ) : (
+          <p className="rounded-xl border p-8 text-center text-muted-foreground">
+            {q || tag || hasFilters ? t("emptyFiltered") : t("empty")}
+          </p>
+        )}
+
+        {result.pageCount > 1 && (
+          <nav aria-label={t("pagination")} className="flex items-center justify-center gap-3">
+            {result.page > 1 && (
+              <Link
+                href={pageHref(result.page - 1)}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("prev")}
+              </Link>
+            )}
+            <span className="text-sm text-muted-foreground">
+              {t("page", { page: result.page, pages: result.pageCount })}
+            </span>
+            {result.page < result.pageCount && (
+              <Link
+                href={pageHref(result.page + 1)}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("next")}
+              </Link>
+            )}
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

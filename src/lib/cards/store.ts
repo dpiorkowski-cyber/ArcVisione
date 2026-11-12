@@ -10,6 +10,7 @@ import {
   type CardRating,
   type CardSize,
 } from "./rating";
+import { filtersWhere, type CardFilters } from "./filters";
 import type { CardFields } from "./schema";
 
 /**
@@ -320,6 +321,8 @@ export interface GalleryQuery {
   q?: string;
   tag?: string;
   page?: number;
+  /** Panel filtrów: tylko zawęża warunek z galleryCardsWhere. */
+  filters?: CardFilters;
 }
 
 export interface GalleryItem {
@@ -356,6 +359,7 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
       galleryCardsWhere(viewer),
       ...(q ? [{ searchName: { contains: q } }] : []),
       ...(tag ? [{ tags: { some: { tag: { name: tag } } } }] : []),
+      ...(query.filters ? filtersWhere(query.filters) : []),
     ],
   };
   const total = await db.card.count({ where });
@@ -373,10 +377,20 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
 }
 
 /** "Moje karty": aktywne karty zalogowanego użytkownika (publiczne, prywatne, każdej kategorii). */
-export async function listMyCards(viewer: Viewer, take = 200): Promise<GalleryItem[]> {
+export async function listMyCards(
+  viewer: Viewer,
+  filters?: CardFilters,
+  take = 200,
+): Promise<GalleryItem[]> {
   if (viewer.kind !== "user") return [];
   const rows = await db.card.findMany({
-    where: { AND: [visibleCardsWhere(viewer), { ownerId: viewer.userId }] },
+    where: {
+      AND: [
+        visibleCardsWhere(viewer),
+        { ownerId: viewer.userId },
+        ...(filters ? filtersWhere(filters) : []),
+      ],
+    },
     include: cardInclude,
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take,

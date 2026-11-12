@@ -245,12 +245,23 @@
     "allTags": "Wszystkie",
     "count": "{count, plural, =0 {Brak kart} one {# karta} few {# karty} many {# kart} other {# karty}}",
     "empty": "Galeria jest jeszcze pusta. Utwórz pierwszą kartę!",
-    "emptyFiltered": "Brak kart pasujących do wyszukiwania.",
+    "emptyFiltered": "Brak kart pasujących do wyszukiwania lub filtrów.",
     "pagination": "Strony",
     "prev": "← Poprzednia",
     "next": "Następna →",
     "page": "Strona {page} z {pages}",
     "yours": "Twoja"
+  },
+  "Filters": {
+    "title": "Filtry",
+    "reveal": "Odsłoń grafiki",
+    "blur": "Rozmyj grafiki",
+    "rating": "Kategoria",
+    "style": "Styl grafiki",
+    "styleNone": "Nie określono",
+    "size": "Rozmiar karty",
+    "all": "Wszystkie",
+    "clear": "Wyczyść filtry"
   },
   "CardPage": {
     "back": "Galeria",
@@ -415,6 +426,7 @@
     "subtitle": "Twoje karty publiczne i prywatne. Edycja, usuwanie i widoczność - na stronie karty.",
     "create": "Utwórz kartę",
     "empty": "Nie masz jeszcze żadnych kart.",
+    "emptyFiltered": "Brak Twoich kart pasujących do filtrów.",
     "loginRequired": "Ta strona jest dostępna po zalogowaniu.",
     "loginLink": "Zaloguj się"
   },

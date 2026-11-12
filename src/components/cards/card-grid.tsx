@@ -4,19 +4,20 @@ import type { GalleryItem } from "@/lib/cards/store";
 import { CardBadges } from "./card-badges";
 import { cardImageUrl, isBlurred } from "./card-image";
 
-export function CardGrid({ items }: { items: GalleryItem[] }) {
+/** `reveal`: odsłonięte grafiki NSFW na tej stronie (przycisk w panelu filtrów). */
+export function CardGrid({ items, reveal = false }: { items: GalleryItem[]; reveal?: boolean }) {
   return (
-    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {items.map((item) => (
         <li key={item.id}>
-          <CardTile item={item} />
+          <CardTile item={item} reveal={reveal} />
         </li>
       ))}
     </ul>
   );
 }
 
-function CardTile({ item }: { item: GalleryItem }) {
+function CardTile({ item, reveal }: { item: GalleryItem; reveal: boolean }) {
   const t = useTranslations("Gallery");
   const format = useFormatter();
 
@@ -28,7 +29,7 @@ function CardTile({ item }: { item: GalleryItem }) {
       {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={cardImageUrl(item.imageKey, { blur: isBlurred(item) })}
+        src={cardImageUrl(item.imageKey, { blur: isBlurred(item) && !reveal })}
         alt=""
         width={512}
         height={768}
