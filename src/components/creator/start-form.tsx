@@ -42,6 +42,8 @@ export interface SourceOption {
   name: string;
   /** Kategoria karty: modyfikator domyślnie pracuje w kategorii źródła. */
   rating?: CardRating;
+  /** false = karta innego użytkownika (zapis jako fork); pokazywana osobno, nie na liście. */
+  own?: boolean;
 }
 
 interface Props {
@@ -148,9 +150,7 @@ export function StartForm({
         // Najlepszy wysiłek: gdy się nie uda, obraz można dodać ręcznie w edytorze karty.
         const image = new FormData();
         image.set("image", importedImage);
-        await fetch(`/api/sessions/${id}/image`, { method: "POST", body: image }).catch(
-          () => null,
-        );
+        await fetch(`/api/sessions/${id}/image`, { method: "POST", body: image }).catch(() => null);
       }
       // Stan strony zostaje zachowany przy powrocie: odblokuj formularz i wyczyść pola.
       setPending(false);
@@ -199,27 +199,38 @@ export function StartForm({
   }
 
   const isCardPrompt = promptKey === "card";
+  // Wybrana karta spoza „Moich kart” (link z galerii do cudzej karty).
+  const ownSourceId = source && sourceOptions.some((o) => o.id === source.id) ? source.id : "";
+  const offListSource = source && !ownSourceId ? source : null;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
       {isCardPrompt && (
         <div className="flex flex-col gap-3 rounded-xl border p-3">
           <span className="text-sm font-medium">{t("source.title")}</span>
+          {/* Karta innego użytkownika (z galerii): osobno, nigdy na liście „Moje karty”. */}
+          {offListSource && (
+            <p className="rounded-lg border border-dashed p-2 text-sm">
+              {offListSource.own === false
+                ? t("source.foreignSelected", { name: offListSource.name })
+                : t("source.selected", { name: offListSource.name })}{" "}
+              <button type="button" className="underline" onClick={() => setSource(null)}>
+                {t("source.clear")}
+              </button>
+            </p>
+          )}
           {sourceOptions.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${ids}-source`}>{t("source.myCards")}</Label>
               <select
                 id={`${ids}-source`}
-                value={source?.id ?? ""}
+                value={ownSourceId}
                 onChange={(e) =>
                   setSource(sourceOptions.find((o) => o.id === e.target.value) ?? null)
                 }
                 className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel"
               >
                 <option value="">{t("source.none")}</option>
-                {initialSource && !sourceOptions.some((o) => o.id === initialSource.id) && (
-                  <option value={initialSource.id}>{initialSource.name}</option>
-                )}
                 {sourceOptions.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
@@ -227,14 +238,6 @@ export function StartForm({
                 ))}
               </select>
             </div>
-          )}
-          {source && sourceOptions.length === 0 && (
-            <p className="text-sm">
-              {t("source.selected", { name: source.name })}{" "}
-              <button type="button" className="underline" onClick={() => setSource(null)}>
-                {t("source.clear")}
-              </button>
-            </p>
           )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-import`}>{t("source.import")}</Label>

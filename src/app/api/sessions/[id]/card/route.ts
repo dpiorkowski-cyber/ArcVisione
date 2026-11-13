@@ -20,8 +20,8 @@ import { getViewer } from "@/lib/viewer";
 // edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
 // kategoria automatycznie z sesji (`nsfw`: off -> Safe, limited -> +18, on -> NSFW).
 // Sesja zostaje zamknięta.
-// First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
-// cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
+// First Message Builder / modyfikator na karcie źródłowej: własna edytowalna karta jest
+// aktualizowana, cudza (także dla admina) zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
 // Kompresor (Odchudź kartę) NIGDY nie nadpisuje źródła: zawsze nowa karta Small (fork).
 // Rozmiar: z recipe (minimal / compressor = SMALL), FM Builder dziedziczy rozmiar źródła.
 
@@ -73,8 +73,10 @@ export async function POST(
 
   const sourceId = session.draft.sourceCardId;
   if (sourceId && session.recipeKey !== "compressor") {
+    // Tylko karta autora sesji: admin może edytować każdą kartę (narzędzia właściciela),
+    // ale kreator na cudzej karcie zawsze tworzy fork, także dla admina.
     const editable = await getEditableCard(await getViewer(), sourceId);
-    if (editable) {
+    if (editable?.isAuthor) {
       // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
       const imagePrompt = card.imagePrompt?.trim() ? card.imagePrompt : undefined;
       await saveSessionToCard(session.id, editable.id, { ...card, imagePrompt });

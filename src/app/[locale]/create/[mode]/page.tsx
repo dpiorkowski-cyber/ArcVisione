@@ -119,7 +119,13 @@ async function StartFormForViewer({
     if (cardId) {
       const card = await getVisibleCard(viewer, cardId.slice(0, 64));
       if (card && (!onlyBig || card.cardSize === "BIG")) {
-        initialSource = { id: card.id, name: card.name, rating: card.rating };
+        // Cudza karta (także dla admina) = fork, pokazywana osobno od „Moich kart”.
+        initialSource = {
+          id: card.id,
+          name: card.name,
+          rating: card.rating,
+          own: card.isAuthor && card.canEdit,
+        };
       }
     }
   }

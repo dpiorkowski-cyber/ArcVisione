@@ -81,7 +81,9 @@ async function CardContent({
             {t("firstMessageBuilder")}
           </Link>
           <p className="text-xs text-muted-foreground">
-            {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
+            {card.isAuthor && card.canEdit
+              ? t("firstMessageBuilderOwn")
+              : t("firstMessageBuilderFork")}
           </p>
           <Link
             href={{ pathname: "/create/modify", query: { card: card.id } }}
@@ -90,7 +92,7 @@ async function CardContent({
             {t("modify")}
           </Link>
           <p className="text-xs text-muted-foreground">
-            {card.canEdit ? t("modifyHint") : t("modifyHintFork")}
+            {card.isAuthor && card.canEdit ? t("modifyHint") : t("modifyHintFork")}
           </p>
           {card.cardSize === "BIG" && (
             <>

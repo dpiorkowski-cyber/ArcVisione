@@ -221,6 +221,26 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(source).toMatchObject({ version: 1, description: DESCRIPTION });
   });
 
+  it("admin na cudzej karcie: też fork (kreator nie nadpisuje cudzych kart)", async () => {
+    const adminCardSource = (await createCard(otherId)).id;
+    const prevViewer = viewer;
+    viewer = { kind: "user", userId, role: "ADMIN", showAdult: true, showNsfw: false };
+    try {
+      const res = await startSession({ mode: "modify", params: {}, sourceCardId: adminCardSource });
+      const { id } = (await res.json()) as { id: string };
+      await reply(id, 1, 2, 3);
+      const saved = await saveCard(id);
+      expect(saved.status).toBe(201);
+      const { id: newId } = (await saved.json()) as { id: string };
+      expect(newId).not.toBe(adminCardSource);
+      const { db } = await import("@/lib/db");
+      const source = await db.card.findUniqueOrThrow({ where: { id: adminCardSource } });
+      expect(source).toMatchObject({ version: 1, description: DESCRIPTION });
+    } finally {
+      viewer = prevViewer;
+    }
+  });
+
   it("wklejona karta: Description i First Message z formularza do szkicu i do modelu", async () => {
     const res = await startSession({
       mode: "modify",

@@ -101,11 +101,12 @@
       "myCards": "From my cards",
       "none": "- paste the Description below -",
       "selected": "Selected card: {name}.",
+      "foreignSelected": "Selected card by another user: {name}. It will be saved as your new card (fork); the original stays unchanged.",
       "clear": "Change",
       "import": "Import a PNG / JSON file (SillyTavern)",
       "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
       "imageImported": "The image from the loaded PNG file will be added to the card.",
-      "hintModify":"Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one."
+      "hintModify": "Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one."
     },
     "compressCard": {
       "label": "Card Description to slim down",
