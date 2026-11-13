@@ -31,6 +31,14 @@ export interface ParseOptions {
    * First Message z odpowiedzi modelu nie nadpisuje szkicu (stosowane w `applyNewMessages`).
    */
   keepFirstMessage?: boolean;
+  /**
+   * Modyfikator: aktualna karta ze szkicu. Bloki bez etykiety (model pominął „Description” /
+   * „First Message”) są przypisywane do pola, do którego treść jest najbardziej podobna.
+   * `applyNewMessages` podstawia tu bieżący szkic, gdy ustawione jest `matchDraft`.
+   */
+  currentCard?: { description: string; firstMessage: string };
+  /** Modyfikator: włącza `currentCard` w `applyNewMessages`. */
+  matchDraft?: boolean;
 }
 
 type BlockKind =
@@ -372,6 +380,70 @@ export function fixMacros(text: string): { text: string; changed: boolean } {
   return { text: fixed, changed };
 }
 
+function wordSet(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+}
+
+function similarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let common = 0;
+  for (const w of a) if (b.has(w)) common++;
+  return common / (a.size + b.size - common);
+}
+
+/**
+ * Modyfikator: model oddaje pełny nowy tekst zmienionego pola, ale bywa, że bez etykiety
+ * (karta „Oren Vale”: dwa gołe bloki ```text). Blok bez etykiety przypisujemy do pola
+ * szkicu, do którego jest wyraźnie podobny i porównywalnie długi (cytat fragmentu w rozmowie
+ * nie nadpisze pola). Gdy model zgubił nagłówek pierwszej sekcji Description („[Basic Info]”),
+ * a reszta zaczyna się tak jak w szkicu, nagłówek wraca.
+ */
+function matchBlocksToCard(
+  blocks: Block[],
+  card: { description: string; firstMessage: string },
+): void {
+  const fields = [
+    { kind: "description" as const, text: card.description, words: wordSet(card.description) },
+    { kind: "firstMessage" as const, text: card.firstMessage, words: wordSet(card.firstMessage) },
+  ].filter((f) => f.text.trim());
+  for (const block of blocks) {
+    if (block.labeled || !["firstMessage", "unknown"].includes(block.kind)) continue;
+    const words = wordSet(block.content);
+    const scored = fields
+      .map((f) => ({ ...f, score: similarity(words, f.words) }))
+      .sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best || best.score < 0.3 || block.content.length < best.text.length * 0.4) continue;
+    if (scored[1] && scored[1].score >= best.score * 0.8) continue;
+    block.kind = best.kind;
+    block.labeled = true;
+    block.label = best.kind === "description" ? "Description" : "First Message";
+    if (best.kind === "description") block.content = restoreLeadingHeader(block.content, best.text);
+  }
+}
+
+function restoreLeadingHeader(content: string, current: string): string {
+  if ((content.match(SECTION_HEADER) ?? []).length > 0 && /^\s*\[/.test(content)) return content;
+  const lines = current.trim().split("\n");
+  const header = lines[0]?.trim() ?? "";
+  if (!/^\[[^\]]+\]$/.test(header)) return content;
+  const nextLine = lines
+    .slice(1)
+    .find((l) => l.trim())
+    ?.trim();
+  const firstLine = content
+    .split("\n")
+    .find((l) => l.trim())
+    ?.trim();
+  if (!nextLine || !firstLine) return content;
+  // Ta sama etykieta pola („Name:”) w pierwszej linii = zgubiony nagłówek sekcji.
+  const key = (line: string) => /^([^:]{1,40}):/.exec(line)?.[1]?.toLowerCase();
+  if (firstLine === nextLine || (key(firstLine) && key(firstLine) === key(nextLine))) {
+    return `${header}\n${content}`;
+  }
+  return content;
+}
+
 /**
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
@@ -384,6 +456,7 @@ export function parseAssistantMessage(
   const warnings = new Set<ParseWarning>();
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
+  if (options.currentCard) matchBlocksToCard(blocks, options.currentCard);
 
   const phaseStatus = extractPhaseStatus(content);
   if (phaseStatus) result.phaseStatus = phaseStatus;

@@ -272,3 +272,72 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(session.params).not.toHaveProperty("first_message");
   });
 });
+
+describe("modyfikator: bloki bez etykiet (karta „Oren Vale”)", () => {
+  const OREN_DESCRIPTION =
+    '[Basic Info]\nName: Oren Vale (aka GREYCLOAK)\nAliases: Ren, "The Ridge Runner"\nAge: 26\nGender: Male\nSpecies: Human\nOccupation: Mountain ranger and trail guide\nResidence: Ranger hut high in a pine forest';
+  const unlabeled = readFileSync(
+    path.join(import.meta.dirname, "fixtures", "modifier", "unlabeled-blocks", "01.md"),
+    "utf8",
+  );
+  const orenFirstMessage = /```text\n(Oren Vale drops[\s\S]*?)\n```/
+    .exec(unlabeled)![1]!
+    .replace(
+      "I am Oren Vale.",
+      "I am Oren Vale — they call me GREYCLOAK. The Ridge Runner.",
+    );
+
+  async function draftWith(options: { matchDraft?: boolean }) {
+    const { emptyDraft } = await import("@/lib/cards/schema");
+    const { applyNewMessages } = await import("@/lib/cards/draft");
+    const draft = {
+      ...emptyDraft(),
+      name: "Oren Vale (aka GREYCLOAK)",
+      description: OREN_DESCRIPTION,
+      firstMessage: orenFirstMessage,
+      parsedThrough: 0,
+    };
+    return applyNewMessages(
+      draft,
+      [
+        { role: "user", content: "card" },
+        { role: "assistant", content: unlabeled },
+      ],
+      options,
+    );
+  }
+
+  it("bloki bez etykiet trafiają do pól po podobieństwie, nagłówek [Basic Info] wraca", async () => {
+    const draft = await draftWith({ matchDraft: true });
+    expect(draft.description.startsWith("[Basic Info]\nName: Oren Vale\nAge: 23")).toBe(true);
+    expect(draft.description).not.toContain("Aliases");
+    expect(draft.name).toBe("Oren Vale");
+    expect(draft.firstMessage).toContain("I am Oren Vale. And you");
+    expect(draft.firstMessage).not.toContain("GREYCLOAK");
+  });
+
+  it("bez trybu modyfikatora gołe bloki nie zmieniają szkicu", async () => {
+    const draft = await draftWith({});
+    expect(draft.description).toBe(OREN_DESCRIPTION);
+  });
+
+  it("cytat fragmentu w bloku nie nadpisuje pola", async () => {
+    const { emptyDraft } = await import("@/lib/cards/schema");
+    const { applyNewMessages } = await import("@/lib/cards/draft");
+    const draft = {
+      ...emptyDraft(),
+      description: OREN_DESCRIPTION,
+      firstMessage: orenFirstMessage,
+    };
+    const quote = "Teraz jest tak:\n\n```text\nI am Oren Vale — they call me GREYCLOAK.\n```\n";
+    const next = applyNewMessages(
+      draft,
+      [
+        { role: "user", content: "card" },
+        { role: "assistant", content: quote },
+      ],
+      { matchDraft: true },
+    );
+    expect(next.firstMessage).toBe(orenFirstMessage);
+  });
+});
