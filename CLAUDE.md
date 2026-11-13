@@ -135,6 +135,9 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 ## Komendy
 - `npm run dev` - tryb deweloperski
 - `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
+- `SKRYPTY\start.bat` / `SKRYPTY\stop.bat` - start w tle (build tylko gdy brak / „Name clash”,
+  `-Build` wymusza; migracje; logi w `data\logs`) i zatrzymanie (port 3000 + osierocony
+  `next start`). Skrypty .bat/.ps1 mają CRLF (`.gitattributes`), teksty bez polskich znaków.
 - `npx prisma migrate dev` - migracje (`npm run db:migrate`)
 - `npm test` - testy; `npm run typecheck`, `npm run lint`, `npm run format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
