@@ -104,7 +104,8 @@
       "clear": "Zmień",
       "import": "Import pliku PNG / JSON (SillyTavern)",
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
-      "hintModify": "Własna karta: otwórz ją i kliknij „Zmodyfikuj z AI”. Zmiany zapiszą się do Twojej karty (nowa wersja); wklejona karta zapisze się jako nowa."
+      "imageImported": "Obraz z wczytanego pliku PNG zostanie dodany do karty.",
+      "hintModify":"Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa."
     },
     "compressCard": {
       "label": "Description karty do odchudzenia",
@@ -377,7 +378,8 @@
     "language": "Język karty",
     "languageNone": "nie określono",
     "modify": "Zmodyfikuj z AI",
-    "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja."
+    "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja.",
+    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian."
   },
   "Auth": {
     "loginTitle": "Logowanie",

@@ -126,6 +126,9 @@ async function StartFormForViewer({
 
   return (
     <StartForm
+      // Strona zostaje w pamięci (Activity): inna karta z linku (albo brak) = świeży formularz,
+      // inaczej zostaje źródło z poprzedniej modyfikacji.
+      key={initialSource?.id ?? "none"}
       {...props}
       ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}

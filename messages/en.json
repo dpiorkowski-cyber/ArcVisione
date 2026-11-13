@@ -104,7 +104,8 @@
       "clear": "Change",
       "import": "Import a PNG / JSON file (SillyTavern)",
       "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
-      "hintModify": "Your own card: open it and click \"Modify with AI\". Changes are saved to your card (new version); a pasted card is saved as a new one."
+      "imageImported": "The image from the loaded PNG file will be added to the card.",
+      "hintModify":"Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one."
     },
     "compressCard": {
       "label": "Card Description to slim down",
@@ -377,7 +378,8 @@
     "language": "Card language",
     "languageNone": "not set",
     "modify": "Modify with AI",
-    "modifyHint": "Chat with the model: say what to change. Changes are saved to this card as a new version."
+    "modifyHint": "Chat with the model: say what to change. Changes are saved to this card as a new version.",
+    "modifyHintFork": "Chat with the model: say what to change. The modified card is saved as your new card (fork); the original stays unchanged."
   },
   "Auth": {
     "loginTitle": "Log in",

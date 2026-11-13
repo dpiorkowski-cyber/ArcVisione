@@ -89,8 +89,11 @@ export function StartForm({
   const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
   useRefreshOnFocus();
   const [source, setSourceState] = useState<SourceOption | null>(initialSource);
+  // Obraz z wczytanego pliku PNG: po utworzeniu sesji trafia do szkicu (upload jak w edytorze).
+  const [importedImage, setImportedImage] = useState<File | null>(null);
   function setSource(next: SourceOption | null) {
     setSourceState(next);
+    if (next) setImportedImage(null);
     if (mode === "modify" && next?.rating) setRating(next.rating);
   }
   const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
@@ -141,10 +144,19 @@ export function StartForm({
         return;
       }
       const { id } = (await res.json()) as { id: string };
+      if (!source && importedImage) {
+        // Najlepszy wysiłek: gdy się nie uda, obraz można dodać ręcznie w edytorze karty.
+        const image = new FormData();
+        image.set("image", importedImage);
+        await fetch(`/api/sessions/${id}/image`, { method: "POST", body: image }).catch(
+          () => null,
+        );
+      }
       // Stan strony zostaje zachowany przy powrocie: odblokuj formularz i wyczyść pola.
       setPending(false);
       setPrompt("");
       setFirstMessage("");
+      setImportedImage(null);
       router.push(`/create/session/${id}`);
     } catch {
       setError("generic");
@@ -175,6 +187,8 @@ export function StartForm({
       }
       setSource(null);
       setPrompt(body.card.description);
+      const isPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
+      setImportedImage(isPng ? file : null);
       // Kompresor: First Message wczytanej karty zostaje bez zmian w nowej karcie Small.
       if (compress || modify) setFirstMessage(body.card.firstMessage);
     } catch {
@@ -236,6 +250,9 @@ export function StartForm({
               }}
               className="text-sm file:mr-3 file:rounded-md file:border file:bg-transparent file:px-2 file:py-1"
             />
+            {importedImage && !source && (
+              <p className="text-xs text-muted-foreground">{t("source.imageImported")}</p>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             {t(modify ? "source.hintModify" : "source.hint")}

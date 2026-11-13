@@ -83,17 +83,15 @@ async function CardContent({
           <p className="text-xs text-muted-foreground">
             {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
           </p>
-          {card.canEdit && (
-            <>
-              <Link
-                href={{ pathname: "/create/modify", query: { card: card.id } }}
-                className={buttonVariants({ variant: "secondary" })}
-              >
-                {t("modify")}
-              </Link>
-              <p className="text-xs text-muted-foreground">{t("modifyHint")}</p>
-            </>
-          )}
+          <Link
+            href={{ pathname: "/create/modify", query: { card: card.id } }}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            {t("modify")}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {card.canEdit ? t("modifyHint") : t("modifyHintFork")}
+          </p>
           {card.cardSize === "BIG" && (
             <>
               <Link
