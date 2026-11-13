@@ -255,7 +255,8 @@
       "truncated": "The model's reply was cut off – check the end of the field.",
       "continuation_merged": "Description merged from two replies (after “continue”). Check the join and repeated sections.",
       "partial_description": "The model finished only part of the Description. Fill the field manually with “→ Description” next to the replies.",
-      "macros_fixed": "Replaced literal @char/@user with '{{char}}'/'{{user}}' macros."
+      "macros_fixed": "Replaced literal @char/@user with '{{char}}'/'{{user}}' macros.",
+      "edit_not_found": "Some of the model's edits could not be applied: the text to replace is not in the card. Check the card or ask the model for the edit again."
     },
     "issues": {
       "name_missing": "Character name is missing.",

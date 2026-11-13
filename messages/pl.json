@@ -255,7 +255,8 @@
       "truncated": "Odpowiedź modelu była ucięta – sprawdź koniec pola.",
       "continuation_merged": "Description sklejony z dwóch odpowiedzi (po „continue”). Sprawdź miejsce łączenia i powtórzone sekcje.",
       "partial_description": "Model dokończył tylko część Description. Uzupełnij pole ręcznie przyciskiem „→ Description” przy odpowiedziach.",
-      "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'."
+      "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'.",
+      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz."
     },
     "issues": {
       "name_missing": "Brak imienia postaci.",

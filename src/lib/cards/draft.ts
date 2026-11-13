@@ -26,7 +26,10 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
   if (parsed.phaseStatus) next.phaseStatus = parsed.phaseStatus;
   if (parsed.description !== undefined || parsed.firstMessage !== undefined) {
     next.warnings = parsed.warnings;
-  } else if (parsed.warnings.includes("partial_description")) {
+  } else if (
+    parsed.warnings.includes("partial_description") ||
+    parsed.warnings.includes("edit_not_found")
+  ) {
     next.warnings = parsed.warnings;
   }
   return next;

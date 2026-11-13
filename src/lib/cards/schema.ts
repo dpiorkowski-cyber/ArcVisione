@@ -49,6 +49,7 @@ export const parseWarningSchema = z.enum([
   "continuation_merged",
   "partial_description",
   "macros_fixed",
+  "edit_not_found",
 ]);
 export type ParseWarning = z.infer<typeof parseWarningSchema>;
 

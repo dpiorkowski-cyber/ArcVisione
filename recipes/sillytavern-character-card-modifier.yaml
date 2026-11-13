@@ -1,4 +1,4 @@
-version: 1.0.0
+version: 1.1.0
 title: SillyTavern Character Card - Modifier (zmiany z AI)
 description: Modyfikuje istniejaca karte postaci na prosbe uzytkownika. Model pyta, co zmienic, analizuje karte, proponuje zmiany i wprowadza je dopiero po zgodzie uzytkownika.
 instructions: |
@@ -60,19 +60,32 @@ instructions: |
   3. Discuss: while the user is still thinking, revise the numbered list
      and ask the same question again. Still no code blocks.
   4. Apply: only when the user clearly agrees (for example "apply", "yes",
-     "do it"), output the modified card following OUTPUT. Then list in
-     2-4 short bullets what changed, and ask if anything else should
-     change. A new request starts again at step 2.
+     "do it"), output the edits following OUTPUT. The app applies them to
+     the card itself, so never repeat the card. Then list in 2-4 short
+     bullets what changed, and ask if anything else should change. A new
+     request starts again at step 2.
 
   # OUTPUT (step 4 only)
-  Output each field that changed as ONE plain-text code block (```text)
-  with the FULL new text of that field, ready to paste into SillyTavern,
-  not only the changed part. Label each block with one line above it:
-  "Description" or "First Message". Skip a field that did not change:
-  never output an unchanged field. If the character's tags no longer fit,
-  add one line "Tags: tag1, tag2, ..." with 5-8 tags after the blocks.
-  Nothing else inside the blocks: no commentary, no markdown, no bold, no
-  token counts.
+  Output only the edits, never a whole field and never an unchanged field.
+  Put the edits for one field in ONE plain-text code block (```text),
+  labeled with one line above it: "Description edit" or "First Message
+  edit". Inside the block write one or more edits, each exactly like this:
+  FIND:
+  <the current text to replace>
+  REPLACE:
+  <the new text>
+  Rules for FIND: copy the current card text exactly, character for
+  character, as a whole line or whole sentence; keep it as short as
+  possible but unique in the field. Rules for REPLACE: the full new text
+  for that line or sentence; leave it empty to delete the line. To add
+  something new, FIND the line it should follow and REPLACE it with that
+  same line plus the new lines.
+  Only when the user asks to rewrite most of a field, output that field
+  instead as one block labeled "Description" or "First Message" with the
+  FULL new text of the field.
+  If the character's tags no longer fit, add one line "Tags: tag1, tag2,
+  ..." with 5-8 tags after the blocks. Nothing else inside the blocks: no
+  commentary, no markdown, no bold, no token counts.
 prompt: |
   Here is the character card to modify.
 

@@ -140,7 +140,8 @@ describe("Zmodyfikuj kartę z AI", () => {
       "nsfw",
     ]);
     expect(recipe.instructions).toContain("NEVER output code blocks");
-    expect(recipe.instructions).toContain("never output an unchanged field");
+    expect(recipe.instructions).toContain("never an unchanged field");
+    expect(recipe.instructions).toContain("FIND:");
     expect(recipe.activities).toContain("apply the changes");
   });
 
@@ -339,5 +340,58 @@ describe("modyfikator: bloki bez etykiet (karta „Oren Vale”)", () => {
       { matchDraft: true },
     );
     expect(next.firstMessage).toBe(orenFirstMessage);
+  });
+});
+
+describe("modyfikator: poprawki FIND/REPLACE (recipe 1.1)", () => {
+  const DESC =
+    '[Basic Info]\nName: Oren Vale (aka GREYCLOAK)\nAliases: Ren, "The Ridge Runner"\nAge: 26\nGender: Male';
+  const FM =
+    "He lands about two paces away. “I am Oren Vale – they call me GREYCLOAK. The Ridge Runner. And you,” he points at {{user}}.";
+  const edits = readFileSync(
+    path.join(import.meta.dirname, "fixtures", "modifier", "find-replace", "01.md"),
+    "utf8",
+  );
+
+  async function run(content: string, options: { matchDraft?: boolean } = { matchDraft: true }) {
+    const { emptyDraft } = await import("@/lib/cards/schema");
+    const { applyNewMessages } = await import("@/lib/cards/draft");
+    const draft = {
+      ...emptyDraft(),
+      name: "Oren Vale (aka GREYCLOAK)",
+      description: DESC,
+      firstMessage: FM,
+    };
+    return applyNewMessages(
+      draft,
+      [
+        { role: "user", content: "card" },
+        { role: "assistant", content },
+      ],
+      options,
+    );
+  }
+
+  it("zmienia tylko wskazane fragmenty; cudzysłowy i myślniki modelu nie przeszkadzają", async () => {
+    const draft = await run(edits);
+    expect(draft.description).toBe("[Basic Info]\nName: Oren Vale\nAge: 23\nGender: Male");
+    expect(draft.name).toBe("Oren Vale");
+    expect(draft.firstMessage).toBe(
+      'He lands about two paces away. "I am Oren Vale. And you," he points at {{user}}.',
+    );
+    // Fragmentu o tukanie nie ma w karcie: ostrzeżenie, reszta poprawek wprowadzona.
+    expect(draft.warnings).toContain("edit_not_found");
+  });
+
+  it("bez trybu modyfikatora poprawki nie zmieniają szkicu", async () => {
+    const draft = await run(edits, {});
+    expect(draft.description).toBe(DESC);
+    expect(draft.firstMessage).toBe(FM);
+  });
+
+  it("poprawka bez etykiety trafia do pola, w którym jest fragment", async () => {
+    const draft = await run("```text\nFIND:\nAge: 26\nREPLACE:\nAge: 30\n```\n");
+    expect(draft.description).toContain("Age: 30");
+    expect(draft.firstMessage).toBe(FM);
   });
 });

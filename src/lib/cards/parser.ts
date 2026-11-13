@@ -444,6 +444,85 @@ function restoreLeadingHeader(content: string, current: string): string {
   return content;
 }
 
+const EDIT_PAIR = /^\s*FIND\s*:[ \t]*\n?([\s\S]*?)\n\s*REPLACE\s*:[ \t]*\n?([\s\S]*)$/i;
+
+function isEditBlock(block: Block): boolean {
+  return /^\s*FIND\s*:/im.test(block.content) && /^\s*REPLACE\s*:/im.test(block.content);
+}
+
+/** Wyszukiwanie odporne na typografię modelu (cudzysłowy, myślniki, białe znaki). */
+function looseRegExp(find: string): RegExp {
+  const pattern = find
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      word
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/["“”„«»]/g, '["“”„«»]')
+        .replace(/['‘’`]/g, "['‘’`]")
+        .replace(/[-–—]/g, "[-–—]"),
+    )
+    .join("\\s+");
+  return new RegExp(pattern);
+}
+
+function replaceOnce(text: string, find: string, replacement: string): string | undefined {
+  const needle = find.trim();
+  if (!needle) return undefined;
+  let start = text.indexOf(needle);
+  let length = needle.length;
+  if (start < 0) {
+    const m = looseRegExp(needle).exec(text);
+    if (!m) return undefined;
+    start = m.index;
+    length = m[0].length;
+  }
+  let end = start + length;
+  // Usunięcie całej linii: bez pustej linii w miejscu usuniętej.
+  if (!replacement && (start === 0 || text[start - 1] === "\n") && text[end] === "\n") end += 1;
+  return text.slice(0, start) + replacement + text.slice(end);
+}
+
+/**
+ * Modyfikator: poprawki zamiast całych pól (recipe modifier >= 1.1). Blok z parami
+ * „FIND: / REPLACE:” zmienia tylko wskazany fragment pola szkicu. Pole z etykiety bloku
+ * („Description edit” / „First Message edit”), bez etykiety (albo gdy fragmentu tam nie ma):
+ * pole, w którym fragment występuje. Bloki poprawek są usuwane z listy bloków.
+ */
+function applyEditBlocks(
+  blocks: Block[],
+  card: { description: string; firstMessage: string } | undefined,
+  warnings: Set<ParseWarning>,
+): { description?: string; firstMessage?: string } {
+  const changed: { description?: string; firstMessage?: string } = {};
+  const edits = blocks.filter(isEditBlock);
+  for (const block of edits) blocks.splice(blocks.indexOf(block), 1);
+  if (!card) return changed;
+  const fields = { description: card.description, firstMessage: card.firstMessage };
+  for (const block of edits) {
+    const byLabel = classifyLabel(block.label);
+    const order: ("description" | "firstMessage")[] =
+      byLabel === "firstMessage"
+        ? ["firstMessage", "description"]
+        : ["description", "firstMessage"];
+    const pairs = block.content.split(/^(?=\s*FIND\s*:)/im).filter((s) => s.trim());
+    for (const pair of pairs) {
+      const m = EDIT_PAIR.exec(pair);
+      if (!m) continue;
+      const find = m[1].trim();
+      const replacement = m[2].trim();
+      const field = order.find((f) => replaceOnce(fields[f], find, replacement) !== undefined);
+      if (!field) {
+        warnings.add("edit_not_found");
+        continue;
+      }
+      fields[field] = replaceOnce(fields[field], find, replacement)!;
+      changed[field] = fields[field];
+    }
+  }
+  return changed;
+}
+
 /**
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
@@ -456,6 +535,9 @@ export function parseAssistantMessage(
   const warnings = new Set<ParseWarning>();
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
+  // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
+  const edited = applyEditBlocks(blocks, options.currentCard, warnings);
+  const hadEdits = edited.description !== undefined || edited.firstMessage !== undefined;
   if (options.currentCard) matchBlocksToCard(blocks, options.currentCard);
 
   const phaseStatus = extractPhaseStatus(content);
@@ -464,10 +546,16 @@ export function parseAssistantMessage(
   // Linia „Tags:” liczy się zawsze, także jako jedyna treść odpowiedzi (komenda „tags”).
   const labeledTags = extractLabeledTags(outside);
 
-  if (blocks.length === 0) {
-    result.warnings = ["no_blocks"];
+  if (blocks.length === 0 && !hadEdits) {
+    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
     if (labeledTags) result.tags = labeledTags;
     return result;
+  }
+  if (blocks.length === 0) {
+    // Same poprawki (modyfikator): pola po zmianach, bez reszty logiki bloków.
+    Object.assign(result, edited);
+    if (labeledTags) result.tags = labeledTags;
+    return finish(result, warnings);
   }
 
   const description = blocks.find((b) => b.kind === "description");
@@ -519,16 +607,23 @@ export function parseAssistantMessage(
   }
   if (relationships) result.relationshipsTrim = relationships.content;
   if (imagePrompt) result.imagePrompt = imagePrompt.content.slice(0, CARD_LIMITS.imagePrompt);
-
-  if (result.description) {
-    const name = extractName(result.description);
-    if (name) result.name = name;
-  }
+  // Poprawki FIND/REPLACE dla pól, których model nie oddał w całości.
+  result.description ??= edited.description;
+  result.firstMessage ??= edited.firstMessage;
 
   // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty.
   const tags =
     labeledTags ?? (result.description || result.firstMessage ? extractTags(outside) : undefined);
   if (tags) result.tags = tags;
+
+  return finish(result, warnings);
+}
+
+function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
+  if (result.description) {
+    const name = extractName(result.description);
+    if (name) result.name = name;
+  }
 
   for (const key of ["description", "firstMessage", "relationshipsTrim", "name"] as const) {
     const value = result[key];
