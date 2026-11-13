@@ -17,13 +17,15 @@ const bodySchema = z.object({
   params: z.object({
     concept: z.string().trim().max(6000).optional(),
     card: z.string().trim().max(30000).optional(),
+    /** Modyfikator: First Message karty (idzie do modelu razem z Description). */
+    first_message: z.string().trim().max(CARD_LIMITS.firstMessage).optional(),
     chat_language: recipeLanguageSchema.optional(),
     card_language: recipeLanguageSchema.optional(),
     nsfw: intimacyLevelSchema.optional(),
     /** Small Card: najpierw max 3 pytania. */
     interview: z.enum(["on", "off"]).optional(),
   }),
-  /** FM Builder / kompresor: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
+  /** FM Builder / kompresor / modyfikator: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
   sourceCardId: z.string().min(1).max(64).optional(),
   /**
    * Kompresor z wklejoną kartą: jej First Message. Nie idzie do modelu (kompresor nie skraca
@@ -41,6 +43,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return apiError("invalid_input", 400);
   const { mode, sourceCardId } = parsed.data;
   const params = { ...parsed.data.params };
+  // First Message do modelu tylko w modyfikatorze (renderer i tak podstawia wyłącznie
+  // parametry zadeklarowane w recipe).
+  if (mode !== "modify") delete params.first_message;
 
   // Karta źródłowa tylko przez visibility.ts: gość / bez 18+ nie wybierze karty NSFW,
   // nikt nie wybierze cudzej prywatnej. Niewidoczna = 404.
@@ -58,9 +63,12 @@ export async function POST(request: Request): Promise<Response> {
       firstMessage: card.firstMessage,
       tags: card.tags,
       imageKey: card.imageKey,
+      imagePrompt: card.imagePrompt ?? "",
     };
     // Kompresor dostaje tylko Description; First Message źródła trafia wprost do szkicu.
+    // Modyfikator dostaje całą kartę (Description i First Message).
     params.card = card.description.slice(0, 30000);
+    params.first_message = mode === "modify" ? card.firstMessage : undefined;
   }
 
   // Parametr z requirement: user_prompt (koncept albo karta) musi być wypełniony.

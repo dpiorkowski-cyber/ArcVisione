@@ -32,6 +32,7 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   minimal: "small",
   "first-message": "first-message",
   compressor: "compress",
+  modifier: "modify",
 };
 
 export interface LoadedSession {
@@ -78,7 +79,7 @@ export function ownerMaxRating(owner: Owner, providerRef = LOCAL_PROVIDER): Card
   return owner.nsfwAllowed && providerRef === LOCAL_PROVIDER ? "NSFW" : "ADULT";
 }
 
-/** Karta źródłowa First Message Buildera (już sprawdzona przez visibility.ts). */
+/** Karta źródłowa (FM Builder, kompresor, modyfikator; już sprawdzona przez visibility.ts). */
 export interface SourceCard {
   id: string;
   name: string;
@@ -86,6 +87,7 @@ export interface SourceCard {
   firstMessage: string;
   tags: string[];
   imageKey: string | null;
+  imagePrompt?: string;
 }
 
 export async function createSession(
@@ -107,7 +109,10 @@ export async function createSession(
   // First Message Builder: wklejony Description od razu trafia do szkicu karty.
   // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje.
   // First Message nigdy nie jest skracany: szkic dostaje oryginał (źródła albo wklejony).
+  // Modyfikator: szkic = cała karta (Description i First Message), model zmienia ją po zgodzie
+  // użytkownika, a parser podmienia tylko pola, które model oddał w blokach.
   const compress = recipeKey === "compressor";
+  const modify = recipeKey === "modifier";
   const draft = emptyDraft();
   const pastedCard = rendered.params.card;
   if (pastedCard) {
@@ -115,12 +120,17 @@ export async function createSession(
     draft.name = extractName(pastedCard) ?? "";
   }
   if (compress && extra.firstMessage) draft.firstMessage = extra.firstMessage;
+  if (modify && input.first_message?.trim()) draft.firstMessage = input.first_message.trim();
   if (source) {
     draft.sourceCardId = source.id;
     draft.name = source.name;
     draft.tags = source.tags;
     draft.imageKey = source.imageKey;
-    if (compress) draft.firstMessage = source.firstMessage;
+    if (compress || modify) draft.firstMessage = source.firstMessage;
+    if (modify) {
+      draft.description = source.description;
+      draft.imagePrompt = source.imagePrompt ?? "";
+    }
   }
 
   const row = await db.creatorSession.create({

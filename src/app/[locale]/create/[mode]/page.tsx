@@ -40,8 +40,10 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
   const recipe = getRecipe(modeToRecipeKey[mode]);
   const promptParam = recipe.parameters.find((p) => p.requirement === "user_prompt");
   const promptKey = promptParam?.key === "card" ? "card" : "concept";
-  // Teksty pola: kompresor ma własne (karta do odchudzenia, a nie do sceny otwierającej).
-  const promptTextKey = mode === "compress" ? "compressCard" : promptKey;
+  // Teksty pola: kompresor i modyfikator mają własne (karta do odchudzenia / do zmiany,
+  // a nie do sceny otwierającej).
+  const promptTextKey =
+    mode === "compress" ? "compressCard" : mode === "modify" ? "modifyCard" : promptKey;
   // Przełączniki on/off z recipe (Small Card: najpierw pytania).
   const toggles = (["interview"] as const).filter((key) =>
     recipe.parameters.some((p) => p.key === key),
@@ -102,7 +104,7 @@ async function StartFormForViewer({
     ),
   };
 
-  // FM Builder / kompresor: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
+  // FM Builder / kompresor / modyfikator: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
   // Kompresor: tylko karty Big (Small Card już jest odchudzona).
   let sourceOptions: SourceOption[] = [];
   let initialSource: SourceOption | null = null;
@@ -111,13 +113,13 @@ async function StartFormForViewer({
     const onlyBig = props.mode === "compress";
     sourceOptions = (await listMyCards(viewer))
       .filter((c) => !onlyBig || c.cardSize === "BIG")
-      .map(({ id, name }) => ({ id, name }));
+      .map(({ id, name, rating }) => ({ id, name, rating }));
     const cardParam = (await searchParams).card;
     const cardId = Array.isArray(cardParam) ? cardParam[0] : cardParam;
     if (cardId) {
       const card = await getVisibleCard(viewer, cardId.slice(0, 64));
       if (card && (!onlyBig || card.cardSize === "BIG")) {
-        initialSource = { id: card.id, name: card.name };
+        initialSource = { id: card.id, name: card.name, rating: card.rating };
       }
     }
   }

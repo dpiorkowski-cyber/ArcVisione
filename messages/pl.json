@@ -52,6 +52,10 @@
     "compress": {
       "title": "Odchudź kartę (Big → Small)",
       "description": "Masz dużą kartę? Model zamieni jej Description w Small Card w formacie tagów, bez wymyślania nowych faktów. First Message zostaje bez zmian, oryginał też."
+    },
+    "modify": {
+      "title": "Zmodyfikuj kartę z AI",
+      "description": "Wczytaj istniejącą kartę i powiedz, co zmienić. Model przeanalizuje kartę, zaproponuje zmiany i wprowadzi je dopiero po Twojej zgodzie."
     }
   },
   "StartForm": {
@@ -99,7 +103,8 @@
       "selected": "Wybrana karta: {name}.",
       "clear": "Zmień",
       "import": "Import pliku PNG / JSON (SillyTavern)",
-      "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
+      "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
+      "hintModify": "Własna karta: otwórz ją i kliknij „Zmodyfikuj z AI”. Zmiany zapiszą się do Twojej karty (nowa wersja); wklejona karta zapisze się jako nowa."
     },
     "compressCard": {
       "label": "Description karty do odchudzenia",
@@ -115,6 +120,15 @@
     "compressFirstMessage": {
       "label": "First Message (opcjonalnie)",
       "hint": "Nie jest skracany ani wysyłany do modelu - trafi bez zmian do nowej karty Small."
+    },
+    "modifyCard": {
+      "label": "Description karty do zmiany",
+      "placeholder": "Wklej Description karty.",
+      "hint": "Model najpierw zapyta, co chcesz zmienić, i pokaże propozycje. Karta zmieni się dopiero po Twojej zgodzie."
+    },
+    "modifyFirstMessage": {
+      "label": "First Message (opcjonalnie)",
+      "hint": "Trafia do modelu razem z Description; zmieniany tylko, gdy wymaga tego zmiana."
     }
   },
   "Session": {
@@ -184,7 +198,10 @@
       "moreSpecificTags": "Konkretniejsze tagi",
       "anotherFirstMessage": "Inny First Message",
       "restoreDropped": "Przywróć pominięte",
-      "evenShorter": "Jeszcze krócej"
+      "evenShorter": "Jeszcze krócej",
+      "applyChanges": "Wprowadź zmiany",
+      "keepThinking": "Jeszcze myślimy",
+      "otherProposals": "Inne propozycje"
     }
   },
   "LlmStatus": {
@@ -358,7 +375,9 @@
     "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian.",
     "guestAuthor": "gość",
     "language": "Język karty",
-    "languageNone": "nie określono"
+    "languageNone": "nie określono",
+    "modify": "Zmodyfikuj z AI",
+    "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja."
   },
   "Auth": {
     "loginTitle": "Logowanie",

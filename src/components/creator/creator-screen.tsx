@@ -164,7 +164,9 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             messages={messages}
             draft={draft}
             firstMessageLabel={
-              session.mode === "first-message" || session.mode === "compress"
+              session.mode === "first-message" ||
+              session.mode === "compress" ||
+              session.mode === "modify"
                 ? t("card")
                 : t("concept")
             }

@@ -52,6 +52,10 @@
     "compress": {
       "title": "Slim down a card (Big → Small)",
       "description": "Have a large card? The model turns its Description into a tag-style Small Card without inventing new facts. The First Message stays unchanged, and so does the original."
+    },
+    "modify": {
+      "title": "Modify a card with AI",
+      "description": "Load an existing card and say what to change. The model analyses the card, proposes changes and applies them only after you agree."
     }
   },
   "StartForm": {
@@ -99,7 +103,8 @@
       "selected": "Selected card: {name}.",
       "clear": "Change",
       "import": "Import a PNG / JSON file (SillyTavern)",
-      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork)."
+      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
+      "hintModify": "Your own card: open it and click \"Modify with AI\". Changes are saved to your card (new version); a pasted card is saved as a new one."
     },
     "compressCard": {
       "label": "Card Description to slim down",
@@ -115,6 +120,15 @@
     "compressFirstMessage": {
       "label": "First Message (optional)",
       "hint": "Not shortened and not sent to the model - it goes unchanged into the new Small card."
+    },
+    "modifyCard": {
+      "label": "Description of the card to change",
+      "placeholder": "Paste the card Description.",
+      "hint": "The model first asks what you want to change and shows proposals. The card changes only after you agree."
+    },
+    "modifyFirstMessage": {
+      "label": "First Message (optional)",
+      "hint": "Sent to the model together with the Description; changed only when the change requires it."
     }
   },
   "Session": {
@@ -184,7 +198,10 @@
       "moreSpecificTags": "More specific tags",
       "anotherFirstMessage": "Another First Message",
       "restoreDropped": "Restore dropped facts",
-      "evenShorter": "Even shorter"
+      "evenShorter": "Even shorter",
+      "applyChanges": "Apply the changes",
+      "keepThinking": "Keep thinking",
+      "otherProposals": "Other proposals"
     }
   },
   "LlmStatus": {
@@ -358,7 +375,9 @@
     "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged.",
     "guestAuthor": "guest",
     "language": "Card language",
-    "languageNone": "not set"
+    "languageNone": "not set",
+    "modify": "Modify with AI",
+    "modifyHint": "Chat with the model: say what to change. Changes are saved to this card as a new version."
   },
   "Auth": {
     "loginTitle": "Log in",

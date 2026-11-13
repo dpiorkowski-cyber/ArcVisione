@@ -40,14 +40,16 @@ const ratingBorder: Record<CardRating, string> = {
 export interface SourceOption {
   id: string;
   name: string;
+  /** Kategoria karty: modyfikator domyślnie pracuje w kategorii źródła. */
+  rating?: CardRating;
 }
 
 interface Props {
   mode: CreatorMode;
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
-  /** Klucz tekstów pola w słowniku (kompresor: `compressCard`). */
-  promptTextKey: "concept" | "card" | "compressCard";
+  /** Klucz tekstów pola w słowniku (kompresor: `compressCard`, modyfikator: `modifyCard`). */
+  promptTextKey: "concept" | "card" | "compressCard" | "modifyCard";
   /** Przełączniki on/off z recipe (domyślnie off). */
   toggles?: readonly "interview"[];
   hasNsfw: boolean;
@@ -79,14 +81,23 @@ export function StartForm({
   const [prompt, setPrompt] = useState("");
   const [chatLanguage, setChatLanguage] = useState<RecipeLanguage>(defaultChatLanguage);
   const [cardLanguage, setCardLanguage] = useState<RecipeLanguage>(defaultCardLanguage);
-  const [rating, setRating] = useState<CardRating>("SAFE");
+  // Modyfikator: domyślnie kategoria karty źródłowej (inaczej model „wygładziłby” kartę +18).
+  const [rating, setRating] = useState<CardRating>(
+    mode === "modify" ? (initialSource?.rating ?? "SAFE") : "SAFE",
+  );
   // Niedozwolona kategoria: ostrzeżenie + ustawienia w nowej karcie, start zablokowany.
   const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
   useRefreshOnFocus();
-  const [source, setSource] = useState<SourceOption | null>(initialSource);
+  const [source, setSourceState] = useState<SourceOption | null>(initialSource);
+  function setSource(next: SourceOption | null) {
+    setSourceState(next);
+    if (mode === "modify" && next?.rating) setRating(next.rating);
+  }
   const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
   // Kompresor z wklejoną kartą: First Message osobno (nie idzie do modelu, zostaje bez zmian).
+  // Modyfikator z wklejoną kartą: First Message osobno, idzie do modelu razem z Description.
   const compress = mode === "compress";
+  const modify = mode === "modify";
   const [firstMessage, setFirstMessage] = useState("");
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -107,6 +118,7 @@ export function StartForm({
           ...(compress && !source && firstMessage.trim() ? { firstMessage } : {}),
           params: {
             ...(source ? {} : { [promptKey]: prompt }),
+            ...(modify && !source && firstMessage.trim() ? { first_message: firstMessage } : {}),
             chat_language: chatLanguage,
             card_language: cardLanguage,
             ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
@@ -164,7 +176,7 @@ export function StartForm({
       setSource(null);
       setPrompt(body.card.description);
       // Kompresor: First Message wczytanej karty zostaje bez zmian w nowej karcie Small.
-      if (compress) setFirstMessage(body.card.firstMessage);
+      if (compress || modify) setFirstMessage(body.card.firstMessage);
     } catch {
       setError("generic");
     } finally {
@@ -225,7 +237,9 @@ export function StartForm({
               className="text-sm file:mr-3 file:rounded-md file:border file:bg-transparent file:px-2 file:py-1"
             />
           </div>
-          <p className="text-xs text-muted-foreground">{t("source.hint")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(modify ? "source.hintModify" : "source.hint")}
+          </p>
         </div>
       )}
 
@@ -243,9 +257,11 @@ export function StartForm({
         <p className="text-xs text-muted-foreground">{t(`${promptTextKey}.hint`)}</p>
       </div>
 
-      {compress && !source && (
+      {(compress || modify) && !source && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${ids}-first`}>{t("compressFirstMessage.label")}</Label>
+          <Label htmlFor={`${ids}-first`}>
+            {t(modify ? "modifyFirstMessage.label" : "compressFirstMessage.label")}
+          </Label>
           <Textarea
             id={`${ids}-first`}
             value={firstMessage}
@@ -253,7 +269,9 @@ export function StartForm({
             rows={6}
             maxLength={20000}
           />
-          <p className="text-xs text-muted-foreground">{t("compressFirstMessage.hint")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(modify ? "modifyFirstMessage.hint" : "compressFirstMessage.hint")}
+          </p>
         </div>
       )}
 
