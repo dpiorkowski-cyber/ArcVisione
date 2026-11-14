@@ -161,6 +161,12 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   `-Build` wymusza; migracje; logi w `data\logs`) i zatrzymanie (port 3000 + osierocony
   `next start`). `SKRYPTY\db-last-change.bat` - najnowszy znacznik czasu w każdej tabeli
   (tylko odczyt, działa też przy uruchomionym serwerze). Skrypty .bat/.ps1 mają CRLF (`.gitattributes`), teksty bez polskich znaków.
+- `SKRYPTY\update-prod.bat` (`-DryRun` = podgląd) - instalacja / aktualizacja produkcji (inny katalog na
+  tym PC) z katalogu testowego: kopia (`git ls-files`) albo git (`git archive origin/<gałąź>`).
+  Nigdy nie kopiuje `data/`, `.env`, `node_modules`, `.next`; manifest SHA-256 w `data\deploy\` produkcji
+  (ręczne zmiany kodu = przerwanie), kopia `data\` + `.env` do `data\backups\<czas>\`, błąd builda /
+  migracji = powrót do poprzedniej wersji. Zapamiętany katalog produkcji: `data\update-prod.json`.
+  Test: `-Target <katalog>` (bez zapamiętywania), odpowiedzi na stdin.
 - `pnpm exec prisma migrate dev` - migracje (`pnpm db:migrate`)
 - `pnpm test` - testy; `pnpm typecheck`, `pnpm lint`, `pnpm format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
