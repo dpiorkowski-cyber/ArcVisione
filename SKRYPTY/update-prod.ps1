@@ -365,6 +365,12 @@ if ($oldManifest) {
     }
 }
 
+# Przejscie z npm na pnpm: stary package-lock.json usuwany (trafia do kopii zapasowej kodu).
+if (-not $Install -and $newManifest.ContainsKey('pnpm-lock.yaml') -and -not $newManifest.ContainsKey('package-lock.json') -and
+    (Test-Path -LiteralPath (Join-RelPath $Target 'package-lock.json') -PathType Leaf) -and $removed -notcontains 'package-lock.json') {
+    $removed += 'package-lock.json'
+}
+
 $depFiles = @('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml')
 $nodeModules = Join-Path $Target 'node_modules'
 # node_modules po npm (plaski uklad): pnpm nie usuwa starych pakietow, wiec instalacja od zera.
