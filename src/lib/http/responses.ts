@@ -10,6 +10,13 @@ export type ApiErrorCode =
   | "rate_limited"
   /** Kategoria karty ponad uprawnienia konta (Faza 4.1). */
   | "rating_not_allowed"
+  /** Połączenia z providerami (Faza 5). */
+  | "invalid_key"
+  | "provider_unavailable"
+  | "timeout"
+  | "connection_limit"
+  | "model_not_available"
+  | "encryption_unavailable"
   | "busy"
   | "nothing_to_answer"
   | "internal";
