@@ -18,11 +18,20 @@ import type { CardFields } from "./schema";
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
  * imagePrompt undefined = bez zmiany, "" = wyczyszczenie.
  */
-export type StoredCardFields = CardFields & { imagePrompt?: string };
+export type StoredCardFields = CardFields & {
+  imagePrompt?: string;
+  /** Znacznik sceny od modelu (`scene-header.ts`); undefined = bez zmiany, null = brak. */
+  sceneHeaderModel?: string | null;
+};
 
 function imagePromptValue(fields: StoredCardFields): string | null | undefined {
   if (fields.imagePrompt === undefined) return undefined;
   return fields.imagePrompt.trim() || null;
+}
+
+function sceneHeaderValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.sceneHeaderModel === undefined) return undefined;
+  return fields.sceneHeaderModel?.trim() || null;
 }
 import {
   canEditCard,
@@ -77,6 +86,8 @@ export interface CardView {
   tags: string[];
   /** Prompt do generatora obrazów (nie trafia do eksportu SillyTavern). */
   imagePrompt: string | null;
+  /** Znacznik sceny od modelu (przełącznik model / stałe w edytorze). */
+  sceneHeaderModel: string | null;
   imageKey: string | null;
   version: number;
   createdAt: string;
@@ -125,6 +136,7 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
     firstMessage: row.firstMessage,
     tags: row.tags.map((t) => t.tag.name),
     imagePrompt: row.imagePrompt,
+    sceneHeaderModel: row.sceneHeaderModel,
     imageKey: row.imageKey,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -199,6 +211,7 @@ function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date)
     description: fields.description.trim(),
     firstMessage: fields.firstMessage.trim(),
     imagePrompt: imagePromptValue(fields) ?? null,
+    sceneHeaderModel: sceneHeaderValue(fields) ?? null,
     imageKey: source.imageKey,
     tokenEstimate: estimateTokens(fields.description),
     sourceRecipe: source.recipeKey,
@@ -306,6 +319,7 @@ export async function updateCard(id: string, fields: StoredCardFields): Promise<
         description: fields.description.trim(),
         firstMessage: fields.firstMessage.trim(),
         imagePrompt: imagePromptValue(fields),
+        sceneHeaderModel: sceneHeaderValue(fields),
         tokenEstimate: estimateTokens(fields.description),
         version: { increment: 1 },
         tags: tagsCreate(fields.tags),

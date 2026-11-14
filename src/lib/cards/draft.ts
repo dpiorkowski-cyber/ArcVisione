@@ -1,5 +1,6 @@
 import { estimateTokens } from "@/lib/llm/tokens";
 import { parseAssistantMessage, type ParseOptions } from "./parser";
+import { applySceneVariant, modelSceneLine, type SceneVariant } from "./scene-header";
 import {
   editableFields,
   type CardDraft,
@@ -12,6 +13,17 @@ import {
 
 export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAssistantMessage>) {
   const next: CardDraft = { ...draft, pending: { ...draft.pending } };
+  // Znacznik sceny od modelu: zapamiętany (przełącznik model / stałe), w tekście wybrany wariant.
+  if (parsed.firstMessage !== undefined) {
+    const modelLine = modelSceneLine(parsed.firstMessage);
+    if (modelLine) {
+      next.scene = { ...draft.scene, model: modelLine };
+      parsed = {
+        ...parsed,
+        firstMessage: applySceneVariant(parsed.firstMessage, draft.scene.variant, modelLine),
+      };
+    }
+  }
   for (const field of editableFields) {
     const value = parsed[field];
     if (value === undefined) continue;
@@ -71,6 +83,24 @@ export function editField<F extends EditableField>(
   value: DraftFields[F],
 ): CardDraft {
   return { ...draft, [field]: value, edited: { ...draft.edited, [field]: true } };
+}
+
+/**
+ * Przełącza wariant znacznika sceny (model / stałe) w First Message i w wersji modelu
+ * czekającej w `pending`. Nie oznacza pola jako poprawionego ręcznie.
+ */
+export function setSceneVariant(draft: CardDraft, variant: SceneVariant): CardDraft {
+  const model = draft.scene.model;
+  const pending = { ...draft.pending };
+  if (pending.firstMessage !== undefined) {
+    pending.firstMessage = applySceneVariant(pending.firstMessage, variant, model);
+  }
+  return {
+    ...draft,
+    firstMessage: applySceneVariant(draft.firstMessage, variant, model),
+    pending,
+    scene: { ...draft.scene, variant },
+  };
 }
 
 /** Przyjmuje wersję modelu dla pola poprawionego ręcznie. */

@@ -1,8 +1,9 @@
-version: 1.4.1
+version: 1.5.0
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.
+  Scene header: {{ scene_header }}.
   Intimacy section: {{ nsfw }}.
 
   CARD LANGUAGE: everything inside the card blocks must be in {{ card_language }}:
@@ -128,6 +129,27 @@ instructions: |
   - Ends with an open hook (a question, action or situation) that
     invites @user to respond.
 
+  # SCENE HEADER
+  The scene header setting above is modern, fantasy or off.
+  - off: no scene header.
+  - modern or fantasy: the very first line inside the "First Message"
+    block is one scene header line, then one empty line, then the scene.
+    Fill every field so it matches the opening scene: the time, a date
+    whose weekday is correct, the place where the scene opens (short and
+    specific, e.g. a named tavern, street or room) and the weather with a
+    matching emoji and the temperature in °C. The scene always starts on
+    Day 1. Keep the emojis, the square brackets, the " | " separators and
+    the English weekday, month and weather words; write the place and the
+    era name in {{ card_language }}. Format (the values are only an example):
+    modern:  [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 Place | ☀️ Sunny, 15°C]
+    fantasy: [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 1000 (Era Name) | 📍 Place | ☀️ Sunny, 15°C]
+  - modern: a year that fits the setting (the present day when unsure),
+    always marked (AD).
+  - fantasy: instead of AD, a short era name you invent to fit the
+    setting, and a year that fits that era.
+  The header belongs to the First Message: never put it outside the
+  "First Message" block and never in the Description.
+
   # DESCRIPTION FORMAT
   Third person, present tense. Use @char and @user macros, never the
   literal user name. Layout:
@@ -228,3 +250,8 @@ parameters:
   requirement: optional
   description: Intimacy - off (pominieta), limited (+18 bez doslownych opisow) albo on (NSFW, tylko model lokalny)
   default: on
+- key: scene_header
+  input_type: string
+  requirement: optional
+  description: Znacznik sceny na poczatku First Message - modern, fantasy albo off (brak)
+  default: modern

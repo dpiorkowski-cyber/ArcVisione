@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { intimacyLevelSchema, ratingAllowed, ratingForIntimacy } from "@/lib/cards/rating";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import { sceneHeaderStyleSchema, sceneVariantSchema } from "@/lib/cards/scene-header";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { consumeRateLimit } from "@/lib/ratelimit";
@@ -24,7 +25,11 @@ const bodySchema = z.object({
     nsfw: intimacyLevelSchema.optional(),
     /** Small Card: najpierw max 3 pytania. */
     interview: z.enum(["on", "off"]).optional(),
+    /** Znacznik sceny na początku First Message: modern / fantasy / off. */
+    scene_header: sceneHeaderStyleSchema.optional(),
   }),
+  /** Wariant znacznika sceny w szkicu: wartości modelu albo stałe (nie idzie do modelu). */
+  sceneVariant: sceneVariantSchema.optional(),
   /** FM Builder / kompresor / modyfikator: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
   sourceCardId: z.string().min(1).max(64).optional(),
   /**
@@ -64,6 +69,7 @@ export async function POST(request: Request): Promise<Response> {
       tags: card.tags,
       imageKey: card.imageKey,
       imagePrompt: card.imagePrompt ?? "",
+      sceneHeaderModel: card.sceneHeaderModel,
     };
     // Kompresor dostaje tylko Description; First Message źródła trafia wprost do szkicu.
     // Modyfikator dostaje całą kartę (Description i First Message).
@@ -97,6 +103,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const id = await createSession(owner, mode, params, source, {
     firstMessage: mode === "compress" ? parsed.data.firstMessage : undefined,
+    sceneVariant: parsed.data.sceneVariant,
   });
   return Response.json({ id }, { status: 201 });
 }

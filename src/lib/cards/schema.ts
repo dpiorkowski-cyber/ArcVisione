@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCENE_HEADER_MAX, sceneVariantSchema } from "./scene-header";
 
 // Szkic karty w kreatorze (CreatorSession.draft). Bez importów serwerowych:
 // używany także w komponentach klienckich.
@@ -32,6 +33,8 @@ export type DraftFields = z.infer<typeof draftFieldsSchema>;
 /** Treść karty przy zapisie/edycji: imagePrompt opcjonalny (brak = bez zmiany). */
 export const storedFieldsSchema = cardFieldsSchema.extend({
   imagePrompt: z.string().max(CARD_LIMITS.imagePrompt).optional(),
+  /** Znacznik sceny od modelu (brak = bez zmiany, null = usunięcie). */
+  sceneHeaderModel: z.string().max(SCENE_HEADER_MAX).nullable().optional(),
 });
 
 export const editableFields = [
@@ -75,6 +78,16 @@ export const cardDraftSchema = cardFieldsSchema.extend({
    * przez visibility.ts). Ustawiana wyłącznie przez serwer przy tworzeniu sesji.
    */
   sourceCardId: z.string().max(64).nullable().default(null),
+  /**
+   * Znacznik sceny (`scene-header.ts`): ostatnia wersja od modelu i wariant w First Message
+   * (`fixed` = stała godzina, data i pogoda). Starsze szkice nie mają tego pola.
+   */
+  scene: z
+    .object({
+      model: z.string().max(SCENE_HEADER_MAX).nullable(),
+      variant: sceneVariantSchema,
+    })
+    .default({ model: null, variant: "model" }),
   /** Pola poprawione ręcznie: parser ich nie nadpisuje. */
   edited: z.object({
     name: z.boolean(),
@@ -102,6 +115,7 @@ export function emptyDraft(): CardDraft {
     imagePrompt: "",
     imageKey: null,
     sourceCardId: null,
+    scene: { model: null, variant: "model" },
     edited: {
       name: false,
       description: false,

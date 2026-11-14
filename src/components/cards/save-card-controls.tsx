@@ -75,6 +75,7 @@ export function SaveCardControls(props: Props) {
     firstMessage: draft.firstMessage,
     tags: draft.tags,
     imagePrompt: draft.imagePrompt,
+    sceneHeaderModel: draft.scene.model,
   };
   const issues = lintCard(card);
   const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");

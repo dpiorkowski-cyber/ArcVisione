@@ -275,7 +275,9 @@ describe("parser: scenariusz mock quick/happy z recipe 1.4.0 (karta w trzech cz�
     expect(draft.tags.length).toBeGreaterThanOrEqual(5);
     expect(draft.imagePrompt).toMatch(/^Half-body portrait/);
     expect(draft.imagePrompt).toMatch(/512x768$/);
-    expect(draft.firstMessage).toMatch(/^The storm has finally exhausted itself/);
+    // Znacznik sceny (recipe quick 1.6.0) zostaje pierwszą linią First Message.
+    expect(draft.firstMessage).toMatch(/^\[🕰️ 07:40 \|[^\n]*\]\n\nThe storm has finally exhausted/);
+    expect(draft.scene.model).toMatch(/Skerry Lighthouse/);
     expect(draft.name).toBeTruthy();
   });
 });
@@ -386,7 +388,7 @@ describe("parser: Small Card (minimal 1.1.0) i kompresor (1.1.0), scenariusze mo
     expect(draft.description).toContain("{{user}}");
     expect(draft.description).toMatch(/\{\{char\}\}: "Quiet\./);
     expect(draft.description).not.toMatch(/tokens/i);
-    expect(draft.firstMessage).toMatch(/^Rain needles the cabin window/);
+    expect(draft.firstMessage).toMatch(/^\[🕰️ 00:05 [^\n]*\]\n\nRain needles the cabin window/);
     expect(draft.tags).toEqual(["noir", "harbour", "ferry pilot", "slow burn", "mystery", "1970s"]);
     expect(draft.name).toBe("Vesna Kral");
     // minimal 1.3.0: prompt obrazu w tej samej odpowiedzi, w osobnym bloku.
@@ -402,7 +404,8 @@ describe("parser: Small Card (minimal 1.1.0) i kompresor (1.1.0), scenariusze mo
       { role: "user", content: "another first message" },
       { role: "assistant", content: fixture("minimal/happy/02.md") },
     ]);
-    expect(draft.firstMessage).toMatch(/^The ferry rocks against the pier/);
+    expect(draft.firstMessage).toMatch(/^\[🕰️ 23:40 [^\n]*\]\n\nThe ferry rocks against the pier/);
+    expect(draft.scene.model).toMatch(/Pier 9, Old Harbour/);
     expect(draft.description).toMatch(/^\[Basic Info\] Name: Vesna Kral/);
   });
 

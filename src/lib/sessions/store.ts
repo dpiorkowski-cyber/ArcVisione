@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { extractName } from "@/lib/cards/parser";
 import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
+import { currentSceneVariant, type SceneVariant } from "@/lib/cards/scene-header";
 import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -88,6 +89,8 @@ export interface SourceCard {
   tags: string[];
   imageKey: string | null;
   imagePrompt?: string;
+  /** Znacznik sceny od modelu (przełącznik model / stałe). */
+  sceneHeaderModel?: string | null;
 }
 
 export async function createSession(
@@ -95,8 +98,12 @@ export async function createSession(
   mode: CreatorMode,
   input: Record<string, string | undefined>,
   source?: SourceCard,
-  /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
-  extra: { firstMessage?: string } = {},
+  extra: {
+    /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
+    firstMessage?: string;
+    /** Początkowy wariant znacznika sceny (model / stałe wartości). */
+    sceneVariant?: SceneVariant;
+  } = {},
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
@@ -114,6 +121,7 @@ export async function createSession(
   const compress = recipeKey === "compressor";
   const modify = recipeKey === "modifier";
   const draft = emptyDraft();
+  if (extra.sceneVariant) draft.scene.variant = extra.sceneVariant;
   const pastedCard = rendered.params.card;
   if (pastedCard) {
     if (!compress) draft.description = pastedCard;
@@ -126,7 +134,14 @@ export async function createSession(
     draft.name = source.name;
     draft.tags = source.tags;
     draft.imageKey = source.imageKey;
-    if (compress || modify) draft.firstMessage = source.firstMessage;
+    if (compress || modify) {
+      draft.firstMessage = source.firstMessage;
+      // Znacznik sceny źródła: wersja modelu i wariant obecny w tekście przechodzą do szkicu.
+      draft.scene.model = source.sceneHeaderModel ?? null;
+      if (currentSceneVariant(source.firstMessage, draft.scene.model) === "fixed") {
+        draft.scene.variant = "fixed";
+      }
+    }
     if (modify) {
       draft.description = source.description;
       draft.imagePrompt = source.imagePrompt ?? "";
