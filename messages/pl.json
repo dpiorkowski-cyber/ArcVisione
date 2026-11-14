@@ -487,7 +487,51 @@
     "saved": "Zapisano.",
     "error": "Nie udało się zapisać ustawień.",
     "returnHint": "Ustawienia otwarte z formularza karty. Po zapisaniu wróć do tamtej karty przeglądarki - Twoja praca jest zachowana.",
-    "returnClose": "Zamknij i wróć do karty"
+    "returnClose": "Zamknij i wróć do karty",
+    "providersLink": "Własne połączenia API",
+    "providersHint": "OpenRouter, OpenAI, Anthropic - własny klucz i model do kreatora."
+  },
+  "Providers": {
+    "title": "Własne połączenia API",
+    "intro": "Dodaj własny klucz API, żeby używać w kreatorze modelu z OpenRouter, OpenAI albo Anthropic. Klucz jest przechowywany zaszyfrowany i nigdy nie jest pokazywany ponownie.",
+    "back": "← Ustawienia konta",
+    "listTitle": "Twoje połączenia",
+    "empty": "Nie masz jeszcze żadnych połączeń.",
+    "addTitle": "Dodaj połączenie",
+    "type": "Provider",
+    "label": "Nazwa połączenia",
+    "labelPlaceholder": "np. Mój OpenRouter",
+    "key": "Klucz API",
+    "newKey": "Nowy klucz API (opcjonalnie)",
+    "newKeyPlaceholder": "zostaw puste, żeby zachować obecny",
+    "test": "Testuj i pobierz modele",
+    "testing": "Sprawdzanie…",
+    "loadModels": "Pobierz listę modeli",
+    "model": "Model",
+    "chooseModel": "Wybierz model",
+    "emptyModels": "Provider nie zwrócił listy modeli - wpisz nazwę modelu ręcznie.",
+    "save": "Zapisz",
+    "saved": "Połączenie zapisane.",
+    "edit": "Zmień",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "confirmDelete": "Usunąć połączenie „{label}”? Klucz zostanie trwale usunięty.",
+    "privacyNote": "Treści kart NSFW nigdy nie trafiają do providerów publicznych - NSFW działa tylko na modelu lokalnym. Koszty zapytań rozlicza Twój provider.",
+    "types": {
+      "OPENROUTER": "OpenRouter",
+      "OPENAI": "OpenAI",
+      "ANTHROPIC": "Anthropic"
+    },
+    "errors": {
+      "invalid_key": "Provider odrzucił klucz. Sprawdź, czy jest poprawny i aktywny.",
+      "provider_unavailable": "Provider jest niedostępny. Spróbuj ponownie za chwilę.",
+      "timeout": "Provider nie odpowiedział na czas.",
+      "connection_limit": "Osiągnięto limit połączeń na konto.",
+      "model_not_available": "Wybrany model nie jest dostępny dla tego klucza.",
+      "encryption_unavailable": "Serwer nie ma skonfigurowanego klucza szyfrowania (APP_ENCRYPTION_KEY).",
+      "invalid_input": "Nieprawidłowe dane w formularzu.",
+      "internal": "Coś poszło nie tak."
+    }
   },
   "CardBadges": {
     "private": "prywatna",

@@ -487,7 +487,51 @@
     "saved": "Saved.",
     "error": "Could not save settings.",
     "returnHint": "Settings opened from a card form. After saving, go back to that browser tab - your work is kept.",
-    "returnClose": "Close and return to the card"
+    "returnClose": "Close and return to the card",
+    "providersLink": "Your API connections",
+    "providersHint": "OpenRouter, OpenAI, Anthropic - your own key and model for the creator."
+  },
+  "Providers": {
+    "title": "Your API connections",
+    "intro": "Add your own API key to use a model from OpenRouter, OpenAI or Anthropic in the creator. The key is stored encrypted and is never shown again.",
+    "back": "← Account settings",
+    "listTitle": "Your connections",
+    "empty": "You have no connections yet.",
+    "addTitle": "Add a connection",
+    "type": "Provider",
+    "label": "Connection name",
+    "labelPlaceholder": "e.g. My OpenRouter",
+    "key": "API key",
+    "newKey": "New API key (optional)",
+    "newKeyPlaceholder": "leave empty to keep the current one",
+    "test": "Test and load models",
+    "testing": "Checking…",
+    "loadModels": "Load model list",
+    "model": "Model",
+    "chooseModel": "Choose a model",
+    "emptyModels": "The provider returned no model list - type the model name manually.",
+    "save": "Save",
+    "saved": "Connection saved.",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete the connection “{label}”? The key will be permanently removed.",
+    "privacyNote": "NSFW card content is never sent to public providers - NSFW works only with the local model. Request costs are billed by your provider.",
+    "types": {
+      "OPENROUTER": "OpenRouter",
+      "OPENAI": "OpenAI",
+      "ANTHROPIC": "Anthropic"
+    },
+    "errors": {
+      "invalid_key": "The provider rejected the key. Check that it is correct and active.",
+      "provider_unavailable": "The provider is unavailable. Try again in a moment.",
+      "timeout": "The provider did not respond in time.",
+      "connection_limit": "Connection limit per account reached.",
+      "model_not_available": "The selected model is not available for this key.",
+      "encryption_unavailable": "The server has no encryption key configured (APP_ENCRYPTION_KEY).",
+      "invalid_input": "Invalid form data.",
+      "internal": "Something went wrong."
+    }
   },
   "CardBadges": {
     "private": "private",
