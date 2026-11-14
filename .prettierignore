@@ -3,7 +3,8 @@ node_modules
 data
 src/generated
 prisma/migrations
-package-lock.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
 recipes
 docs
 CLAUDE.md

@@ -61,7 +61,7 @@ Aplikacja webowa, która prowadzi użytkownika przez tworzenie karty postaci do 
 | Obrazy | `sharp` | walidacja, konwersja do PNG, resize, usunięcie metadanych |
 | PNG chunki | własny moduł `src/lib/cards/png.ts` (`zlib.crc32` z Node) | osadzenie JSON karty w chunku `chara`; biblioteki `png-chunks-*` bez typów i nieutrzymywane od 2022 |
 | Walidacja | `zod` | wejście API, schemat karty, konfiguracja, pola "enum" |
-| Uruchamianie | `npm run build && npm start` (opcjonalnie pm2 / usługa Windows) | natywnie, bez narzutu Docker Desktop |
+| Uruchamianie | `pnpm build && pnpm start` (opcjonalnie pm2 / usługa Windows) | natywnie, bez narzutu Docker Desktop |
 | Dostęp zdalny | Tailscale + `tailscale serve` | HTTPS z certyfikatem `*.ts.net`, bez port forwardingu |
 
 ---

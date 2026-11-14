@@ -1,4 +1,4 @@
-# ArcVisione - uruchomienie aplikacji w tle (produkcyjnie: npm start, 0.0.0.0:3000).
+# ArcVisione - uruchomienie aplikacji w tle (produkcyjnie: pnpm start, 0.0.0.0:3000).
 #
 # Uzycie:  start.bat              (buduje tylko, gdy brak buildu albo build uszkodzony)
 #          start.bat -Build       (zawsze przebudowuje przed startem, np. po git pull)
@@ -40,8 +40,8 @@ $hasBuild = (Test-Path (Join-Path $Root '.next\BUILD_ID')) -and (Test-Path (Join
 
 if ($Build -or -not $hasBuild -or $nameClash) {
     if ($nameClash) { Write-Host 'Wykryto "Name clash" w .next (synchronizacja chmury) - przebudowa.' }
-    Write-Host 'Budowanie aplikacji (npm run build)...'
-    & npm.cmd run build
+    Write-Host 'Budowanie aplikacji (pnpm build)...'
+    & pnpm.cmd build
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Build nie powiodl sie (kod $LASTEXITCODE). Aplikacja nie zostala uruchomiona." -ForegroundColor Red
         exit 1
@@ -50,7 +50,7 @@ if ($Build -or -not $hasBuild -or $nameClash) {
 
 # Migracje bazy (bezpieczne przy kazdym starcie: stosuje tylko brakujace).
 Write-Host 'Migracje bazy (prisma migrate deploy)...'
-& npx.cmd prisma migrate deploy
+& pnpm.cmd exec prisma migrate deploy
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Migracje nie powiodly sie (kod $LASTEXITCODE)." -ForegroundColor Red
     exit 1
@@ -62,7 +62,7 @@ $outLog = Join-Path $logDir 'server.log'
 $errLog = Join-Path $logDir 'server.err.log'
 
 Write-Host "Start serwera na porcie $Port (w tle)..."
-Start-Process -FilePath 'npm.cmd' -ArgumentList 'start' -WorkingDirectory $Root `
+Start-Process -FilePath 'pnpm.cmd' -ArgumentList 'start' -WorkingDirectory $Root `
     -WindowStyle Hidden -RedirectStandardOutput $outLog -RedirectStandardError $errLog | Out-Null
 
 # Czekamy, az serwer zacznie nasluchiwac (maks. 60 s).

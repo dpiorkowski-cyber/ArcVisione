@@ -8,7 +8,15 @@ Zakres obecny: PC autora, dostęp w LAN (`http://IP:3000`) i przez Tailscale (`t
 ## Stos
 Next.js (App Router) + TypeScript strict, Tailwind + shadcn/ui, next-intl (pl, en),
 SQLite + Prisma, Better Auth, Vercel AI SDK, zod, sharp, Vitest.
-Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
+Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
+
+## Package manager
+- Ten projekt używa **pnpm**, nie npm (wersja przypięta w `package.json` -> `packageManager`).
+- Nigdy nie używaj `npm install`, `npm ci` ani `npx`. Używaj `pnpm add`, `pnpm install`, `pnpm exec`, `pnpm dlx`.
+- Lockfile: `pnpm-lock.yaml`. Nigdy nie twórz `package-lock.json`.
+- Nowe zależności dodawaj jawnie przez `pnpm add` (lub `pnpm add -D` dla dev dependencies).
+- Skrypty instalacyjne zależności: tylko zatwierdzone w `pnpm-workspace.yaml` -> `allowBuilds`
+  (`pnpm approve-builds <pakiet>`); nowe zatwierdza autor.
 
 ## Zasady
 - Recipe w `recipes/*.yaml` są źródłem prawdy dla zachowania kreatorów. Nie kopiuj
@@ -70,7 +78,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - `DATABASE_URL` liczone od katalogu głównego projektu (`file:./data/arcvisione.db`).
 - Tabele Better Auth (`user`, `session`, `account`, `verification`) są w schemacie; w Fazie 4
   porównaj je z wyjściem CLI Better Auth. Relacja User -> CreatorSession to `creatorSessions`.
-- npm 11 blokuje skrypty instalacyjne; dozwolone są w `package.json` -> `allowScripts`.
+- pnpm blokuje skrypty instalacyjne; dozwolone są w `pnpm-workspace.yaml` -> `allowBuilds`.
 - Zgodność słowników pl/en pilnuje `tests/messages.test.ts`.
 - Z Fazy 1: AI SDK 7 - prompt systemowy przez `instructions` (nie jako wiadomość `system`),
   strumień przez `result.stream` (części `text-delta`, `reasoning-delta`, `finish`, `error`).
@@ -96,7 +104,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
 - Windows + Claude Code w VS Code: powłoka startuje w `c:\...` (mała litera dysku), a Vitest
   ładuje się wtedy dwa razy i każdy plik testowy pada z "Vitest failed to find the runner".
-  `npm test` obchodzi to przez `scripts/vitest.mjs` (kanoniczna ścieżka); nie wołaj `npx vitest`.
+  `pnpm test` obchodzi to przez `scripts/vitest.mjs` (kanoniczna ścieżka); nie wołaj `pnpm exec vitest`.
 - Tryb auto ignoruje szerokie reguły `Bash`: polecenia wysyłaj pojedynczo (bez `&&`, `|`),
   żeby pasowały do wąskich reguł z `.claude/settings.local.json` i nie wymagały zgody.
 - Z Fazy 4: tryb mock w `src/lib/llm/mock.ts` (fixture'y `tests/fixtures/<recipeKey>/<scenariusz>/NN.md`,
@@ -125,11 +133,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Katalog projektu jest synchronizowany przez dysk w chmurze, który przy konflikcie zmienia nazwy
   folderów na `nazwa (# Name clash <data> <id> #)` (tak zniknęło `.next/server` i `data/tmp/test`).
   Objaw: 500 „client reference manifest … does not exist”. Najpierw `ls .next` / szukaj
-  „Name clash”; naprawa = `npm run build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
-  `node_modules` i `data/` (baza SQLite!). Po `npm run typecheck` i tak buduj przed restartem.
+  „Name clash”; naprawa = `pnpm build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
+  `node_modules` i `data/` (baza SQLite!). Po `pnpm typecheck` i tak buduj przed restartem.
 - Karty NSFW są rozmyte dla każdego, także dla autora (galeria, Moje karty, strona karty),
   do kliknięcia „Odsłoń grafiki” / „Odsłoń kartę” (`?reveal=1`).
-- `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
+- `pnpm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
   SQLite przy migracji): sprawdź `Get-NetTCPConnection -LocalPort 3000` i zatrzymaj ten PID.
 
 - Znacznik sceny (`src/lib/cards/scene-header.ts`): pierwsza linia First Message, parametr recipe
@@ -147,14 +155,14 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   i modelem lokalnym jest sesją NSFW. W testach podawaj `nsfw` jawnie.
 
 ## Komendy
-- `npm run dev` - tryb deweloperski
-- `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
+- `pnpm dev` - tryb deweloperski
+- `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)
 - `SKRYPTY\start.bat` / `SKRYPTY\stop.bat` - start w tle (build tylko gdy brak / „Name clash”,
   `-Build` wymusza; migracje; logi w `data\logs`) i zatrzymanie (port 3000 + osierocony
   `next start`). `SKRYPTY\db-last-change.bat` - najnowszy znacznik czasu w każdej tabeli
   (tylko odczyt, działa też przy uruchomionym serwerze). Skrypty .bat/.ps1 mają CRLF (`.gitattributes`), teksty bez polskich znaków.
-- `npx prisma migrate dev` - migracje (`npm run db:migrate`)
-- `npm test` - testy; `npm run typecheck`, `npm run lint`, `npm run format`
+- `pnpm exec prisma migrate dev` - migracje (`pnpm db:migrate`)
+- `pnpm test` - testy; `pnpm typecheck`, `pnpm lint`, `pnpm format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
 
 ## Status

@@ -15,7 +15,7 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 - next-intl z routingiem `[locale]` (pl domyślny, en), słowniki `messages/pl.json` i `messages/en.json`, przełącznik języka w nagłówku.
 - Prisma z SQLite (`data/arcvisione.db`, tryb WAL), pierwsza migracja, `data/` w `.gitignore`.
 - Recipe w `recipes/`, dokumenty w `docs/`, `CLAUDE.md`, `.env.example`.
-- Uruchomienie produkcyjne: `npm run build && npm start` na `0.0.0.0:3000`.
+- Uruchomienie produkcyjne: `pnpm build && pnpm start` na `0.0.0.0:3000`.
 - Sieć: reguła firewalla Windows (port 3000, profil prywatny), `tailscale serve --bg 3000`.
 
 **Gotowe, gdy:** strona startowa otwiera się z innego urządzenia w LAN (`http://IP-PC:3000`) i przez tailnet (`https://...ts.net`), przełącznik PL/EN działa, `curl http://localhost:13305/api/v1/models` zwraca model.
