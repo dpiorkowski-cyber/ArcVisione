@@ -17,6 +17,15 @@ const schema = z
   .object({
     APP_ORIGINS: csv,
     BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET: min. 16 znaków"),
+    // Klucz szyfrowania kluczy API providerów (src/lib/crypto.ts). Opcjonalny: wymagany
+    // dopiero przy pierwszym użyciu szyfrowania (encryptionKey()).
+    APP_ENCRYPTION_KEY: z
+      .string()
+      .refine(
+        (s) => /^[A-Za-z0-9+/]+={0,2}$/.test(s) && Buffer.from(s, "base64").length === 32,
+        "APP_ENCRYPTION_KEY: base64 dokładnie 32 bajtów",
+      )
+      .optional(),
 
     LOCAL_LLM_MODE: z.enum(["lemonade", "mock"]).default("lemonade"),
     LOCAL_LLM_BASE_URL: z.url().default("http://localhost:13305/api/v1"),
