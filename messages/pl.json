@@ -152,7 +152,9 @@
       "label": "Model",
       "local": "Lokalny (Lemonade)",
       "publicHint": "Twoje własne połączenie API: rozmowa trafia do zewnętrznego providera, koszty rozlicza Twój provider.",
-      "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18."
+      "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18.",
+      "localOffline": "Model lokalny jest teraz niedostępny.",
+      "useConnection": "Użyj: {label}"
     }
   },
   "Session": {
@@ -200,7 +202,10 @@
       "card": "Karta"
     },
     "providerPublic": "Model: {label} ({model})",
-    "providerMissing": "Połączenie API tej sesji zostało usunięte"
+    "providerMissing": "Połączenie API tej sesji zostało usunięte",
+    "switchPrompt": "Użyj innego modelu:",
+    "switchLocal": "Lokalny (Lemonade)",
+    "switchFailed": "Nie udało się zmienić modelu."
   },
   "Actions": {
     "label": "Szybkie akcje",

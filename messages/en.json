@@ -152,7 +152,9 @@
       "label": "Model",
       "local": "Local (Lemonade)",
       "publicHint": "Your own API connection: the conversation goes to an external provider, costs are billed by your provider.",
-      "nsfwLocalOnly": "NSFW works only with the local model. Choose the local model or Safe / +18."
+      "nsfwLocalOnly": "NSFW works only with the local model. Choose the local model or Safe / +18.",
+      "localOffline": "The local model is unavailable right now.",
+      "useConnection": "Use: {label}"
     }
   },
   "Session": {
@@ -200,7 +202,10 @@
       "card": "Card"
     },
     "providerPublic": "Model: {label} ({model})",
-    "providerMissing": "This session's API connection was deleted"
+    "providerMissing": "This session's API connection was deleted",
+    "switchPrompt": "Use another model:",
+    "switchLocal": "Local (Lemonade)",
+    "switchFailed": "Could not change the model."
   },
   "Actions": {
     "label": "Quick actions",

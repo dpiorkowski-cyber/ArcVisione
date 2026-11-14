@@ -318,3 +318,8 @@ export function toSessionView(session: LoadedSession): SessionView {
 export function countUserMessages(messages: StoredMessage[]): number {
   return messages.filter((m) => m.role === "user").length;
 }
+
+/** Zmiana modelu trwającej sesji (Faza 5, fallback). Ref sprawdzony przez wołającego. */
+export async function setSessionProvider(id: string, providerRef: string): Promise<void> {
+  await db.creatorSession.update({ where: { id }, data: { providerRef } });
+}

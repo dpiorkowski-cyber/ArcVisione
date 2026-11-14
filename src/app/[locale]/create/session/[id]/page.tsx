@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { CreatorScreen } from "@/components/creator/creator-screen";
 import { redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { listConnections } from "@/lib/providers/store";
 import { currentOwner } from "@/lib/sessions/access";
 import { finishedSessionCardId, loadSession, toSessionView } from "@/lib/sessions/store";
 
@@ -32,5 +33,17 @@ async function SessionContent({
     notFound();
   }
 
-  return <CreatorScreen key={session.id} session={toSessionView(session)} />;
+  // Własne połączenia (bez klucza): przełączenie modelu po błędzie (Faza 5).
+  const providerOptions =
+    owner.kind === "user"
+      ? (await listConnections(owner.userId)).map(({ id, label, model }) => ({ id, label, model }))
+      : [];
+
+  return (
+    <CreatorScreen
+      key={session.id}
+      session={toSessionView(session)}
+      providerOptions={providerOptions}
+    />
+  );
 }

@@ -10,11 +10,20 @@ const ORIGIN = "http://localhost:3000";
 const KEY = "sk-test-SESSIONSECRET-0123456789";
 let owner: Owner;
 
-vi.mock("@/lib/sessions/access", () => ({
-  ensureOwner: async () => owner,
-  currentOwner: async () => owner,
-  ownerSubject: (o: Owner) => (o.kind === "user" ? `user:${o.userId}` : `guest:${o.guestId}`),
-}));
+vi.mock("@/lib/sessions/access", async () => {
+  const store = await import("@/lib/sessions/store");
+  return {
+    ensureOwner: async () => owner,
+    currentOwner: async () => owner,
+    ownerSubject: (o: Owner) => (o.kind === "user" ? `user:${o.userId}` : `guest:${o.guestId}`),
+    sessionFromRequest: async (_request: Request, id: string) => {
+      const session = await store.loadSession(id, owner);
+      return session
+        ? { session, owner }
+        : { error: Response.json({ error: "not_found" }, { status: 404 }) };
+    },
+  };
+});
 
 let aliceId = "";
 let bobId = "";
@@ -186,5 +195,80 @@ describe("sesja z własnym połączeniem", () => {
       data: { keyTag: new Uint8Array(16) },
     });
     expect(await generate(id)).toEqual([{ type: "error", code: "provider_key" }]);
+  });
+});
+
+async function switchProvider(id: string, providerRef: string) {
+  const { POST } = await import("@/app/api/sessions/[id]/provider/route");
+  return POST(
+    new Request(`${ORIGIN}/api/sessions/${id}/provider`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ providerRef }),
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+
+describe("przełączenie modelu trwającej sesji (fallback)", () => {
+  it("lokalna -> własne połączenie -> lokalna; widok i ref zaktualizowane", async () => {
+    owner = alice();
+    // Jawnie Safe: domyślne nsfw recipe = on (konto z NSFW na lokalnym = sesja NSFW).
+    const { id } = (await (await start({ params: { concept: "x", nsfw: "off" } })).json()) as {
+      id: string;
+    };
+    const res = await switchProvider(id, aliceConn);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { provider: unknown; context: { limit: number } };
+    expect(body.provider).toEqual({
+      kind: "public",
+      id: aliceConn,
+      label: "OR",
+      model: "openai/gpt-4o-mini",
+    });
+    expect(body.context.limit).toBe(64000);
+    expect(JSON.stringify(body)).not.toContain("SESSIONSECRET");
+    const { db } = await import("@/lib/db");
+    expect((await db.creatorSession.findUniqueOrThrow({ where: { id } })).providerRef).toBe(
+      aliceConn,
+    );
+    expect((await generate(id)).at(-1)?.type).toBe("done");
+
+    const back = await switchProvider(id, "local");
+    expect(((await back.json()) as { provider: unknown }).provider).toEqual({ kind: "local" });
+  });
+
+  it("sesja NSFW nie przejdzie na publicznego (403)", async () => {
+    owner = alice();
+    const { id } = (await (await start({ params: { concept: "x", nsfw: "on" } })).json()) as {
+      id: string;
+    };
+    expect((await switchProvider(id, aliceConn)).status).toBe(403);
+  });
+
+  it("cudze połączenie 404, gość 404, cudza sesja 404", async () => {
+    owner = alice();
+    const { id } = (await (await start({})).json()) as { id: string };
+    expect((await switchProvider(id, bobConn)).status).toBe(404);
+    owner = { kind: "user", userId: bobId, adultAllowed: true, nsfwAllowed: true };
+    expect((await switchProvider(id, bobConn)).status).toBe(404);
+
+    owner = { kind: "guest", guestId: randomUUID() };
+    const guest = (await (await start({})).json()) as { id: string };
+    expect((await switchProvider(guest.id, aliceConn)).status).toBe(404);
+  });
+
+  it("w trakcie generowania: 409 busy", async () => {
+    owner = alice();
+    const { id } = (await (await start({ params: { concept: "x", nsfw: "off" } })).json()) as {
+      id: string;
+    };
+    const { beginGeneration, endGeneration } = await import("@/lib/sessions/generations");
+    const generation = beginGeneration(id)!;
+    try {
+      expect((await switchProvider(id, aliceConn)).status).toBe(409);
+    } finally {
+      endGeneration(id, generation);
+    }
   });
 });

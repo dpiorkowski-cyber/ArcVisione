@@ -16,21 +16,44 @@ import { activityLabelKey, flowActivities, primaryActivities } from "./activity-
 import { ChatPane, type ManualTarget } from "./chat-pane";
 import { LlmStatusBadge } from "./llm-status-badge";
 import { PhaseStatusBar } from "./phase-status";
+import { ProviderSwitch } from "./provider-switch";
 import { QueueBadge } from "./queue-badge";
+import type { ProviderOption } from "./start-form";
 import { useCardDraft } from "./use-card-draft";
 import { useSessionStream } from "./use-session-stream";
 
 type Tab = "chat" | "card";
 
-export function CreatorScreen({ session }: { session: SessionView }) {
+/** Błędy, po których kreator proponuje przełączenie modelu sesji (Faza 5). */
+const SWITCH_ERRORS = new Set(["provider", "timeout", "provider_missing", "provider_key"]);
+
+export function CreatorScreen({
+  session,
+  providerOptions = [],
+}: {
+  session: SessionView;
+  /** Własne połączenia właściciela (bez klucza) do przełączenia modelu po błędzie. */
+  providerOptions?: ProviderOption[];
+}) {
   const t = useTranslations("Session");
   const ta = useTranslations("Actions");
-  const { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop } =
-    useSessionStream({
-      sessionId: session.id,
-      initialMessages: session.messages,
-      initialContext: session.context,
-    });
+  const {
+    messages,
+    context,
+    setContext,
+    draft,
+    phase,
+    error,
+    truncated,
+    stopped,
+    stopping,
+    send,
+    stop,
+  } = useSessionStream({
+    sessionId: session.id,
+    initialMessages: session.messages,
+    initialContext: session.context,
+  });
   const card = useCardDraft(session.id, session.draft, messages, {
     loneFirstMessage: session.mode === "first-message",
     keepFirstMessage: session.mode === "compress",
@@ -76,6 +99,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
     };
   }, [session.id]);
 
+  const [provider, setProvider] = useState(session.provider);
   const busy = phase.kind !== "idle";
   const awaitingReply = messages.at(-1)?.role === "user";
 
@@ -120,13 +144,13 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             />
             {t("follow")}
           </label>
-          {session.provider.kind === "local" ? (
+          {provider.kind === "local" ? (
             <LlmStatusBadge />
-          ) : session.provider.kind === "public" ? (
+          ) : provider.kind === "public" ? (
             <span className="text-sm text-muted-foreground">
               {t("providerPublic", {
-                label: session.provider.label,
-                model: session.provider.model,
+                label: provider.label,
+                model: provider.model,
               })}
             </span>
           ) : (
@@ -200,6 +224,25 @@ export function CreatorScreen({ session }: { session: SessionView }) {
               <Button size="sm" variant="secondary" onClick={() => void send()}>
                 {t("retry")}
               </Button>
+            )}
+            {!busy && error && SWITCH_ERRORS.has(error) && (
+              <ProviderSwitch
+                sessionId={session.id}
+                current={provider}
+                options={providerOptions}
+                nsfwSession={ratings.requestedRating === "NSFW"}
+                onSwitched={(result) => {
+                  setProvider(result.provider);
+                  setContext(result.context);
+                  setRatings({
+                    rating: result.rating,
+                    requestedRating: result.requestedRating,
+                    maxRating: result.maxRating,
+                  });
+                  // Brak odpowiedzi na ostatnią wiadomość: od razu ponów na nowym modelu.
+                  if (awaitingReply) void send();
+                }}
+              />
             )}
           </div>
 

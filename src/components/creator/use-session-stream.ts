@@ -160,5 +160,17 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     }
   }, [sessionId]);
 
-  return { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop };
+  return {
+    messages,
+    context,
+    setContext,
+    draft,
+    phase,
+    error,
+    truncated,
+    stopped,
+    stopping,
+    send,
+    stop,
+  };
 }

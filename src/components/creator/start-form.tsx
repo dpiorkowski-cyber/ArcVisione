@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import {
@@ -117,6 +117,22 @@ export function StartForm({
   // Model: lokalny albo własne połączenie. NSFW tylko na modelu lokalnym.
   const [providerRef, setProviderRef] = useState(LOCAL_REF);
   const publicProvider = providerRef !== LOCAL_REF;
+  // Fallback: gdy Lemonade jest offline, podpowiedź użycia własnego połączenia.
+  const [localOffline, setLocalOffline] = useState(false);
+  const hasProviders = providerOptions.length > 0;
+  useEffect(() => {
+    if (!hasProviders) return;
+    let cancelled = false;
+    fetch("/api/llm/status", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ status?: string }>) : null))
+      .then((report) => {
+        if (!cancelled) setLocalOffline(report?.status === "offline");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasProviders]);
   const nsfwLocalOnly = publicProvider && ratingAccess.max === "NSFW";
   const maxRating: CardRating = nsfwLocalOnly ? "ADULT" : ratingAccess.max;
   // Niedozwolona kategoria: ostrzeżenie + ustawienia w nowej karcie, start zablokowany.
@@ -426,6 +442,19 @@ export function StartForm({
           </select>
           {publicProvider && (
             <p className="text-xs text-muted-foreground">{t("provider.publicHint")}</p>
+          )}
+          {!publicProvider && localOffline && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/50 px-3 py-2 text-sm">
+              <span>{t("provider.localOffline")}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setProviderRef(providerOptions[0].id)}
+              >
+                {t("provider.useConnection", { label: providerOptions[0].label })}
+              </Button>
+            </div>
           )}
         </div>
       )}
