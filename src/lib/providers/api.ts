@@ -1,7 +1,7 @@
 import { EncryptionKeyMissingError } from "@/lib/crypto";
 import { apiError } from "@/lib/http/responses";
 import { ProviderCheckError, listModels, type ProviderModel } from "./check";
-import { ConnectionLimitError } from "./store";
+import { ConnectionKeyError, ConnectionLimitError } from "./store";
 import type { ProviderType } from "./types";
 
 // Wspólne dla tras /api/me/providers: mapowanie błędów na odpowiedzi (bez treści błędu,
@@ -14,6 +14,7 @@ export function providerErrorResponse(err: unknown): Response {
     return apiError("provider_unavailable", 502);
   }
   if (err instanceof ConnectionLimitError) return apiError("connection_limit", 409);
+  if (err instanceof ConnectionKeyError) return apiError("key_unreadable", 409);
   if (err instanceof EncryptionKeyMissingError) {
     console.error("[providers] APP_ENCRYPTION_KEY nie jest ustawiony");
     return apiError("encryption_unavailable", 500);
@@ -30,10 +31,11 @@ export async function verifyKeyAndModel(
   type: ProviderType,
   key: string,
   model: string,
-): Promise<{ ok: true; models: ProviderModel[] } | { ok: false; response: Response }> {
-  const models = await listModels(type, key);
-  if (models.length > 0 && !models.some((m) => m.id === model)) {
+): Promise<{ ok: true; contextLength: number | null } | { ok: false; response: Response }> {
+  const models: ProviderModel[] = await listModels(type, key);
+  const found = models.find((m) => m.id === model);
+  if (models.length > 0 && !found) {
     return { ok: false, response: apiError("model_not_available", 400) };
   }
-  return { ok: true, models };
+  return { ok: true, contextLength: found?.contextLength ?? null };
 }

@@ -223,16 +223,18 @@ model CreatorSession {
 }
 
 model ProviderConnection {
-  id        String   @id @default(cuid())
-  userId    String
-  label     String
-  type      String // OPENROUTER | OPENAI | ANTHROPIC
-  model     String
-  keyCipher Bytes
-  keyIv     Bytes
-  keyTag    Bytes
-  keyHint   String
-  createdAt DateTime @default(now())
+  id            String   @id @default(cuid())
+  userId        String
+  label         String
+  type          String // OPENROUTER | OPENAI | ANTHROPIC
+  model         String
+  keyCipher     Bytes
+  keyIv         Bytes
+  keyTag        Bytes
+  keyHint       String
+  /// Okno kontekstu modelu, jeśli provider je podaje (OpenRouter); inaczej PUBLIC_LLM_CONTEXT.
+  contextLength Int?
+  createdAt     DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

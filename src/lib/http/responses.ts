@@ -17,6 +17,8 @@ export type ApiErrorCode =
   | "connection_limit"
   | "model_not_available"
   | "encryption_unavailable"
+  /** Zapisanego klucza nie da się odszyfrować - trzeba podać nowy. */
+  | "key_unreadable"
   | "busy"
   | "nothing_to_answer"
   | "internal";

@@ -56,6 +56,17 @@ export interface SourceOption {
   own?: boolean;
 }
 
+/** Własne połączenie API do wyboru w formularzu (bez klucza). */
+export interface ProviderOption {
+  id: string;
+  label: string;
+  model: string;
+}
+
+const LOCAL_REF = "local";
+const SELECT_CLASS =
+  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
+
 interface Props {
   mode: CreatorMode;
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
@@ -74,6 +85,8 @@ interface Props {
   /** First Message Builder: karty do wyboru ("Moje karty") i karta wskazana linkiem (galeria). */
   sourceOptions?: SourceOption[];
   initialSource?: SourceOption | null;
+  /** Własne połączenia zalogowanego (Faza 5); gość: brak (tylko model lokalny). */
+  providerOptions?: ProviderOption[];
 }
 
 export function StartForm({
@@ -88,6 +101,7 @@ export function StartForm({
   defaultCardLanguage,
   sourceOptions = [],
   initialSource = null,
+  providerOptions = [],
 }: Props) {
   const t = useTranslations("StartForm");
   const tc = useTranslations("Categories");
@@ -100,8 +114,13 @@ export function StartForm({
   const [rating, setRating] = useState<CardRating>(
     mode === "modify" ? (initialSource?.rating ?? "SAFE") : "SAFE",
   );
+  // Model: lokalny albo własne połączenie. NSFW tylko na modelu lokalnym.
+  const [providerRef, setProviderRef] = useState(LOCAL_REF);
+  const publicProvider = providerRef !== LOCAL_REF;
+  const nsfwLocalOnly = publicProvider && ratingAccess.max === "NSFW";
+  const maxRating: CardRating = nsfwLocalOnly ? "ADULT" : ratingAccess.max;
   // Niedozwolona kategoria: ostrzeżenie + ustawienia w nowej karcie, start zablokowany.
-  const allowed = !hasNsfw || ratingAllowed(rating, ratingAccess.max);
+  const allowed = !hasNsfw || ratingAllowed(rating, maxRating);
   useRefreshOnFocus();
   const [source, setSourceState] = useState<SourceOption | null>(initialSource);
   // Obraz z wczytanego pliku PNG: po utworzeniu sesji trafia do szkicu (upload jak w edytorze).
@@ -147,6 +166,7 @@ export function StartForm({
             ...(hasSceneHeader ? { scene_header: sceneStyle } : {}),
           },
           ...(hasSceneHeader ? { sceneVariant } : {}),
+          ...(publicProvider ? { providerRef } : {}),
         }),
       });
       if (!res.ok) {
@@ -388,11 +408,33 @@ export function StartForm({
         </fieldset>
       )}
 
+      {providerOptions.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-provider`}>{t("provider.label")}</Label>
+          <select
+            id={`${ids}-provider`}
+            value={providerRef}
+            onChange={(e) => setProviderRef(e.target.value)}
+            className={SELECT_CLASS}
+          >
+            <option value={LOCAL_REF}>{t("provider.local")}</option>
+            {providerOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label} ({p.model})
+              </option>
+            ))}
+          </select>
+          {publicProvider && (
+            <p className="text-xs text-muted-foreground">{t("provider.publicHint")}</p>
+          )}
+        </div>
+      )}
+
       {hasNsfw && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("rating.label")}</legend>
           {cardRatings.map((r) => {
-            const enabled = ratingAllowed(r, ratingAccess.max);
+            const enabled = ratingAllowed(r, maxRating);
             return (
               <label
                 key={r}
@@ -426,11 +468,17 @@ export function StartForm({
                   : t("rating.adultOnlyHint")}
             </p>
           )}
-          <RatingPermissionNotice
-            rating={rating}
-            maxRating={ratingAccess.max}
-            guest={ratingAccess.guest}
-          />
+          {nsfwLocalOnly && rating === "NSFW" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("provider.nsfwLocalOnly")}
+            </p>
+          ) : (
+            <RatingPermissionNotice
+              rating={rating}
+              maxRating={ratingAccess.max}
+              guest={ratingAccess.guest}
+            />
+          )}
           {rating === "NSFW" && allowed && <NsfwWarning />}
         </fieldset>
       )}

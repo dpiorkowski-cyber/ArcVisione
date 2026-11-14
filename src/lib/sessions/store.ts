@@ -6,7 +6,9 @@ import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema"
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ChatMessage } from "@/lib/llm/gateway";
+import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { contextUsage, estimateConversationTokens } from "@/lib/llm/tokens";
+import { getConnection } from "@/lib/providers/store";
 import { getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import {
@@ -18,6 +20,7 @@ import {
 import {
   storedMessagesSchema,
   type ContextUsageView,
+  type SessionProviderView,
   type SessionView,
   type StoredMessage,
 } from "./types";
@@ -53,6 +56,11 @@ export interface LoadedSession {
   /** Najostrzejsza kategoria, jaką właściciel może teraz zapisać (wybór przy zapisie). */
   maxRating: CardRating;
   ownerKind: Owner["kind"];
+  /** "local" albo id własnego połączenia (Faza 5). */
+  providerRef: string;
+  provider: SessionProviderView;
+  /** Okno kontekstu modelu sesji (ostrzeżenie o zapełnieniu). */
+  contextLimit: number;
 }
 
 /**
@@ -68,8 +76,8 @@ export function ownerWhere(owner: Owner): { guestId: string } | { userId: string
   return owner.kind === "user" ? { userId: owner.userId } : { guestId: owner.guestId };
 }
 
-/** Dostawca modelu sesji; do Fazy 5 zawsze lokalny (Lemonade). */
-const LOCAL_PROVIDER = "local";
+/** Dostawca modelu: "local" (Lemonade) albo id własnego połączenia (Faza 5). */
+const LOCAL_PROVIDER = LOCAL_PROVIDER_REF;
 
 /**
  * Najostrzejsza kategoria, jaką właściciel może tworzyć. NSFW wyłącznie na modelu lokalnym,
@@ -103,12 +111,17 @@ export async function createSession(
     firstMessage?: string;
     /** Początkowy wariant znacznika sceny (model / stałe wartości). */
     sceneVariant?: SceneVariant;
+    /** "local" albo id własnego połączenia (sprawdzone przez wołającego). */
+    providerRef?: string;
   } = {},
 ): Promise<string> {
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
-  const rendered = renderRecipe(recipe, input, { maxRating: ownerMaxRating(owner) });
+  const providerRef = extra.providerRef ?? LOCAL_PROVIDER;
+  const rendered = renderRecipe(recipe, input, {
+    maxRating: ownerMaxRating(owner, providerRef),
+  });
   const messages: StoredMessage[] = [
     { role: "user", content: rendered.firstUserMessage, createdAt: new Date().toISOString() },
   ];
@@ -154,7 +167,7 @@ export async function createSession(
       recipeKey,
       recipeVersion: recipe.version,
       params: JSON.stringify(rendered.params),
-      providerRef: LOCAL_PROVIDER,
+      providerRef,
       messages: JSON.stringify(messages),
       draft: JSON.stringify(draft),
       status: "ACTIVE",
@@ -170,6 +183,7 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
   });
   if (!row) return null;
   const params = paramsSchema.parse(JSON.parse(row.params));
+  const { provider, contextLimit } = await sessionProvider(owner, row.providerRef);
   return {
     id: row.id,
     recipeKey: recipeKeySchema.parse(row.recipeKey),
@@ -183,6 +197,32 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
     requestedRating: ratingForIntimacy(params.nsfw),
     maxRating: ownerMaxRating(owner, row.providerRef),
     ownerKind: owner.kind,
+    providerRef: row.providerRef,
+    provider,
+    contextLimit,
+  };
+}
+
+/** Model sesji do UI i okno kontekstu. Połączenie tylko właściciela (bez klucza). */
+async function sessionProvider(
+  owner: Owner,
+  providerRef: string,
+): Promise<{ provider: SessionProviderView; contextLimit: number }> {
+  const config = env();
+  if (providerRef === LOCAL_PROVIDER) {
+    return { provider: { kind: "local" }, contextLimit: config.LOCAL_LLM_CONTEXT };
+  }
+  const connection = owner.kind === "user" ? await getConnection(owner.userId, providerRef) : null;
+  if (!connection)
+    return { provider: { kind: "missing" }, contextLimit: config.PUBLIC_LLM_CONTEXT };
+  return {
+    provider: {
+      kind: "public",
+      id: connection.id,
+      label: connection.label,
+      model: connection.model,
+    },
+    contextLimit: connection.contextLength ?? config.PUBLIC_LLM_CONTEXT,
   };
 }
 
@@ -246,9 +286,13 @@ export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
   return messages.map(({ role, content }) => ({ role, content }));
 }
 
-export function sessionContext(system: string, messages: StoredMessage[]): ContextUsageView {
+export function sessionContext(
+  system: string,
+  messages: StoredMessage[],
+  contextLimit: number,
+): ContextUsageView {
   const used = estimateConversationTokens([{ content: system }, ...messages]);
-  const { limit, warn } = contextUsage(used, env().LOCAL_LLM_CONTEXT);
+  const { limit, warn } = contextUsage(used, contextLimit);
   return { used, limit, warn };
 }
 
@@ -266,7 +310,8 @@ export function toSessionView(session: LoadedSession): SessionView {
     requestedRating: session.requestedRating,
     maxRating: session.maxRating,
     ownerKind: session.ownerKind,
-    context: sessionContext(systemPrompt(session), session.messages),
+    provider: session.provider,
+    context: sessionContext(systemPrompt(session), session.messages, session.contextLimit),
   };
 }
 

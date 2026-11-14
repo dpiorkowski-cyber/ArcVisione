@@ -30,6 +30,7 @@ const KNOWN_ERRORS = [
   "connection_limit",
   "model_not_available",
   "encryption_unavailable",
+  "key_unreadable",
   "invalid_input",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];

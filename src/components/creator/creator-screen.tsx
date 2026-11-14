@@ -120,7 +120,18 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             />
             {t("follow")}
           </label>
-          <LlmStatusBadge />
+          {session.provider.kind === "local" ? (
+            <LlmStatusBadge />
+          ) : session.provider.kind === "public" ? (
+            <span className="text-sm text-muted-foreground">
+              {t("providerPublic", {
+                label: session.provider.label,
+                model: session.provider.model,
+              })}
+            </span>
+          ) : (
+            <span className="text-sm text-destructive">{t("providerMissing")}</span>
+          )}
           <Link href="/create" className="text-sm underline underline-offset-4">
             {t("newSession")}
           </Link>

@@ -186,6 +186,26 @@ describe("/api/me/providers", () => {
     expect((await call("DELETE", `/api/me/providers/${conn.id}`)).status).toBe(404);
   });
 
+  it("klucz nie do odszyfrowania: lista modeli 409 key_unreadable, nowy klucz naprawia", async () => {
+    user = alice;
+    stubProvider();
+    const created = await call("POST", "/api/me/providers", valid);
+    const id = (created.json as { connection: { id: string } }).connection.id;
+    const { db } = await import("@/lib/db");
+    // Jak po zmianie APP_ENCRYPTION_KEY: tag GCM się nie zgadza.
+    await db.providerConnection.update({
+      where: { id },
+      data: { keyTag: new Uint8Array(16) },
+    });
+    const models = await call("POST", "/api/me/providers/models", { id });
+    expect(models).toMatchObject({ status: 409, json: { error: "key_unreadable" } });
+    const label = await call("PATCH", `/api/me/providers/${id}`, { label: "tylko nazwa" });
+    expect(label.status).toBe(200);
+    const fixed = await call("PATCH", `/api/me/providers/${id}`, { key: KEY2 });
+    expect(fixed.status).toBe(200);
+    expect((await call("POST", "/api/me/providers/models", { id })).status).toBe(200);
+  });
+
   it("nieprawidłowe dane -> 400", async () => {
     user = alice;
     stubProvider();

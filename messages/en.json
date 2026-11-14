@@ -147,6 +147,12 @@
       },
       "hint": "The first line of the First Message, e.g. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. The model always fills in the place (and the era name in Fantasy). You can switch the values later in the editor.",
       "hintOff": "First Message without a scene header. You can add one later in the editor."
+    },
+    "provider": {
+      "label": "Model",
+      "local": "Local (Lemonade)",
+      "publicHint": "Your own API connection: the conversation goes to an external provider, costs are billed by your provider.",
+      "nsfwLocalOnly": "NSFW works only with the local model. Choose the local model or Safe / +18."
     }
   },
   "Session": {
@@ -179,7 +185,9 @@
       "rate_limited": "Message limit for this session reached.",
       "not_found": "Session not found.",
       "invalid_input": "The message is empty or too long.",
-      "network": "No connection to the server."
+      "network": "No connection to the server.",
+      "provider_missing": "This session's API connection was deleted. Choose another model or start a new session.",
+      "provider_key": "This session's API key cannot be read. Enter the key again in settings (Your API connections)."
     },
     "useAs": "To card:",
     "useAsHint": "Moves the selected text (or the whole reply) into a card field.",
@@ -190,7 +198,9 @@
     "tabs": {
       "chat": "Chat",
       "card": "Card"
-    }
+    },
+    "providerPublic": "Model: {label} ({model})",
+    "providerMissing": "This session's API connection was deleted"
   },
   "Actions": {
     "label": "Quick actions",
@@ -530,7 +540,8 @@
       "model_not_available": "The selected model is not available for this key.",
       "encryption_unavailable": "The server has no encryption key configured (APP_ENCRYPTION_KEY).",
       "invalid_input": "Invalid form data.",
-      "internal": "Something went wrong."
+      "internal": "Something went wrong.",
+      "key_unreadable": "The stored key cannot be read (the server encryption key changed). Enter a new key."
     }
   },
   "CardBadges": {

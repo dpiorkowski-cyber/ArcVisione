@@ -28,6 +28,8 @@ export type ConnectionView = {
   type: ProviderType;
   model: string;
   keyHint: string;
+  /** Okno kontekstu modelu, jeśli provider je podał. */
+  contextLength: number | null;
   createdAt: string;
 };
 

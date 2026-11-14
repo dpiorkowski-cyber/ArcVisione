@@ -24,6 +24,15 @@ export interface ContextUsageView {
   warn: boolean;
 }
 
+/**
+ * Model sesji widziany w UI (Faza 5): lokalny, własne połączenie (bez klucza) albo
+ * połączenie usunięte w trakcie sesji (`missing` - generowanie zwróci provider_missing).
+ */
+export type SessionProviderView =
+  | { kind: "local" }
+  | { kind: "public"; id: string; label: string; model: string }
+  | { kind: "missing" };
+
 /** Dane sesji przekazywane do UI. Bez promptu systemowego. */
 export interface SessionView {
   id: string;
@@ -44,6 +53,7 @@ export interface SessionView {
   maxRating: CardRating;
   /** Zalogowany może zapisać kartę jako prywatną; gość tylko publiczną. */
   ownerKind: "guest" | "user";
+  provider: SessionProviderView;
   context: ContextUsageView;
 }
 
@@ -58,4 +68,12 @@ export type StreamEvent =
   | { type: "stopped"; message: StoredMessage | null; context: ContextUsageView }
   | { type: "error"; code: StreamErrorCode };
 
-export type StreamErrorCode = "timeout" | "provider" | "empty" | "internal";
+/** `provider_missing`: połączenie sesji zostało usunięte (Faza 5). */
+export type StreamErrorCode =
+  | "timeout"
+  | "provider"
+  | "empty"
+  | "provider_missing"
+  /** Klucza połączenia nie da się odszyfrować (zmieniony APP_ENCRYPTION_KEY). */
+  | "provider_key"
+  | "internal";

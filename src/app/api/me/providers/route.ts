@@ -37,7 +37,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const check = await verifyKeyAndModel(input.type, input.key, input.model);
     if (!check.ok) return check.response;
-    const connection = await createConnection(auth.user.id, input);
+    const connection = await createConnection(auth.user.id, {
+      ...input,
+      contextLength: check.contextLength,
+    });
     return Response.json({ connection }, { status: 201 });
   } catch (err) {
     return providerErrorResponse(err);

@@ -15,6 +15,7 @@ import {
   sourceCardModes,
 } from "@/lib/recipes/schema";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
+import { listConnections } from "@/lib/providers/store";
 import { ownerMaxRating } from "@/lib/sessions/store";
 import { getCurrentUser, getViewer } from "@/lib/viewer";
 
@@ -87,7 +88,7 @@ type FormProps = React.ComponentProps<typeof StartForm>;
 async function StartFormForViewer({
   searchParams,
   ...props
-}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource"> &
+}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource" | "providerOptions"> &
   Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
   // Te same reguły co na serwerze (sessions/store.ts: ownerMaxRating, model lokalny).
@@ -131,6 +132,11 @@ async function StartFormForViewer({
     }
   }
 
+  // Własne połączenia API (Faza 5): tylko zalogowany, bez klucza.
+  const providerOptions = user
+    ? (await listConnections(user.id)).map(({ id, label, model }) => ({ id, label, model }))
+    : [];
+
   return (
     <StartForm
       // Strona zostaje w pamięci (Activity): inna karta z linku (albo brak) = świeży formularz,
@@ -140,6 +146,7 @@ async function StartFormForViewer({
       ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}
       initialSource={initialSource}
+      providerOptions={providerOptions}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { decryptSecret, encryptSecret, secretHint } from "@/lib/crypto";
+import { EncryptionKeyMissingError, decryptSecret, encryptSecret, secretHint } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import {
   MAX_CONNECTIONS_PER_USER,
@@ -18,12 +18,24 @@ export class ConnectionLimitError extends Error {
   }
 }
 
+/**
+ * Zapisanego klucza nie da się odszyfrować (np. zmieniony APP_ENCRYPTION_KEY). Naprawa:
+ * nowy klucz w ustawieniach połączenia.
+ */
+export class ConnectionKeyError extends Error {
+  constructor() {
+    super("connection_key_unreadable");
+    this.name = "ConnectionKeyError";
+  }
+}
+
 const viewSelect = {
   id: true,
   label: true,
   type: true,
   model: true,
   keyHint: true,
+  contextLength: true,
   createdAt: true,
 } as const;
 
@@ -33,6 +45,7 @@ function toView(row: {
   type: string;
   model: string;
   keyHint: string;
+  contextLength: number | null;
   createdAt: Date;
 }): ConnectionView {
   return {
@@ -41,6 +54,7 @@ function toView(row: {
     type: providerTypeSchema.parse(row.type),
     model: row.model,
     keyHint: row.keyHint,
+    contextLength: row.contextLength,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -71,7 +85,13 @@ export async function getConnection(userId: string, id: string): Promise<Connect
 
 export async function createConnection(
   userId: string,
-  input: { label: string; type: ProviderType; model: string; key: string },
+  input: {
+    label: string;
+    type: ProviderType;
+    model: string;
+    key: string;
+    contextLength?: number | null;
+  },
 ): Promise<ConnectionView> {
   const count = await db.providerConnection.count({ where: { userId } });
   if (count >= MAX_CONNECTIONS_PER_USER) throw new ConnectionLimitError();
@@ -81,6 +101,7 @@ export async function createConnection(
       label: input.label,
       type: input.type,
       model: input.model,
+      contextLength: input.contextLength ?? null,
       ...encryptedKey(input.key),
     },
     select: viewSelect,
@@ -92,7 +113,7 @@ export async function createConnection(
 export async function updateConnection(
   userId: string,
   id: string,
-  input: { label?: string; model?: string; key?: string },
+  input: { label?: string; model?: string; key?: string; contextLength?: number | null },
 ): Promise<ConnectionView | null> {
   const existing = await db.providerConnection.findFirst({
     where: { id, userId },
@@ -104,6 +125,7 @@ export async function updateConnection(
     data: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       ...(input.model !== undefined ? { model: input.model } : {}),
+      ...(input.contextLength !== undefined ? { contextLength: input.contextLength } : {}),
       ...(input.key !== undefined ? encryptedKey(input.key) : {}),
     },
     select: viewSelect,
@@ -127,10 +149,15 @@ export async function connectionForUse(
 ): Promise<ConnectionForUse | null> {
   const row = await db.providerConnection.findFirst({ where: { id, userId } });
   if (!row) return null;
-  return {
-    id: row.id,
-    type: providerTypeSchema.parse(row.type),
-    model: row.model,
-    key: decryptSecret({ cipher: row.keyCipher, iv: row.keyIv, tag: row.keyTag }),
-  };
+  let key: string;
+  try {
+    key = decryptSecret({ cipher: row.keyCipher, iv: row.keyIv, tag: row.keyTag });
+  } catch (err) {
+    if (err instanceof EncryptionKeyMissingError) throw err;
+    console.error(
+      "[providers] nie można odszyfrować klucza połączenia (zmieniony APP_ENCRYPTION_KEY?)",
+    );
+    throw new ConnectionKeyError();
+  }
+  return { id: row.id, type: providerTypeSchema.parse(row.type), model: row.model, key };
 }

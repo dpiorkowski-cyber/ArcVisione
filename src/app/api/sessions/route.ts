@@ -4,6 +4,8 @@ import { CARD_LIMITS } from "@/lib/cards/schema";
 import { sceneHeaderStyleSchema, sceneVariantSchema } from "@/lib/cards/scene-header";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
+import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
+import { getConnection } from "@/lib/providers/store";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
@@ -37,6 +39,8 @@ const bodySchema = z.object({
    * First Message), tylko wprost do szkicu nowej karty Small.
    */
   firstMessage: z.string().trim().max(CARD_LIMITS.firstMessage).optional(),
+  /** Model: "local" (domyślnie) albo id własnego połączenia (Faza 5; gość tylko local). */
+  providerRef: z.string().min(1).max(64).optional(),
 });
 
 /** Tworzy sesję kreatora i zwraca jej id. Pierwszą odpowiedź modelu startuje klient. */
@@ -84,10 +88,21 @@ export async function POST(request: Request): Promise<Response> {
     if (p.requirement === "user_prompt" && !value) return apiError("invalid_input", 400);
   }
 
-  // Kategoria ponad uprawnienia = 403 (formularz pokazuje ostrzeżenie i link do ustawień).
-  // Uprawnienia wyłączone w trakcie sesji obniża dalej createSession / loadSession.
+  // Model: gość tylko lokalny; cudze / nieistniejące połączenie = 404.
   const owner = await ensureOwner();
-  if (params.nsfw && !ratingAllowed(ratingForIntimacy(params.nsfw), ownerMaxRating(owner))) {
+  const providerRef = parsed.data.providerRef ?? LOCAL_PROVIDER_REF;
+  if (providerRef !== LOCAL_PROVIDER_REF) {
+    if (owner.kind !== "user") return apiError("not_found", 404);
+    if (!(await getConnection(owner.userId, providerRef))) return apiError("not_found", 404);
+  }
+
+  // Kategoria ponad uprawnienia = 403 (formularz pokazuje ostrzeżenie i link do ustawień).
+  // NSFW tylko na modelu lokalnym. Uprawnienia wyłączone w trakcie sesji obniża dalej
+  // createSession / loadSession.
+  if (
+    params.nsfw &&
+    !ratingAllowed(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, providerRef))
+  ) {
     return apiError("rating_not_allowed", 403);
   }
 
@@ -104,6 +119,7 @@ export async function POST(request: Request): Promise<Response> {
   const id = await createSession(owner, mode, params, source, {
     firstMessage: mode === "compress" ? parsed.data.firstMessage : undefined,
     sceneVariant: parsed.data.sceneVariant,
+    providerRef,
   });
   return Response.json({ id }, { status: 201 });
 }

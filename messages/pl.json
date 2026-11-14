@@ -147,6 +147,12 @@
       },
       "hint": "Pierwsza linia First Message, np. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. Miejsce (i nazwę ery w Fantasy) zawsze uzupełnia model. Wariant można zmienić później w edytorze.",
       "hintOff": "First Message bez znacznika sceny. Znacznik można dodać później w edytorze."
+    },
+    "provider": {
+      "label": "Model",
+      "local": "Lokalny (Lemonade)",
+      "publicHint": "Twoje własne połączenie API: rozmowa trafia do zewnętrznego providera, koszty rozlicza Twój provider.",
+      "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18."
     }
   },
   "Session": {
@@ -179,7 +185,9 @@
       "rate_limited": "Osiągnięto limit wiadomości w tej sesji.",
       "not_found": "Nie znaleziono sesji.",
       "invalid_input": "Wiadomość jest pusta albo za długa.",
-      "network": "Brak połączenia z serwerem."
+      "network": "Brak połączenia z serwerem.",
+      "provider_missing": "Połączenie API tej sesji zostało usunięte. Wybierz inny model albo zacznij nową sesję.",
+      "provider_key": "Nie można odczytać klucza połączenia API tej sesji. Podaj klucz ponownie w ustawieniach (Własne połączenia API)."
     },
     "useAs": "Do karty:",
     "useAsHint": "Przenosi zaznaczony fragment (albo całą odpowiedź) do pola karty.",
@@ -190,7 +198,9 @@
     "tabs": {
       "chat": "Czat",
       "card": "Karta"
-    }
+    },
+    "providerPublic": "Model: {label} ({model})",
+    "providerMissing": "Połączenie API tej sesji zostało usunięte"
   },
   "Actions": {
     "label": "Szybkie akcje",
@@ -530,7 +540,8 @@
       "model_not_available": "Wybrany model nie jest dostępny dla tego klucza.",
       "encryption_unavailable": "Serwer nie ma skonfigurowanego klucza szyfrowania (APP_ENCRYPTION_KEY).",
       "invalid_input": "Nieprawidłowe dane w formularzu.",
-      "internal": "Coś poszło nie tak."
+      "internal": "Coś poszło nie tak.",
+      "key_unreadable": "Nie można odczytać zapisanego klucza (zmieniony klucz szyfrowania serwera). Podaj nowy klucz."
     }
   },
   "CardBadges": {
