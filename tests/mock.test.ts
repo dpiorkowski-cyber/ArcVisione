@@ -77,7 +77,7 @@ describe("tryb mock: gateway", () => {
     const { streamChat } = await import("@/lib/llm/gateway");
     const events: string[] = [];
     const result = await streamChat({
-      providerRef: "local",
+      provider: { kind: "local" },
       recipeKey: "quick",
       system: "sys",
       messages: [{ role: "user", content: "concept" }],
@@ -100,7 +100,7 @@ describe("tryb mock: gateway", () => {
     const { streamChat, GatewayError } = await import("@/lib/llm/gateway");
     await expect(
       streamChat({
-        providerRef: "local",
+        provider: { kind: "local" },
         recipeKey: "quick",
         system: "sys",
         messages: [{ role: "user", content: "c" }],

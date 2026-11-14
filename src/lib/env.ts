@@ -37,6 +37,12 @@ const schema = z
     LOCAL_LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
     LOCAL_LLM_THINKING: z.enum(["on", "off"]).default("off"),
 
+    // Providerzy publiczni (Faza 5): limit odpowiedzi, timeout bezczynności, domyślne okno
+    // kontekstu, gdy provider nie podaje go dla modelu.
+    PUBLIC_LLM_MAX_TOKENS: z.coerce.number().int().positive().default(4096),
+    PUBLIC_LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
+    PUBLIC_LLM_CONTEXT: z.coerce.number().int().positive().default(128000),
+
     // Tryb mock (ARCHITECTURE.md 5.2): odtwarza tests/fixtures/<recipeKey>/<scenario>/NN.md.
     MOCK_SCENARIO: z
       .string()

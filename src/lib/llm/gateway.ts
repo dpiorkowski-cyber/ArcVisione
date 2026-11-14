@@ -2,7 +2,8 @@ import { streamText } from "ai";
 import { env } from "@/lib/env";
 import type { RecipeKey } from "@/lib/recipes/schema";
 import { assertMockAllowed, isMockMode, mockReply, streamMockReply } from "./mock";
-import { localModel, localProviderOptions, type ProviderRef } from "./providers";
+import { redactSecret } from "@/lib/providers/check";
+import { localModel, localProviderOptions, publicModel, type ResolvedProvider } from "./providers";
 import { AsyncQueue } from "./queue";
 
 // Jedyna droga do modeli językowych. Wołane wyłącznie po stronie serwera.
@@ -20,7 +21,10 @@ export type GatewayEvent =
   | { type: "token"; text: string };
 
 export interface StreamChatOptions {
-  providerRef: ProviderRef;
+  /** Provider sesji (`resolveProvider`). Kolejka GPU tylko dla `local`. */
+  provider: ResolvedProvider;
+  /** Podmiana fetch dla providerów publicznych (testy, bez sieci). */
+  fetch?: typeof fetch;
   /** Recipe sesji; w trybie mock wybiera katalog fixture'ów. */
   recipeKey: RecipeKey;
   system: string;
@@ -71,15 +75,21 @@ function idleTimer(ms: number) {
  * Rzuca GatewayError albo powód przerwania `signal` (klient się rozłączył).
  */
 export async function streamChat(options: StreamChatOptions): Promise<ChatResult> {
-  const { system, messages, signal, onEvent } = options;
+  const { system, messages, signal, onEvent, provider } = options;
   const config = env();
+  const local = provider.kind === "local";
+  // Klucz providera publicznego nigdy nie trafia do komunikatu błędu.
+  const redact = (text: string) =>
+    provider.kind === "public" ? redactSecret(text, provider.connection.key) : text;
 
-  const release = await localQueue().acquire({
-    signal,
-    onPosition: (position) => onEvent({ type: "queue", position }),
-  });
+  const release = local
+    ? await localQueue().acquire({
+        signal,
+        onPosition: (position) => onEvent({ type: "queue", position }),
+      })
+    : () => {};
 
-  const idle = idleTimer(config.LOCAL_LLM_TIMEOUT_MS);
+  const idle = idleTimer(local ? config.LOCAL_LLM_TIMEOUT_MS : config.PUBLIC_LLM_TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, idle.signal]) : idle.signal;
   const timedOut = () => idle.signal.aborted && !signal?.aborted;
 
@@ -88,13 +98,14 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
     if (isMockMode()) return await streamMock(options, idle.reset);
 
     const result = streamText({
-      model: localModel(),
+      model:
+        provider.kind === "local" ? localModel() : publicModel(provider.connection, options.fetch),
       instructions: system,
       messages,
-      maxOutputTokens: config.LOCAL_LLM_MAX_TOKENS,
+      maxOutputTokens: local ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
       maxRetries: 0,
       abortSignal: combined,
-      providerOptions: localProviderOptions(),
+      ...(local ? { providerOptions: localProviderOptions() } : {}),
     });
 
     let text = "";
@@ -124,7 +135,7 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
         case "error":
           if (signal?.aborted) throw signal.reason;
           if (timedOut()) throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
-          throw new GatewayError(describe(part.error), "provider");
+          throw new GatewayError(redact(describe(part.error)), "provider");
       }
     }
     if (signal?.aborted) throw signal.reason;
@@ -134,6 +145,10 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
   } catch (error) {
     if (timedOut() && !(error instanceof GatewayError)) {
       throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
+    }
+    // Błąd SDK providera publicznego (może nieść szczegóły żądania): tylko zredagowany opis.
+    if (!local && !(error instanceof GatewayError) && !signal?.aborted) {
+      throw new GatewayError(redact(describe(error)), "provider");
     }
     throw error;
   } finally {
