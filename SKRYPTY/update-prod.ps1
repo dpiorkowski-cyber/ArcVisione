@@ -31,7 +31,7 @@ $ConfigPath = Join-Path $Src 'data\update-prod.json'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 # Sciezki nigdy nie kopiowane do produkcji (niezaleznie od .gitignore).
-$ExcludedPrefixes = @('data/', 'node_modules/', '.next/', 'src/generated/', '.git/', '.claude/', 'ROBOCZY/')
+$ExcludedPrefixes = @('data/', 'node_modules/', '.next/', 'src/generated/', '.git/', '.claude/', '.agents/', '.windsurf/', 'skills-lock.json', 'ROBOCZY/')
 
 # ---------------------------------------------------------------- pomocnicze
 
@@ -444,7 +444,10 @@ $logFile = Join-Path $Target "data\logs\update-$stamp.log"
 Start-Transcript -LiteralPath $logFile | Out-Null
 
 $backupDir = Join-Path $Target "data\backups\$stamp"
-$codeBackup = Join-Path $backupDir 'code'
+# Kopia kodu jako .zip: pliki .ts w katalogu projektu (takze w data\) wchodza do typecheck starszych wersji.
+$codeBackup = Join-Path $backupDir 'code.zip'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 # Poza katalogiem produkcji: tsconfig obejmuje wszystkie *.ts w projekcie (takze data\).
 $oldModules = "$Target.node_modules-npm-$stamp"
 $copyStarted = $false
@@ -463,11 +466,17 @@ function Restore-Code {
         $full = Join-RelPath $Target $rel
         if (Test-Path -LiteralPath $full) { Remove-Item -LiteralPath $full -Force }
     }
-    foreach ($rel in @($changed + $removed)) {
-        $saved = Join-RelPath $codeBackup $rel
-        $full = Join-RelPath $Target $rel
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $full) | Out-Null
-        Copy-Item -LiteralPath $saved -Destination $full -Force
+    if (Test-Path -LiteralPath $codeBackup) {
+        $zip = [IO.Compression.ZipFile]::OpenRead($codeBackup)
+        try {
+            foreach ($entry in $zip.Entries) {
+                $full = Join-RelPath $Target $entry.FullName
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $full) | Out-Null
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $full, $true)
+            }
+        } finally {
+            $zip.Dispose()
+        }
     }
     $savedManifest = Join-Path $backupDir 'manifest.json'
     if (Test-Path -LiteralPath $savedManifest) { Copy-Item -LiteralPath $savedManifest -Destination $manifestPath -Force }
@@ -555,10 +564,13 @@ try {
     }
     if (Test-Path -LiteralPath $targetEnvPath) { Copy-Item -LiteralPath $targetEnvPath -Destination (Join-Path $backupDir '.env') -Force }
     if (Test-Path -LiteralPath $manifestPath) { Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $backupDir 'manifest.json') -Force }
-    foreach ($rel in @($changed + $removed)) {
-        $dest = Join-RelPath $codeBackup $rel
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-        Copy-Item -LiteralPath (Join-RelPath $Target $rel) -Destination $dest -Force
+    $zip = [IO.Compression.ZipFile]::Open($codeBackup, 'Create')
+    try {
+        foreach ($rel in @($changed + $removed)) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-RelPath $Target $rel), $rel) | Out-Null
+        }
+    } finally {
+        $zip.Dispose()
     }
     Write-Host 'Gotowe.'
 
