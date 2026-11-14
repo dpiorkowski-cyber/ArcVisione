@@ -131,6 +131,22 @@
     "modifyFirstMessage": {
       "label": "First Message (optional)",
       "hint": "Sent to the model together with the Description; changed only when the change requires it."
+    },
+    "sceneHeader": {
+      "label": "Scene header",
+      "style": "Header style",
+      "styles": {
+        "modern": "Modern (AD)",
+        "fantasy": "Fantasy (custom era)",
+        "off": "None"
+      },
+      "variant": "Values",
+      "variants": {
+        "model": "Fitted by the model",
+        "fixed": "Fixed (08:00, 1 May, Sunny 15°C)"
+      },
+      "hint": "The first line of the First Message, e.g. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. The model always fills in the place (and the era name in Fantasy). You can switch the values later in the editor.",
+      "hintOff": "First Message without a scene header. You can add one later in the editor."
     }
   },
   "Session": {
@@ -556,5 +572,16 @@
     },
     "language": "Card language",
     "languageNone": "not set"
+  },
+  "SceneHeader": {
+    "label": "Scene header:",
+    "model": "Model values",
+    "fixed": "Fixed values",
+    "noModel": "No version from the model",
+    "custom": "(edited by hand)",
+    "remove": "Remove header",
+    "insertModel": "Insert model version",
+    "insertModern": "Insert Modern",
+    "insertFantasy": "Insert Fantasy"
   }
 }

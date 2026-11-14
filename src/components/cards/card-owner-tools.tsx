@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import { RatingPermissionNotice, useRefreshOnFocus } from "./rating-permission-notice";
+import { SceneHeaderControls } from "./scene-header-controls";
 import {
   artStyleSchema,
   artStyles,
@@ -337,6 +338,11 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               rows={8}
               maxLength={CARD_LIMITS.firstMessage}
               onChange={(e) => setFirstMessage(e.target.value)}
+            />
+            <SceneHeaderControls
+              firstMessage={firstMessage}
+              modelLine={card.sceneHeaderModel}
+              onChange={setFirstMessage}
             />
           </div>
           <div className="flex flex-col gap-1.5">

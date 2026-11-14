@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "./copy-button";
+import { SceneHeaderControls } from "./scene-header-controls";
 import { lintCard } from "@/lib/cards/draft";
+import type { SceneVariant } from "@/lib/cards/scene-header";
 import {
   CARD_LIMITS,
   type CardDraft,
@@ -26,6 +28,8 @@ interface Props {
   onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
   onImage: (imageKey: string) => void;
+  /** Znacznik sceny: wartości modelu / stałe (bez oznaczania First Message jako poprawionego). */
+  onSceneVariant: (variant: SceneVariant) => void;
   /**
    * Komendy recipe dostępne w tej sesji (activities). Jeśli recipe ma „tags” / „image prompt”,
    * przy pustym polu pokazujemy przycisk, który wysyła tę komendę do modelu.
@@ -48,6 +52,7 @@ export function CardPanel({
   onEdit,
   onAccept,
   onImage,
+  onSceneVariant,
   commands = [],
   commandsDisabled = false,
   onCommand,
@@ -233,6 +238,12 @@ export function CardPanel({
           rows={8}
           className="text-sm"
           onChange={(e) => onEdit("firstMessage", e.target.value)}
+        />
+        <SceneHeaderControls
+          firstMessage={draft.firstMessage}
+          modelLine={draft.scene.model}
+          onChange={(text) => onEdit("firstMessage", text)}
+          onVariant={onSceneVariant}
         />
         {pendingNotice("firstMessage")}
       </div>

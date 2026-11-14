@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptPending, applyNewMessages, editField } from "@/lib/cards/draft";
+import { acceptPending, applyNewMessages, editField, setSceneVariant } from "@/lib/cards/draft";
 import type { ParseOptions } from "@/lib/cards/parser";
+import type { SceneVariant } from "@/lib/cards/scene-header";
 import type { CardDraft, DraftFields, EditableField } from "@/lib/cards/schema";
 import type { StoredMessage } from "@/lib/sessions/types";
 
@@ -84,5 +85,9 @@ export function useCardDraft(
     setDraft((d) => ({ ...d, imageKey }));
   }, []);
 
-  return { draft, saveState, edit, accept, setImageKey, flush };
+  const sceneVariant = useCallback((variant: SceneVariant) => {
+    setDraft((d) => setSceneVariant(d, variant));
+  }, []);
+
+  return { draft, saveState, edit, accept, setImageKey, sceneVariant, flush };
 }

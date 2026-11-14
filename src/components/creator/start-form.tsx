@@ -12,6 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import { cardRatings, intimacyForRating, ratingAllowed, type CardRating } from "@/lib/cards/rating";
+import {
+  sceneHeaderStyles,
+  sceneHeaderStyleSchema,
+  sceneVariants,
+  type SceneHeaderStyle,
+  type SceneVariant,
+} from "@/lib/cards/scene-header";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CreatorMode } from "@/lib/recipes/schema";
 
@@ -25,6 +32,9 @@ type FormError =
   | "import_no_card"
   | "import_invalid"
   | "generic";
+
+const selectClass =
+  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
 const ratingText: Record<CardRating, string> = {
   SAFE: "",
@@ -55,6 +65,8 @@ interface Props {
   /** Przełączniki on/off z recipe (domyślnie off). */
   toggles?: readonly "interview"[];
   hasNsfw: boolean;
+  /** Recipe ma parametr `scene_header` (znacznik sceny na początku First Message). */
+  hasSceneHeader: boolean;
   /** Gość: tylko SAFE. Zalogowany: najostrzejsza dozwolona kategoria (serwer i tak weryfikuje). */
   ratingAccess: { guest: boolean; max: CardRating };
   defaultChatLanguage: RecipeLanguage;
@@ -70,6 +82,7 @@ export function StartForm({
   promptTextKey,
   toggles = [],
   hasNsfw,
+  hasSceneHeader,
   ratingAccess,
   defaultChatLanguage,
   defaultCardLanguage,
@@ -98,6 +111,9 @@ export function StartForm({
     if (next) setImportedImage(null);
     if (mode === "modify" && next?.rating) setRating(next.rating);
   }
+  // Znacznik sceny: domyślnie Modern z wartościami dopasowanymi przez model.
+  const [sceneStyle, setSceneStyle] = useState<SceneHeaderStyle>("modern");
+  const [sceneVariant, setSceneVariant] = useState<SceneVariant>("model");
   const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
   // Kompresor z wklejoną kartą: First Message osobno (nie idzie do modelu, zostaje bez zmian).
   // Modyfikator z wklejoną kartą: First Message osobno, idzie do modelu razem z Description.
@@ -128,7 +144,9 @@ export function StartForm({
             card_language: cardLanguage,
             ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
             ...Object.fromEntries(toggles.map((k) => [k, toggleValues[k] ? "on" : "off"])),
+            ...(hasSceneHeader ? { scene_header: sceneStyle } : {}),
           },
+          ...(hasSceneHeader ? { sceneVariant } : {}),
         }),
       });
       if (!res.ok) {
@@ -324,6 +342,51 @@ export function StartForm({
           onChange={setCardLanguage}
         />
       </div>
+
+      {hasSceneHeader && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("sceneHeader.label")}</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${ids}-scene-style`}>{t("sceneHeader.style")}</Label>
+              <select
+                id={`${ids}-scene-style`}
+                value={sceneStyle}
+                onChange={(e) =>
+                  setSceneStyle(sceneHeaderStyleSchema.catch("modern").parse(e.target.value))
+                }
+                className={selectClass}
+              >
+                {sceneHeaderStyles.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`sceneHeader.styles.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {sceneStyle !== "off" && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`${ids}-scene-variant`}>{t("sceneHeader.variant")}</Label>
+                <select
+                  id={`${ids}-scene-variant`}
+                  value={sceneVariant}
+                  onChange={(e) => setSceneVariant(e.target.value === "fixed" ? "fixed" : "model")}
+                  className={selectClass}
+                >
+                  {sceneVariants.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`sceneHeader.variants.${v}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {sceneStyle === "off" ? t("sceneHeader.hintOff") : t("sceneHeader.hint")}
+          </p>
+        </fieldset>
+      )}
 
       {hasNsfw && (
         <fieldset className="flex flex-col gap-2">

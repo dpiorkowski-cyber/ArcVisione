@@ -73,6 +73,7 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
           promptTextKey={promptTextKey}
           toggles={toggles}
           hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
+          hasSceneHeader={recipe.parameters.some((p) => p.key === "scene_header")}
           defaultChatLanguage={uiLanguageName[locale as Locale] ?? defaultOf("chat_language")}
           defaultCardLanguage={defaultOf("card_language")}
         />

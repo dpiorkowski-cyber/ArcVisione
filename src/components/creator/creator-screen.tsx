@@ -273,6 +273,7 @@ export function CreatorScreen({ session }: { session: SessionView }) {
             onEdit={card.edit}
             onAccept={card.accept}
             onImage={card.setImageKey}
+            onSceneVariant={card.sceneVariant}
             commands={session.activities}
             commandsDisabled={busy || awaitingReply}
             onCommand={(command) => {

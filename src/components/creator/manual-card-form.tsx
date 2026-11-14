@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import { SceneHeaderControls } from "@/components/cards/scene-header-controls";
 import {
   RatingPermissionNotice,
   useRefreshOnFocus,
@@ -414,6 +415,11 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
               onChange={(e) => setFirstMessage(e.target.value)}
               rows={8}
               className="font-mono text-xs"
+            />
+            <SceneHeaderControls
+              firstMessage={firstMessage}
+              modelLine={null}
+              onChange={setFirstMessage}
             />
           </div>
           <div className="flex flex-col gap-1.5">

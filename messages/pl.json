@@ -131,6 +131,22 @@
     "modifyFirstMessage": {
       "label": "First Message (opcjonalnie)",
       "hint": "Trafia do modelu razem z Description; zmieniany tylko, gdy wymaga tego zmiana."
+    },
+    "sceneHeader": {
+      "label": "Znacznik sceny",
+      "style": "Styl znacznika",
+      "styles": {
+        "modern": "Modern (AD)",
+        "fantasy": "Fantasy (własna era)",
+        "off": "Brak"
+      },
+      "variant": "Wartości",
+      "variants": {
+        "model": "Dopasowane przez model",
+        "fixed": "Stałe (08:00, 1 May, Sunny 15°C)"
+      },
+      "hint": "Pierwsza linia First Message, np. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. Miejsce (i nazwę ery w Fantasy) zawsze uzupełnia model. Wariant można zmienić później w edytorze.",
+      "hintOff": "First Message bez znacznika sceny. Znacznik można dodać później w edytorze."
     }
   },
   "Session": {
@@ -556,5 +572,16 @@
     },
     "language": "Język karty",
     "languageNone": "nie określono"
+  },
+  "SceneHeader": {
+    "label": "Znacznik sceny:",
+    "model": "Wartości modelu",
+    "fixed": "Wartości stałe",
+    "noModel": "Brak wersji od modelu",
+    "custom": "(zmieniony ręcznie)",
+    "remove": "Usuń znacznik",
+    "insertModel": "Wstaw wersję modelu",
+    "insertModern": "Wstaw Modern",
+    "insertFantasy": "Wstaw Fantasy"
   }
 }

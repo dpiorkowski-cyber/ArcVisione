@@ -132,6 +132,10 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
   SQLite przy migracji): sprawdź `Get-NetTCPConnection -LocalPort 3000` i zatrzymaj ten PID.
 
+- Znacznik sceny (`src/lib/cards/scene-header.ts`): pierwsza linia First Message, parametr recipe
+  `scene_header` (modern / fantasy / off). Wersja modelu zapamiętana w `draft.scene.model` /
+  `Card.sceneHeaderModel` (przełącznik model / stałe); w tekście karty zawsze zwykły tekst.
+
 ## Komendy
 - `npm run dev` - tryb deweloperski
 - `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)

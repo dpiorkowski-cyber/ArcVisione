@@ -1,10 +1,10 @@
 // ArcVisione - kiedy ostatnio zmieniono dane w bazie (tylko odczyt).
 // Dla kazdej tabeli z kolumna czasu pokazuje najnowszy znacznik, od najswiezszego.
-// Uzycie: node SKRYPTY/db-last-change.cjs [sciezka-do-bazy]
-const path = require("node:path");
-const Database = require("better-sqlite3");
+// Uzycie: node SKRYPTY/db-last-change.mjs [sciezka-do-bazy]
+import path from "node:path";
+import Database from "better-sqlite3";
 
-const dbPath = process.argv[2] ?? path.join(__dirname, "..", "data", "arcvisione.db");
+const dbPath = process.argv[2] ?? path.join(import.meta.dirname, "..", "data", "arcvisione.db");
 const db = new Database(dbPath, { readonly: true, fileMustExist: true });
 
 const tables = db
