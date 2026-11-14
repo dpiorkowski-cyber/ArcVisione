@@ -105,6 +105,10 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
       maxOutputTokens: local ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
       maxRetries: 0,
       abortSignal: combined,
+      // Domyślnie AI SDK wypisuje błąd strumienia przez console.error z pełną odpowiedzią
+      // providera (mogłaby zawierać klucz). Błąd obsługujemy sami niżej (część "error",
+      // zredagowany opis), więc domyślny log jest wyłączony.
+      onError: () => {},
       ...(local ? { providerOptions: localProviderOptions() } : {}),
     });
 
@@ -135,7 +139,7 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
         case "error":
           if (signal?.aborted) throw signal.reason;
           if (timedOut()) throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
-          throw new GatewayError(redact(describe(part.error)), "provider");
+          throw providerError(redact(describe(part.error)), provider.kind);
       }
     }
     if (signal?.aborted) throw signal.reason;
@@ -148,7 +152,7 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
     }
     // Błąd SDK providera publicznego (może nieść szczegóły żądania): tylko zredagowany opis.
     if (!local && !(error instanceof GatewayError) && !signal?.aborted) {
-      throw new GatewayError(redact(describe(error)), "provider");
+      throw providerError(redact(describe(error)), provider.kind);
     }
     throw error;
   } finally {
@@ -176,6 +180,12 @@ async function streamMock(options: StreamChatOptions, onToken: () => void): Prom
   }
   if (!text.trim()) throw new GatewayError("Fixture mock jest pusty", "empty");
   return { text, truncated: false };
+}
+
+/** Błąd providera: krótki, zredagowany wpis w logu serwera (diagnostyka) i GatewayError. */
+function providerError(message: string, kind: ResolvedProvider["kind"]): GatewayError {
+  console.error(`[llm] błąd providera (${kind}): ${message.slice(0, 300)}`);
+  return new GatewayError(message, "provider");
 }
 
 function describe(error: unknown): string {

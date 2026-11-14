@@ -136,6 +136,16 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
   `scene_header` (modern / fantasy / off). Wersja modelu zapamiętana w `draft.scene.model` /
   `Card.sceneHeaderModel` (przełącznik model / stałe); w tekście karty zawsze zwykły tekst.
 
+- Z Fazy 5: klucze API tylko przez `src/lib/crypto.ts` i `connectionForUse` (`providers/store.ts`);
+  widoki połączeń (`ConnectionView`) nigdy nie mają pól klucza. Zmiana `APP_ENCRYPTION_KEY` =
+  zapisane klucze nie do odczytania (`key_unreadable` / SSE `provider_key`), naprawa: nowy klucz
+  w ustawieniach. Testy nigdy nie wołają prawdziwych API: `fetch` wstrzykiwany albo
+  `vi.stubGlobal("fetch")`. Nowa trasa z kluczem = sprawdzenie w `tests/key-leak.test.ts`.
+- AI SDK domyślnie loguje błąd strumienia (`console.error` z pełną odpowiedzią providera):
+  `streamText` w gatewayu ma `onError: () => {}`, a błąd idzie przez zredagowany `providerError`.
+- Recipe mają domyślnie `nsfw: on` (przycinane do uprawnień): sesja bez parametru na koncie z NSFW
+  i modelem lokalnym jest sesją NSFW. W testach podawaj `nsfw` jawnie.
+
 ## Komendy
 - `npm run dev` - tryb deweloperski
 - `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
@@ -154,7 +164,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 3 - Zapis kart i galeria
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
-- [ ] Faza 5 - Własne połączenia API
+- [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)

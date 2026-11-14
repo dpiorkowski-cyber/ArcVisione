@@ -212,6 +212,17 @@ Pola V1 dublowane na najwyższym poziomie JSON-a dla kompatybilności.
 - Typy: OpenRouter, OpenAI, Anthropic. Użytkownik podaje etykietę, klucz i model (lista modeli pobierana z API providera po teście klucza).
 - Klucz szyfrowany AES-256-GCM (`APP_ENCRYPTION_KEY` w `.env`), w bazie ciphertext + IV + tag, w UI tylko maska `sk-...a3F9`.
 - Klucz nigdy nie wraca do przeglądarki ani do logów.
+- Implementacja (Faza 5): `crypto.ts` (szyfrowanie, maska), `providers/types.ts` (stałe base URL),
+  `providers/store.ts` (CRUD zawsze `where userId`; `connectionForUse` = jedyne odszyfrowanie,
+  błąd odszyfrowania = `ConnectionKeyError`), `providers/check.ts` (test klucza / lista modeli,
+  `fetch` wstrzykiwany), trasy `/api/me/providers*`, strona `/settings/providers`.
+- Gateway: `ResolvedProvider` (`llm/providers.ts`: `resolveProvider(ref, userId)`), kolejka GPU
+  tylko dla `local`, publiczni z `PUBLIC_LLM_MAX_TOKENS` / `PUBLIC_LLM_TIMEOUT_MS`; błędy SDK
+  redagowane (`redactSecret`), domyślny log AI SDK (`onError`) wyłączony. Tryb mock obejmuje
+  wszystkich providerów.
+- Sesja zapisuje `providerRef` (`local` albo id połączenia); NSFW tylko na `local`
+  (`ownerMaxRating`). Okno kontekstu: `ProviderConnection.contextLength` (z listy modeli) albo
+  `PUBLIC_LLM_CONTEXT`. Fallback: `POST /api/sessions/[id]/provider` (nie dla sesji NSFW).
 - (Backlog) serwery w tailnecie z dowolnym base URL tylko dla admina.
 
 ### 5.8 Społeczność i NSFW
