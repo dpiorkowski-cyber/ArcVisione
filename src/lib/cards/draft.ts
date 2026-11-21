@@ -1,4 +1,5 @@
 import { estimateTokens } from "@/lib/llm/tokens";
+import { syncTagsSection } from "./description-sections";
 import { parseAssistantMessage, type ParseOptions } from "./parser";
 import { applySceneVariant, modelSceneLine, type SceneVariant } from "./scene-header";
 import {
@@ -33,6 +34,11 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
       (next as Record<EditableField, unknown>)[field] = value;
       delete next.pending[field];
     }
+  }
+  // Nowe tagi od modelu trafiają też do sekcji [Tags] Description (model o niej zapomina).
+  // Description poprawiony ręcznie zostaje nietknięty.
+  if (parsed.tags !== undefined && !draft.edited.description) {
+    next.description = syncTagsSection(next.description, next.tags);
   }
   if (parsed.tokenEstimate !== undefined) next.tokenEstimate = parsed.tokenEstimate;
   if (parsed.phaseStatus) next.phaseStatus = parsed.phaseStatus;
@@ -85,7 +91,10 @@ export function editField<F extends EditableField>(
   field: F,
   value: DraftFields[F],
 ): CardDraft {
-  return { ...draft, [field]: value, edited: { ...draft.edited, [field]: true } };
+  const next = { ...draft, [field]: value, edited: { ...draft.edited, [field]: true } };
+  // Tagi wpisane ręcznie: sekcja [Tags] w Description też (bez oznaczania Description).
+  if (field === "tags") next.description = syncTagsSection(draft.description, value as string[]);
+  return next;
 }
 
 /**

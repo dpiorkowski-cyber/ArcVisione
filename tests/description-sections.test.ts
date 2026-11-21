@@ -7,6 +7,7 @@ import {
   patchSections,
   replaceSection,
   splitSections,
+  syncTagsSection,
 } from "@/lib/cards/description-sections";
 import { parseAssistantMessage } from "@/lib/cards/parser";
 
@@ -120,6 +121,29 @@ describe("splitSections / joinSections", () => {
     );
     expect(parsed.description).toContain("[Tags] librarian, calm, books");
     expect(parsed.tags).toEqual(["librarian", "calm", "books"]);
+  });
+
+  it("syncTagsSection i szkic: nowe tagi trafiają do sekcji [Tags] (Lemonade: model jej nie zmienił)", async () => {
+    const description = "[Overview]\nA keeper.\n\n[Tags] lonely, stoic";
+    expect(syncTagsSection(description, ["lonely", "dark-humor"])).toBe(
+      "[Overview]\nA keeper.\n\n[Tags] lonely, dark-humor",
+    );
+    expect(syncTagsSection("[Overview]\nNo tags section.", ["a"])).toBe(
+      "[Overview]\nNo tags section.",
+    );
+
+    const { applyNewMessages, editField } = await import("@/lib/cards/draft");
+    const { emptyDraft } = await import("@/lib/cards/schema");
+    const draft = { ...emptyDraft(), description };
+    const fromModel = applyNewMessages(draft, [
+      { role: "user", content: "x" },
+      { role: "assistant", content: "Tags: lonely, stoic, thalassophobic" },
+    ]);
+    expect(fromModel.tags).toEqual(["lonely", "stoic", "thalassophobic"]);
+    expect(fromModel.description).toContain("[Tags] lonely, stoic, thalassophobic");
+    const manual = editField(draft, "tags", ["one", "two"]);
+    expect(manual.description).toContain("[Tags] one, two");
+    expect(manual.edited.description).toBe(false);
   });
 
   it("replaceSection zmienia tylko wskazaną sekcję", () => {

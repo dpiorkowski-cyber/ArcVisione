@@ -104,6 +104,21 @@ export function patchSections(
   return { text: joinSections(sections), changed };
 }
 
+/**
+ * Tagi są w polu Tags i w sekcji `[Tags]` Description (decyzja autora). Gdy Description ma
+ * sekcję `[Tags]`, dostaje te same tagi co pole; bez tej sekcji Description się nie zmienia.
+ */
+export function syncTagsSection(description: string, tags: readonly string[]): string {
+  const sections = splitSections(description);
+  const index = sections.findIndex((s) => s.title !== null && sectionKey(s.title) === "tags");
+  if (index < 0 || tags.length === 0) return description;
+  const current = sections[index]!;
+  const line = `[Tags] ${tags.join(", ")}`;
+  if (current.text === line) return description;
+  sections[index] = { ...current, text: line };
+  return joinSections(sections);
+}
+
 /** Podmienia tekst sekcji o indeksie `index` i zwraca cały Description. */
 export function replaceSection(description: string, index: number, text: string): string {
   const sections = splitSections(description);
