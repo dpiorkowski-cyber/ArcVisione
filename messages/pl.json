@@ -255,6 +255,13 @@
     "title": "Karta",
     "expand": "Rozwiń",
     "collapse": "Zwiń",
+    "expandAll": "Rozwiń wszystkie",
+    "collapseAll": "Zwiń wszystkie",
+    "descriptionView": {
+      "sections": "Sekcje",
+      "full": "Całość"
+    },
+    "sectionIntro": "Bez nagłówka",
     "phases": "Fazy kreatora",
     "phaseState": {
       "ok": "gotowe",

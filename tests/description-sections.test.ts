@@ -1,0 +1,101 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  hasSections,
+  joinSections,
+  replaceSection,
+  splitSections,
+} from "@/lib/cards/description-sections";
+import { parseAssistantMessage } from "@/lib/cards/parser";
+
+// Description w sekcjach (edytor kreatora): podział i sklejanie bez strat.
+
+const FIXTURES = path.join(import.meta.dirname, "fixtures");
+
+function fixtureFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return fixtureFiles(full);
+    return /\.(md|txt)$/.test(name) && name !== "README.md" ? [full] : [];
+  });
+}
+
+const BIG = `[Overview]
+A tired archivist.
+
+[Basic Info] Name: Mira; Age: 29
+
+[Likes] [Dislikes] [Fears]
+Likes: tea. Dislikes: noise.
+
+[Relationships]
+{{user}} - her new assistant.
+`;
+
+const SMALL = `[Basic Info] Name: Vesna; Age: 34
+[Personality: gruff, loyal]
+[Likes: fog] [Dislikes: engines]`;
+
+describe("splitSections / joinSections", () => {
+  it("Big Card: nagłówki w osobnych liniach i z treścią w tej samej linii", () => {
+    const sections = splitSections(BIG);
+    expect(sections.map((s) => s.title)).toEqual([
+      "Overview",
+      "Basic Info",
+      "Likes / Dislikes / Fears",
+      "Relationships",
+    ]);
+    expect(sections[0]).toEqual({
+      title: "Overview",
+      text: "[Overview]\nA tired archivist.",
+      gap: 1,
+    });
+    expect(joinSections(sections)).toBe(BIG);
+  });
+
+  it("Small Card: każda linia [Nazwa: ...] to sekcja", () => {
+    expect(splitSections(SMALL).map((s) => s.title)).toEqual([
+      "Basic Info",
+      "Personality",
+      "Likes / Dislikes",
+    ]);
+    expect(joinSections(splitSections(SMALL))).toBe(SMALL);
+  });
+
+  it("tekst przed pierwszą sekcją i makra nie są nagłówkami", () => {
+    const text = "Intro line\n[{{char}} smiles]\n\n[Speech]\nSoft.";
+    const sections = splitSections(text);
+    expect(sections.map((s) => s.title)).toEqual([null, "Speech"]);
+    expect(joinSections(sections)).toBe(text);
+  });
+
+  it("bez strat dla każdego Description z fixture'ów", () => {
+    let checked = 0;
+    for (const file of fixtureFiles(FIXTURES)) {
+      const { description } = parseAssistantMessage(readFileSync(file, "utf8"));
+      if (!description) continue;
+      expect(joinSections(splitSections(description)), file).toBe(description);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(3);
+  });
+
+  it("przypadki brzegowe", () => {
+    for (const text of ["", "\n", "\n\n[A]\n", "[A]\n\n\n[B]", "plain text only"]) {
+      expect(joinSections(splitSections(text))).toBe(text);
+    }
+  });
+
+  it("hasSections: co najmniej dwie nazwane sekcje", () => {
+    expect(hasSections(BIG)).toBe(true);
+    expect(hasSections("Just a paragraph.\nAnother one.")).toBe(false);
+    expect(hasSections("[Overview]\nOnly one.")).toBe(false);
+  });
+
+  it("replaceSection zmienia tylko wskazaną sekcję", () => {
+    const next = replaceSection(BIG, 1, "[Basic Info] Name: Mira; Age: 31");
+    expect(next).toBe(BIG.replace("Age: 29", "Age: 31"));
+    expect(replaceSection(BIG, 99, "x")).toBe(BIG);
+  });
+});

@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import { RatingPermissionNotice, useRefreshOnFocus } from "./rating-permission-notice";
 import { SceneHeaderControls } from "./scene-header-controls";
+import { DescriptionEditor } from "./description-editor";
+import { ExpandableTextarea } from "./expandable-textarea";
 import {
   artStyleSchema,
   artStyles,
@@ -320,23 +322,24 @@ export function CardOwnerTools({ card }: { card: CardView }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
-            <Textarea
+            <DescriptionEditor
               id={`${ids}-description`}
               value={description}
-              rows={14}
               required
               className="font-mono text-xs"
               maxLength={CARD_LIMITS.description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
             />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
-            <Textarea
+            <ExpandableTextarea
               id={`${ids}-first`}
               value={firstMessage}
               rows={8}
               maxLength={CARD_LIMITS.firstMessage}
+              expandLabel={t("expand")}
+              collapseLabel={t("collapse")}
               onChange={(e) => setFirstMessage(e.target.value)}
             />
             <SceneHeaderControls

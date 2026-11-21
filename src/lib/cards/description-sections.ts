@@ -1,0 +1,60 @@
+// Description podzielony na sekcje tematyczne (`[Personality]`, `[Basic Info] Name: ...`,
+// `[Personality: ...]` z Small Card). Tylko widok do edycji: w szkicu, bazie i eksporcie
+// Description zostaje jednym tekstem, a `joinSections(splitSections(t)) === t` zawsze.
+// Czyste funkcje (klient i serwer).
+
+export interface DescriptionSection {
+  /** Nazwa z nawiasu kwadratowego; null = tekst przed pierwszą sekcją. */
+  title: string | null;
+  /** Treść sekcji razem z linią nagłówka, bez pustych linii na końcu. */
+  text: string;
+  /** Liczba pustych linii po sekcji (odstęp do następnej). */
+  gap: number;
+}
+
+/** Linia nagłówka sekcji: `[Nazwa]` albo `[Nazwa: ...` na początku linii. */
+const HEADER = /^[ \t]*\[(\p{L}[^\]\[:\n{}]{0,59}?)\s*(?:\]|:)/u;
+
+/** Sama linia z kilkoma nagłówkami (`[Likes] [Dislikes] [Fears]`). */
+const HEADER_ONLY_LINE = /^[ \t]*(?:\[[^\]\[\n{}]+\][ \t]*)+$/;
+
+export function sectionTitle(line: string): string | null {
+  const first = HEADER.exec(line)?.[1]?.trim();
+  if (!first) return null;
+  if (!HEADER_ONLY_LINE.test(line)) return first;
+  const names = [...line.matchAll(/\[([^\]:]+)[\]:]/g)].map((m) => m[1]!.trim());
+  return names.join(" / ");
+}
+
+export function splitSections(description: string): DescriptionSection[] {
+  const lines = description.split("\n");
+  const groups: { title: string | null; lines: string[] }[] = [];
+  for (const line of lines) {
+    const title = sectionTitle(line);
+    if (title !== null || groups.length === 0) groups.push({ title, lines: [line] });
+    else groups[groups.length - 1]!.lines.push(line);
+  }
+  return groups.map(({ title, lines: group }) => {
+    let end = group.length;
+    while (end > 1 && group[end - 1]!.trim() === "") end--;
+    return { title, text: group.slice(0, end).join("\n"), gap: group.length - end };
+  });
+}
+
+export function joinSections(sections: readonly DescriptionSection[]): string {
+  return sections.map((s) => s.text + "\n".repeat(s.gap)).join("\n");
+}
+
+/** Czy podział ma sens w edytorze: co najmniej dwie nazwane sekcje. */
+export function hasSections(description: string): boolean {
+  return splitSections(description).filter((s) => s.title !== null).length >= 2;
+}
+
+/** Podmienia tekst sekcji o indeksie `index` i zwraca cały Description. */
+export function replaceSection(description: string, index: number, text: string): string {
+  const sections = splitSections(description);
+  const target = sections[index];
+  if (!target) return description;
+  sections[index] = { ...target, text };
+  return joinSections(sections);
+}

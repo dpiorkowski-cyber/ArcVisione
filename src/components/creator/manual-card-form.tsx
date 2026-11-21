@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DescriptionEditor } from "@/components/cards/description-editor";
 import { ExpandableTextarea } from "@/components/cards/expandable-textarea";
 import { ScrollTopButton } from "@/components/layout/scroll-top-button";
 import { useRouter } from "@/i18n/navigation";
@@ -399,16 +400,13 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>Description</Label>
-            <ExpandableTextarea
+            <DescriptionEditor
               id={`${ids}-description`}
               value={description}
               maxLength={CARD_LIMITS.description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
               rows={12}
-              lines={14}
               className="font-mono text-xs"
-              expandLabel={tc("expand")}
-              collapseLabel={tc("collapse")}
               required
             />
           </div>

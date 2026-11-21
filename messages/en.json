@@ -255,6 +255,13 @@
     "title": "Card",
     "expand": "Expand",
     "collapse": "Collapse",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "descriptionView": {
+      "sections": "Sections",
+      "full": "Full text"
+    },
+    "sectionIntro": "No heading",
     "phases": "Creator phases",
     "phaseState": {
       "ok": "done",

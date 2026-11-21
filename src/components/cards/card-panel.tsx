@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "./copy-button";
+import { DescriptionEditor } from "./description-editor";
 import { ExpandableTextarea } from "./expandable-textarea";
 import { SceneHeaderControls } from "./scene-header-controls";
 import { lintCard } from "@/lib/cards/draft";
@@ -219,16 +220,12 @@ export function CardPanel({
               ` · ${t("modelTokens", { count: draft.tokenEstimate })}`}
           </span>
         </div>
-        <ExpandableTextarea
+        <DescriptionEditor
           id={`${ids}-description`}
           value={draft.description}
           maxLength={CARD_LIMITS.description}
-          rows={14}
-          lines={14}
           className="font-mono text-xs"
-          expandLabel={t("expand")}
-          collapseLabel={t("collapse")}
-          onChange={(e) => onEdit("description", e.target.value)}
+          onChange={(value) => onEdit("description", value)}
         />
         {pendingNotice("description")}
       </div>
