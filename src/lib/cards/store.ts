@@ -265,12 +265,26 @@ export async function saveSessionToCard(
   sessionId: string,
   cardId: string,
   fields: StoredCardFields,
-): Promise<void> {
+  /** Obraz ze szkicu (undefined = bez zmiany). Zwraca poprzedni obraz, jeśli się zmienił. */
+  imageKey?: string | null,
+): Promise<string | null> {
   await updateCard(cardId, fields);
+  let previous: string | null = null;
+  if (imageKey) {
+    const current = await db.card.findUniqueOrThrow({
+      where: { id: cardId },
+      select: { imageKey: true },
+    });
+    if (current.imageKey !== imageKey) {
+      await db.card.update({ where: { id: cardId }, data: { imageKey } });
+      previous = current.imageKey;
+    }
+  }
   await db.creatorSession.update({
     where: { id: sessionId },
     data: { status: "FINISHED", cardId },
   });
+  return previous;
 }
 
 /**

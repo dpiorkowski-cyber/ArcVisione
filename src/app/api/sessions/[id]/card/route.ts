@@ -6,12 +6,14 @@ import {
   sourceCardFacts,
   cardVisibilitySchema,
   getEditableCard,
+  imageInUse,
   saveSessionCard,
   saveSessionToCard,
 } from "@/lib/cards/store";
 import { storedFieldsSchema } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError } from "@/lib/http/responses";
+import { imageStorage } from "@/lib/images/storage";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
 import { getViewer } from "@/lib/viewer";
@@ -79,7 +81,17 @@ export async function POST(
     if (editable?.isAuthor) {
       // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
       const imagePrompt = card.imagePrompt?.trim() ? card.imagePrompt : undefined;
-      await saveSessionToCard(session.id, editable.id, { ...card, imagePrompt });
+      // Obraz zmieniony w kreatorze (upload do szkicu) trafia do karty; stary jest usuwany,
+      // gdy nic go już nie używa.
+      const previous = await saveSessionToCard(
+        session.id,
+        editable.id,
+        { ...card, imagePrompt },
+        session.draft.imageKey,
+      );
+      if (previous && !(await imageInUse(previous, editable.id))) {
+        await imageStorage().delete(previous);
+      }
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }

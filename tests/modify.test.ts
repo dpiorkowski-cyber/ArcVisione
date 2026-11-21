@@ -201,6 +201,19 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(card.description).toMatch(/blunt/);
   });
 
+  it("własna karta: obraz zmieniony w kreatorze trafia do karty", async () => {
+    const { db } = await import("@/lib/db");
+    const card = (await createCard(userId, { imageKey: "a".repeat(32) })).id;
+    const res = await startSession({ mode: "modify", params: {}, sourceCardId: card });
+    const { id } = (await res.json()) as { id: string };
+    const { updateDraft } = await import("@/lib/sessions/store");
+    await updateDraft(id, (d) => ({ ...d, imageKey: "b".repeat(32) }));
+
+    expect((await saveCard(id)).status).toBe(200);
+    const saved = await db.card.findUniqueOrThrow({ where: { id: card } });
+    expect(saved.imageKey).toBe("b".repeat(32));
+  });
+
   it("cudza karta: zapis jako fork, źródło nietknięte", async () => {
     const res = await startSession({ mode: "modify", params: {}, sourceCardId: foreignCardId });
     const { id } = (await res.json()) as { id: string };
