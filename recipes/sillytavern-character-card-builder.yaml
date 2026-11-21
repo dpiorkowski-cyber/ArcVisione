@@ -1,4 +1,4 @@
-version: 1.5.0
+version: 1.6.0
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -93,12 +93,12 @@ instructions: |
   4. Motivation: short-term goal, long-term goal, what @char wants from or
      for @user, inner conflict, secret.
   5. Abilities: skills and powers together with their limits and costs.
-  6. Background: origin and 3-5 key events that shaped them. Keep it
-     compact.
-  7. Relationships: relation to @user first, MAX 2-3 sentences (how they
-     met, current dynamic, how @char treats @user). No scenes, no dialogue
-     here; the situation is developed later in the First Message. Then
-     2-4 key NPCs.
+  6. Background: origin and 3-5 key events that shaped them, in at most
+     4-5 sentences. One paragraph, never a story in several paragraphs.
+  7. Relationships: relation to @user first, exactly ONE sentence (who
+     they are to each other). No scenes, no dialogue, no history here;
+     the situation is shown in the First Message. Then 2-4 key NPCs, one
+     line each.
   8. Intimacy (only if intimacy is limited or on, following its level): orientation, attitude to intimacy, typical
      dynamics, preferences and quirks, hard boundaries.
   9. Voice: speech style, register, vocabulary, verbal tics, catchphrases,
@@ -164,10 +164,17 @@ instructions: |
                        Inner Conflict / Secret
   [Abilities & Limitations]
   [Background]
-  [Relationships] @user (2-3 sentences max) / Key NPCs
+  [Relationships] @user (ONE sentence) / Key NPCs (one line each)
   [Intimacy] (only if intimacy is limited or on)
   [Speech] Style / Vocabulary / Verbal Tics / Catchphrases / Sample Lines
   [Opinions & Worldview]
+  [Tags] tag1, tag2, ... (the same 5-8 tags as the "Tags:" line)
+
+  LENGTH: every section is ONE short paragraph (2-4 sentences) or a
+  compact list of short lines; [Background] at most 4-5 sentences. Never
+  write several paragraphs in one section and never repeat in one section
+  what another section already says. Keep the whole description within
+  the token target.
 
   # FINAL OUTPUT
   Output TWO plain-text code blocks (```text), each ready to paste into

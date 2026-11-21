@@ -1,4 +1,4 @@
-version: 1.4.0
+version: 1.5.0
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -81,12 +81,13 @@ instructions: |
   [Secret: one tag]
   [Abilities: skill (limit), skill (cost)]
   [Background: 2-4 key events]
-  [Relationship with @user: max 2 short sentences - how they know each other, how @char treats @user]
+  [Relationship with @user: ONE short sentence - who they are to each other]
   [NPCs: Name (role, attitude), max 3]
   [Intimacy: orientation, attitude, 2-4 preferences, hard limits]   (only if intimacy is limited or on)
   [Speech: register, rhythm, vocabulary, tics, 1-2 catchphrases]
   @char: "sample line showing voice, max 20 words"
   @char: "second sample line in a different mood, max 20 words"
+  [Tags] tag1, tag2, ... (the same 5-8 tags as the "Tags:" line)
 
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.

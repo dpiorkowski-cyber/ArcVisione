@@ -112,6 +112,16 @@ describe("splitSections / joinSections", () => {
     expect(patchSections(SMALL, "Some prose first\n[Personality: x]")).toBeUndefined();
   });
 
+  it("sekcja [Tags] zostaje w Description, linia Tags: idzie do pola tagów", () => {
+    const parsed = parseAssistantMessage(
+      "Description\n```text\n[Overview]\nA calm librarian.\n\n[Basic Info] Name: Ada\n\n" +
+        "[Tags] librarian, calm, books\n```\n\nFirst Message\n```text\nAda smiles.\n```\n\n" +
+        "Tags: librarian, calm, books",
+    );
+    expect(parsed.description).toContain("[Tags] librarian, calm, books");
+    expect(parsed.tags).toEqual(["librarian", "calm", "books"]);
+  });
+
   it("replaceSection zmienia tylko wskazaną sekcję", () => {
     const next = replaceSection(BIG, 1, "[Basic Info] Name: Mira; Age: 31");
     expect(next).toBe(BIG.replace("Age: 29", "Age: 31"));

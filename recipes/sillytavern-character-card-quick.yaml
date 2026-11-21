@@ -1,4 +1,4 @@
-version: 1.6.0
+version: 1.7.0
 title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -71,11 +71,13 @@ instructions: |
         phrases) over abstract adjectives. Give @char at least one real
         flaw and one inner contradiction. Abilities must have limits and
         costs. Keep the background compact. Keep the @user part of
-        Relationships to MAX 2 sentences (how they met, how @char treats
-        @user); no scenes there.
+        Relationships to exactly ONE sentence (who they are to each
+        other); no scenes or history there. End the description with the
+        [Tags] section.
      B. After "next": only the "First Message" block, following the FIRST
         MESSAGE RULES, built on that short relationship and @char's goals.
-     C. After "next": the "Tags:" line, then 3-5 short bullets with the
+     C. After "next": the "Tags:" line (exactly the tags from the [Tags]
+        section of the description), then 3-5 short bullets with the
         most important things you invented (so the user can veto them),
         then the "Image Prompt" block following the IMAGE PROMPT rules
         (use the answers to the IMAGE QUESTIONS or your own choices).
@@ -85,7 +87,10 @@ instructions: |
   Be concise. Quick mode cards are about a third shorter than full cards:
   Description 450-850 tokens, First Message 110-250 words. Do not pad
   sections; when the user says "you decide everything", choose and write
-  briefly instead of elaborating every option.
+  briefly instead of elaborating every option. Every Description section
+  is ONE short paragraph (2-4 sentences) or a compact list of short lines;
+  [Background] at most 4 sentences. Never several paragraphs in one
+  section, never repeat what another section already says.
 
   # COMMANDS
   The user may type these at any time:
@@ -159,10 +164,11 @@ instructions: |
                        Inner Conflict / Secret
   [Abilities & Limitations]
   [Background]
-  [Relationships] @user (2 sentences max) / Key NPCs
+  [Relationships] @user (ONE sentence) / Key NPCs (one line each)
   [Intimacy] (only if intimacy is limited or on)
   [Speech] Style / Vocabulary / Verbal Tics / Catchphrases / Sample Lines
   [Opinions & Worldview]
+  [Tags] tag1, tag2, ... (5-8 tags, the same as the "Tags:" line)
 
   # OUTPUT
   Each part of the card is one plain-text code block (```text), ready to
