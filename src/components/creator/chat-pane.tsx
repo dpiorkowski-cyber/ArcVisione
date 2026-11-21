@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { visualLines } from "@/components/cards/expandable-text";
 import { Button } from "@/components/ui/button";
+import { splitReply, type ReplyPart } from "@/lib/cards/reply-blocks";
 import { cn } from "@/lib/utils";
 import type { StoredMessage } from "@/lib/sessions/types";
 
@@ -21,6 +22,11 @@ interface Props {
   follow: boolean;
   /** Użytkownik sam przewinął w górę - wtedy przestajemy podążać za tekstem. */
   onUserScrollUp: () => void;
+  /**
+   * Modyfikator: bloki z odpowiedzi modelu trafiają od razu do karty, więc w czacie są
+   * pokazane jako krótka informacja (treść po rozwinięciu).
+   */
+  blocksAsChanges?: boolean;
 }
 
 const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
@@ -36,6 +42,7 @@ export function ChatPane({
   onUseAs,
   follow,
   onUserScrollUp,
+  blocksAsChanges = false,
 }: Props) {
   const t = useTranslations("Session");
   const endRef = useRef<HTMLDivElement>(null);
@@ -93,6 +100,7 @@ export function ChatPane({
           content={m.content}
           onUseAs={m.role === "assistant" ? onUseAs : undefined}
           collapsible={i < messages.length - RECENT_EXPANDED}
+          blocksAsChanges={blocksAsChanges && i > 0 && m.role === "assistant"}
         />
       ))}
       {draft && <Bubble role="assistant" label={t("assistant")} content={draft} />}
@@ -117,12 +125,87 @@ function Bubble({
   content,
   onUseAs,
   collapsible = false,
+  blocksAsChanges = false,
 }: {
   role: StoredMessage["role"];
   label: string;
   content: string;
   onUseAs?: (target: ManualTarget, text: string) => void;
   collapsible?: boolean;
+  blocksAsChanges?: boolean;
+}) {
+  const parts = blocksAsChanges ? splitReply(content) : null;
+  if (parts?.some((p) => p.kind === "block")) {
+    return <ChangesBubble label={label} parts={parts} collapsible={collapsible} />;
+  }
+  return (
+    <TextBubble
+      role={role}
+      label={label}
+      content={content}
+      onUseAs={onUseAs}
+      collapsible={collapsible}
+    />
+  );
+}
+
+/** Odpowiedź modyfikatora: proza jak zwykle, bloki jako „Wprowadzone do karty: …”. */
+function ChangesBubble({
+  label,
+  parts,
+  collapsible,
+}: {
+  label: string;
+  parts: ReplyPart[];
+  collapsible: boolean;
+}) {
+  const t = useTranslations("Session");
+  return (
+    <article className="flex max-w-[min(100%,48rem)] flex-col gap-2 self-start rounded-xl border bg-panel px-4 py-3">
+      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      {parts.map((part, i) =>
+        part.kind === "text" ? (
+          <p
+            key={i}
+            className={cn(
+              "text-sm leading-relaxed break-words whitespace-pre-wrap",
+              collapsible && "line-clamp-6",
+            )}
+          >
+            {part.text}
+          </p>
+        ) : (
+          <details
+            key={i}
+            className="rounded-lg border border-emerald-600/40 bg-emerald-500/10 px-3 py-2 text-sm"
+          >
+            <summary className="cursor-pointer">
+              {part.closed
+                ? t("changesApplied", { label: part.label || t("changesBlock") })
+                : t("changesCut", { label: part.label || t("changesBlock") })}
+            </summary>
+            <div className="mt-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+              {part.content}
+            </div>
+          </details>
+        ),
+      )}
+    </article>
+  );
+}
+
+function TextBubble({
+  role,
+  label,
+  content,
+  onUseAs,
+  collapsible,
+}: {
+  role: StoredMessage["role"];
+  label: string;
+  content: string;
+  onUseAs?: (target: ManualTarget, text: string) => void;
+  collapsible: boolean;
 }) {
   const t = useTranslations("Session");
   const contentRef = useRef<HTMLDivElement>(null);

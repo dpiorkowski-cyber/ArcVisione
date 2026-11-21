@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { extractName } from "@/lib/cards/parser";
+import { compactReply } from "@/lib/cards/reply-blocks";
 import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
 import { currentSceneVariant, type SceneVariant } from "@/lib/cards/scene-header";
 import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
@@ -284,6 +285,37 @@ export function systemPrompt(session: LoadedSession): string {
 
 export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
   return messages.map(({ role, content }) => ({ role, content }));
+}
+
+/**
+ * Rozmowa wysyłana do modelu. Modyfikator: pierwsza wiadomość renderowana od nowa z BIEŻĄCYM
+ * szkicem (karta po wszystkich wprowadzonych zmianach i ręcznych poprawkach), a bloki z
+ * dawnych odpowiedzi zastąpione notką - model nie widzi starych wersji pól, które myliły go
+ * przy kolejnych rundach zmian, a historia zajmuje dużo mniej okna kontekstu.
+ */
+export function toModelMessages(session: LoadedSession, messages: StoredMessage[]): ChatMessage[] {
+  const chat = toChatMessages(messages);
+  if (session.recipeKey !== "modifier" || chat[0]?.role !== "user") return chat;
+  const recipe = getRecipe("modifier");
+  const draft = session.draft;
+  const params = resolveParams(
+    recipe,
+    {
+      ...session.params,
+      card: draft.description || session.params.card,
+      first_message: draft.firstMessage,
+      tags: draft.tags.join(", "),
+      image_prompt: draft.imagePrompt,
+    },
+    { maxRating: session.rating },
+  );
+  return chat.map((m, i) =>
+    i === 0
+      ? { role: "user", content: renderTemplate(recipe.prompt, params) }
+      : m.role === "assistant"
+        ? { ...m, content: compactReply(m.content) }
+        : m,
+  );
 }
 
 export function sessionContext(

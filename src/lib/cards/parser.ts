@@ -1,3 +1,4 @@
+import { namedSectionCount, patchSections, sectionTitle } from "./description-sections";
 import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
 import { splitTagInput } from "./tags";
 
@@ -524,6 +525,39 @@ function applyEditBlocks(
 }
 
 /**
+ * Modyfikator (recipe >= 2.0): blok „Description sections” z samymi zmienionymi sekcjami
+ * (każda w całości) zmienia tylko te sekcje Description. Blok z etykietą „Description” albo
+ * bez etykiety też jest traktowany jako lista sekcji, gdy zaczyna się od nagłówka sekcji, a
+ * sekcji jest wyraźnie mniej niż w karcie (model pominął słowo „sections”). Zastosowane bloki
+ * są usuwane z listy bloków.
+ */
+function applySectionBlocks(
+  blocks: Block[],
+  description: string,
+  warnings: Set<ParseWarning>,
+): { description?: string; changed: string[] } {
+  let current = description;
+  const changed: string[] = [];
+  const currentCount = namedSectionCount(description);
+  for (const block of [...blocks]) {
+    if (block.kind === "imagePrompt" || block.kind === "continuation") continue;
+    if (block.labeled && block.kind === "firstMessage") continue;
+    const firstLine = block.content.split("\n").find((l) => l.trim()) ?? "";
+    if (sectionTitle(firstLine) === null) continue;
+    const explicit = /section|sekcj/i.test(block.label);
+    const count = namedSectionCount(block.content);
+    if (!explicit && !(currentCount > 0 && count < currentCount * 0.6)) continue;
+    const patched = patchSections(current, block.content);
+    if (!patched) continue;
+    current = patched.text;
+    changed.push(...patched.changed);
+    if (!block.closed) warnings.add("truncated");
+    blocks.splice(blocks.indexOf(block), 1);
+  }
+  return changed.length ? { description: current, changed } : { changed };
+}
+
+/**
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
  */
@@ -537,6 +571,14 @@ export function parseAssistantMessage(
   const { blocks, outside } = extractBlocks(content);
   // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
   const edited = applyEditBlocks(blocks, options.currentCard, warnings);
+  if (options.currentCard) {
+    const sections = applySectionBlocks(
+      blocks,
+      edited.description ?? options.currentCard.description,
+      warnings,
+    );
+    if (sections.description !== undefined) edited.description = sections.description;
+  }
   const hadEdits = edited.description !== undefined || edited.firstMessage !== undefined;
   if (options.currentCard) matchBlocksToCard(blocks, options.currentCard);
 

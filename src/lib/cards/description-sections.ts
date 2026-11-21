@@ -50,6 +50,60 @@ export function hasSections(description: string): boolean {
   return splitSections(description).filter((s) => s.title !== null).length >= 2;
 }
 
+/** Klucz do porównania nagłówków („[Personality: ...]” i „[Personality]” to ta sama sekcja). */
+function sectionKey(title: string): string {
+  return title.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export function namedSectionCount(text: string): number {
+  return splitSections(text).filter((s) => s.title !== null).length;
+}
+
+const DELETE_MARK = /^\(?\s*(?:delete|deleted|usuń|usun|remove)\s*\)?\.?$/i;
+
+/**
+ * Modyfikator (recipe >= 2.0): blok z samymi zmienionymi sekcjami. Każda sekcja z `patch`
+ * zastępuje sekcję o tym samym nagłówku, nowa trafia na koniec, a sekcja z treścią „(delete)”
+ * jest usuwana. Zwraca undefined, gdy `patch` nie jest listą sekcji (tekst przed pierwszym
+ * nagłówkiem).
+ */
+export function patchSections(
+  description: string,
+  patch: string,
+): { text: string; changed: string[] } | undefined {
+  const parts = splitSections(patch.trim());
+  if (parts[0]?.title === null) {
+    if (parts[0].text.trim()) return undefined;
+    parts.shift();
+  }
+  if (parts.length === 0) return undefined;
+
+  let sections = description.trim() ? splitSections(description) : [];
+  // Odstęp między sekcjami jak w karcie (Big: pusta linia, Small: bez).
+  const typicalGap = sections.find((s) => s.title !== null)?.gap ?? 1;
+  const changed: string[] = [];
+  for (const part of parts) {
+    const title = part.title!;
+    const body = part.text.split("\n").slice(1).join("\n").trim();
+    const index = sections.findIndex(
+      (s) => s.title !== null && sectionKey(s.title) === sectionKey(title),
+    );
+    changed.push(title);
+    if (DELETE_MARK.test(body)) {
+      if (index >= 0) sections = sections.filter((_, i) => i !== index);
+      continue;
+    }
+    if (index >= 0) {
+      sections[index] = { ...sections[index]!, text: part.text };
+    } else {
+      const last = sections.at(-1);
+      if (last) sections[sections.length - 1] = { ...last, gap: Math.max(last.gap, typicalGap) };
+      sections.push({ title, text: part.text, gap: 0 });
+    }
+  }
+  return { text: joinSections(sections), changed };
+}
+
 /** Podmienia tekst sekcji o indeksie `index` i zwraca cały Description. */
 export function replaceSection(description: string, index: number, text: string): string {
   const sections = splitSections(description);

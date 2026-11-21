@@ -102,7 +102,8 @@ async function reply(id: string, ...turns: number[]) {
     ];
   }
   await saveMessages(id, messages);
-  await updateDraft(id, (d) => applyNewMessages(d, messages));
+  // Jak kreator w trybie modyfikatora (`matchDraft`).
+  await updateDraft(id, (d) => applyNewMessages(d, messages, { matchDraft: true }));
   return (await loadSession(id, owner))!;
 }
 
@@ -135,6 +136,9 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(recipe.parameters.map((p) => p.key)).toEqual([
       "card",
       "first_message",
+      "tags",
+      "image_prompt",
+      "request",
       "chat_language",
       "card_language",
       "nsfw",
@@ -142,8 +146,46 @@ describe("Zmodyfikuj kartę z AI", () => {
     ]);
     expect(recipe.instructions).toContain("NEVER output code blocks");
     expect(recipe.instructions).toContain("never an unchanged field");
-    expect(recipe.instructions).toContain("FIND:");
-    expect(recipe.activities).toContain("apply the changes");
+    expect(recipe.instructions).toContain('"Description sections"');
+    expect(recipe.instructions).toContain("Never put the image");
+    expect(recipe.activities).toEqual(expect.arrayContaining(["apply the changes", "continue"]));
+  });
+
+  it("prośba z formularza trafia do pierwszej wiadomości", async () => {
+    const res = await startSession({
+      mode: "modify",
+      params: { request: "make her braver" },
+      sourceCardId: ownCardId,
+    });
+    const { id } = (await res.json()) as { id: string };
+    const { loadSession } = await import("@/lib/sessions/store");
+    const first = (await loadSession(id, owner))!.messages[0]!.content;
+    expect(first).toContain("What the user wants to change: make her braver");
+    expect(first).toContain("Image Prompt:\nink-stained archivist, round glasses");
+  });
+
+  it("kolejne rundy: model dostaje bieżący szkic, stare bloki skompaktowane", async () => {
+    const res = await startSession({ mode: "modify", params: {}, sourceCardId: ownCardId });
+    const { id } = (await res.json()) as { id: string };
+    const session = await reply(id, 1, 2, 3);
+    const { toModelMessages } = await import("@/lib/sessions/store");
+    const sent = toModelMessages(session, session.messages);
+    expect(sent[0]!.content).toContain("[Personality: meticulous, curious, blunt]");
+    expect(sent[0]!.content).not.toContain("conflict-averse");
+    expect(sent[0]!.content).toContain("Tags: archivist, blunt");
+    const applied = sent.at(-2)!.content;
+    expect(applied).not.toContain("```");
+    expect(applied).toContain("[Description sections: applied to the card");
+    expect(applied).toContain("Anything else to change?");
+  });
+
+  it("Image Prompt trafia do pola promptu, nie do Description", async () => {
+    const res = await startSession({ mode: "modify", params: {}, sourceCardId: ownCardId });
+    const { id } = (await res.json()) as { id: string };
+    const before = (await reply(id, 1, 2, 3)).draft.description;
+    const after = await reply(id, 4);
+    expect(after.draft.imagePrompt).toMatch(/^adult woman archive restorer/);
+    expect(after.draft.description).toBe(before);
   });
 
   it("start z własnej karty: cała karta w szkicu i w pierwszej wiadomości do modelu", async () => {
@@ -177,8 +219,13 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(proposed.draft.firstMessage).toBe(FIRST_MESSAGE);
 
     const applied = await reply(id, 3);
-    expect(applied.draft.description).toMatch(/\[Personality: meticulous, curious, blunt\]/);
+    // Tylko zmienione sekcje: [Basic Info] zostaje, Personality podmienione, Flaws dopisane.
+    expect(applied.draft.description).toBe(
+      "[Basic Info] Name: Mira Solenne; Age: 29\n[Personality: meticulous, curious, blunt]\n" +
+        "[Flaws: picks arguments with superiors, overworks]",
+    );
     expect(applied.draft.firstMessage).toMatch(/^Rain drums on the skylight/);
+    expect(applied.draft.tags).toContain("blunt");
     expect(applied.draft.name).toBe("Mira Solenne");
   });
 

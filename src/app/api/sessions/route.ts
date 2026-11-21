@@ -22,6 +22,8 @@ const bodySchema = z.object({
     card: z.string().trim().max(30000).optional(),
     /** Modyfikator: First Message karty (idzie do modelu razem z Description). */
     first_message: z.string().trim().max(CARD_LIMITS.firstMessage).optional(),
+    /** Modyfikator: co zmienić (opcjonalnie; bez tego model najpierw pyta). */
+    request: z.string().trim().max(4000).optional(),
     chat_language: recipeLanguageSchema.optional(),
     card_language: recipeLanguageSchema.optional(),
     nsfw: intimacyLevelSchema.optional(),
@@ -54,7 +56,11 @@ export async function POST(request: Request): Promise<Response> {
   const params = { ...parsed.data.params };
   // First Message do modelu tylko w modyfikatorze (renderer i tak podstawia wyłącznie
   // parametry zadeklarowane w recipe).
-  if (mode !== "modify") delete params.first_message;
+  const extra: Record<string, string | undefined> = {};
+  if (mode !== "modify") {
+    delete params.first_message;
+    delete params.request;
+  }
 
   // Karta źródłowa tylko przez visibility.ts: gość / bez 18+ nie wybierze karty NSFW,
   // nikt nie wybierze cudzej prywatnej. Niewidoczna = 404.
@@ -79,6 +85,11 @@ export async function POST(request: Request): Promise<Response> {
     // Modyfikator dostaje całą kartę (Description i First Message).
     params.card = card.description.slice(0, 30000);
     params.first_message = mode === "modify" ? card.firstMessage : undefined;
+    if (mode === "modify") {
+      // Modyfikator widzi całą kartę: także tagi i prompt obrazu.
+      extra.tags = card.tags.join(", ") || undefined;
+      extra.image_prompt = card.imagePrompt ?? undefined;
+    }
   }
 
   // Parametr z requirement: user_prompt (koncept albo karta) musi być wypełniony.
@@ -116,7 +127,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!allowed) return apiError("rate_limited", 429);
   }
 
-  const id = await createSession(owner, mode, params, source, {
+  const id = await createSession(owner, mode, { ...params, ...extra }, source, {
     firstMessage: mode === "compress" ? parsed.data.firstMessage : undefined,
     sceneVariant: parsed.data.sceneVariant,
     providerRef,

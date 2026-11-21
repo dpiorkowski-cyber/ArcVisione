@@ -136,6 +136,8 @@ export function CreatorScreen({
     if (!content || busy) return;
     setInput("");
     setFollow(true);
+    // Modyfikator: model dostaje bieżący szkic z serwera, więc niezapisane zmiany najpierw.
+    await card.flush();
     const result = await send(content);
     if (!result?.ok && result?.rejected) setInput(content);
   }
@@ -228,6 +230,7 @@ export function CreatorScreen({
                 : t("concept")
             }
             onUseAs={moveToCard}
+            blocksAsChanges={session.mode === "modify"}
             follow={follow}
             onUserScrollUp={stopFollowing}
           />

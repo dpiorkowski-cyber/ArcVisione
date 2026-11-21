@@ -132,6 +132,11 @@
       "label": "First Message (opcjonalnie)",
       "hint": "Trafia do modelu razem z Description; zmieniany tylko, gdy wymaga tego zmiana."
     },
+    "modifyRequest": {
+      "label": "Co chcesz zmienić? (opcjonalnie)",
+      "placeholder": "Np. niech będzie odważniejsza, zmień jej sekret, dodaj prompt obrazu…",
+      "hint": "Z tym opisem model od razu proponuje zmiany. Bez niego najpierw zapyta, co zmienić."
+    },
     "sceneHeader": {
       "label": "Znacznik sceny",
       "style": "Styl znacznika",
@@ -177,6 +182,9 @@
     "expandMessage": "Pokaż całość",
     "collapseMessage": "Zwiń",
     "scrollTop": "Na górę",
+    "changesApplied": "✓ Wprowadzone do karty: {label} (kliknij, żeby zobaczyć)",
+    "changesCut": "Ucięte – kliknij „Dokończ uciętą odpowiedź”: {label}",
+    "changesBlock": "zmiany",
     "interrupted": "przerwano",
     "stop": "Stop",
     "stopping": "Zatrzymywanie…",

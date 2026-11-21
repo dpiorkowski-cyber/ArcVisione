@@ -12,7 +12,7 @@ import {
   saveMessages,
   sessionContext,
   systemPrompt,
-  toChatMessages,
+  toModelMessages,
 } from "@/lib/sessions/store";
 import type { StoredMessage, StreamErrorCode, StreamEvent } from "@/lib/sessions/types";
 
@@ -101,7 +101,7 @@ export async function POST(
           provider,
           recipeKey: session.recipeKey,
           system,
-          messages: toChatMessages(messages),
+          messages: toModelMessages(session, messages),
           signal,
           onEvent: (event) => {
             if (event.type === "token") partial += event.text;

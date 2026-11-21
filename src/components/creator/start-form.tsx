@@ -155,6 +155,8 @@ export function StartForm({
   const compress = mode === "compress";
   const modify = mode === "modify";
   const [firstMessage, setFirstMessage] = useState("");
+  // Modyfikator: co zmienić - model od razu proponuje zmiany zamiast najpierw pytać.
+  const [request, setRequest] = useState("");
   const [importing, setImporting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
@@ -175,6 +177,7 @@ export function StartForm({
           params: {
             ...(source ? {} : { [promptKey]: prompt }),
             ...(modify && !source && firstMessage.trim() ? { first_message: firstMessage } : {}),
+            ...(modify && request.trim() ? { request } : {}),
             chat_language: chatLanguage,
             card_language: cardLanguage,
             ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
@@ -210,6 +213,7 @@ export function StartForm({
       setPending(false);
       setPrompt("");
       setFirstMessage("");
+      setRequest("");
       setImportedImage(null);
       router.push(`/create/session/${id}`);
     } catch {
@@ -346,6 +350,21 @@ export function StartForm({
           <p className="text-xs text-muted-foreground">
             {t(modify ? "modifyFirstMessage.hint" : "compressFirstMessage.hint")}
           </p>
+        </div>
+      )}
+
+      {modify && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-request`}>{t("modifyRequest.label")}</Label>
+          <Textarea
+            id={`${ids}-request`}
+            value={request}
+            onChange={(e) => setRequest(e.target.value)}
+            placeholder={t("modifyRequest.placeholder")}
+            rows={4}
+            maxLength={4000}
+          />
+          <p className="text-xs text-muted-foreground">{t("modifyRequest.hint")}</p>
         </div>
       )}
 

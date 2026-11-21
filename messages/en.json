@@ -132,6 +132,11 @@
       "label": "First Message (optional)",
       "hint": "Sent to the model together with the Description; changed only when the change requires it."
     },
+    "modifyRequest": {
+      "label": "What do you want to change? (optional)",
+      "placeholder": "E.g. make her bolder, change her secret, add an image prompt…",
+      "hint": "With this, the model proposes changes right away. Without it, the model first asks what to change."
+    },
     "sceneHeader": {
       "label": "Scene header",
       "style": "Header style",
@@ -177,6 +182,9 @@
     "expandMessage": "Show all",
     "collapseMessage": "Collapse",
     "scrollTop": "Back to top",
+    "changesApplied": "✓ Applied to the card: {label} (click to view)",
+    "changesCut": "Cut off – click “Finish cut-off reply”: {label}",
+    "changesBlock": "changes",
     "interrupted": "interrupted",
     "stop": "Stop",
     "stopping": "Stopping…",

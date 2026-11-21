@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   hasSections,
   joinSections,
+  patchSections,
   replaceSection,
   splitSections,
 } from "@/lib/cards/description-sections";
@@ -91,6 +92,24 @@ describe("splitSections / joinSections", () => {
     expect(hasSections(BIG)).toBe(true);
     expect(hasSections("Just a paragraph.\nAnother one.")).toBe(false);
     expect(hasSections("[Overview]\nOnly one.")).toBe(false);
+  });
+
+  it("patchSections: podmiana po nagłówku, nowa sekcja na końcu, (delete)", () => {
+    const patched = patchSections(
+      BIG,
+      "[Basic Info] Name: Mira; Age: 31\n\n[Secret]\nShe steals books.\n\n[Relationships]\n(delete)",
+    )!;
+    expect(patched.changed).toEqual(["Basic Info", "Secret", "Relationships"]);
+    expect(patched.text).toContain("[Basic Info] Name: Mira; Age: 31\n\n[Likes]");
+    expect(patched.text).not.toContain("[Relationships]");
+    expect(patched.text.trimEnd().endsWith("[Secret]\nShe steals books.")).toBe(true);
+    expect(patched.text).toContain("Likes: tea. Dislikes: noise.\n\n[Secret]");
+  });
+
+  it("patchSections: Small Card bez pustych linii, „[X: ...]” = ta sama sekcja co „[X]”", () => {
+    const patched = patchSections(SMALL, "[Personality: gruff, loyal, reckless]")!;
+    expect(patched.text).toBe(SMALL.replace("gruff, loyal]", "gruff, loyal, reckless]"));
+    expect(patchSections(SMALL, "Some prose first\n[Personality: x]")).toBeUndefined();
   });
 
   it("replaceSection zmienia tylko wskazaną sekcję", () => {
