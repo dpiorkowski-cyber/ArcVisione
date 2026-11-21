@@ -8,7 +8,7 @@ const COLLAPSED_LINES = 10;
 /** Przybliżona liczba znaków w wierszu okienka (do oceny, czy tekst ma więcej niż 10 linii). */
 const CHARS_PER_LINE = 90;
 
-function visualLines(text: string): number {
+export function visualLines(text: string): number {
   return text
     .split("\n")
     .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / CHARS_PER_LINE)), 0);

@@ -173,7 +173,10 @@
     "generating": "The model is writing…",
     "queue": "In queue: position {position}",
     "truncated": "The reply was cut off by the length limit (max_tokens). Click “Finish cut-off reply” (or write “continue”) to let the model finish.",
-    "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it.",
+    "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it, “Undo and edit” lets you change your message.",
+    "expandMessage": "Show all",
+    "collapseMessage": "Collapse",
+    "scrollTop": "Back to top",
     "interrupted": "interrupted",
     "stop": "Stop",
     "stopping": "Stopping…",
@@ -250,6 +253,8 @@
   },
   "Card": {
     "title": "Card",
+    "expand": "Expand",
+    "collapse": "Collapse",
     "phases": "Creator phases",
     "phaseState": {
       "ok": "done",

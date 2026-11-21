@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ExpandableTextarea } from "@/components/cards/expandable-textarea";
+import { ScrollTopButton } from "@/components/layout/scroll-top-button";
 import { useRouter } from "@/i18n/navigation";
 import {
   artStyleSchema,
@@ -81,6 +83,7 @@ interface Props {
 
 export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const t = useTranslations("ManualCard");
+  const tc = useTranslations("Card");
   const c = useTranslations("Categories");
   const locale = useLocale();
   const router = useRouter();
@@ -396,25 +399,30 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>Description</Label>
-            <Textarea
+            <ExpandableTextarea
               id={`${ids}-description`}
               value={description}
               maxLength={CARD_LIMITS.description}
               onChange={(e) => setDescription(e.target.value)}
               rows={12}
+              lines={14}
               className="font-mono text-xs"
+              expandLabel={tc("expand")}
+              collapseLabel={tc("collapse")}
               required
             />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-first`}>First Message</Label>
-            <Textarea
+            <ExpandableTextarea
               id={`${ids}-first`}
               value={firstMessage}
               maxLength={CARD_LIMITS.firstMessage}
               onChange={(e) => setFirstMessage(e.target.value)}
               rows={8}
               className="font-mono text-xs"
+              expandLabel={tc("expand")}
+              collapseLabel={tc("collapse")}
             />
             <SceneHeaderControls
               firstMessage={firstMessage}
@@ -436,6 +444,8 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
         </div>
       </div>
+      {/* Zapis jest na górze formularza: przy długich polach szybki powrót. */}
+      <ScrollTopButton className="self-start" />
     </form>
   );
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollTopButton } from "@/components/layout/scroll-top-button";
 import { Link } from "@/i18n/navigation";
 import type { SessionView } from "@/lib/sessions/types";
 import { cn } from "@/lib/utils";
@@ -277,13 +278,16 @@ export function CreatorScreen({
           </div>
 
           <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
-            <ActionBar
-              activities={session.activities.filter((a) => !flowActivities.includes(a))}
-              withBackCommand={session.mode === "full"}
-              disabled={busy || awaitingReply}
-              onSend={(command) => void submit(command)}
-              onPrefill={prefill}
-            />
+            <div className="flex items-start justify-between gap-2">
+              <ActionBar
+                activities={session.activities.filter((a) => !flowActivities.includes(a))}
+                withBackCommand={session.mode === "full"}
+                disabled={busy || awaitingReply}
+                onSend={(command) => void submit(command)}
+                onPrefill={prefill}
+              />
+              <ScrollTopButton className="shrink-0" onScrollTop={stopFollowing} />
+            </div>
             <form
               className="flex flex-col gap-2 sm:flex-row sm:items-end"
               onSubmit={(e) => {
@@ -345,6 +349,7 @@ export function CreatorScreen({
         </div>
 
         <aside
+          data-scroll-root
           className={cn(
             "min-w-0 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1",
             tab === "card" ? "block" : "hidden",
@@ -365,6 +370,7 @@ export function CreatorScreen({
               void submit(command);
             }}
           />
+          <ScrollTopButton className="mt-2" onScrollTop={stopFollowing} />
         </aside>
       </div>
     </div>

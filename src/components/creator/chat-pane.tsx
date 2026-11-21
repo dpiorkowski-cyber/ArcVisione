@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { visualLines } from "@/components/cards/expandable-text";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { StoredMessage } from "@/lib/sessions/types";
@@ -23,6 +24,9 @@ interface Props {
 }
 
 const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
+/** Ostatnie wiadomości zawsze rozwinięte; starsze długie są zwinięte do kilku linii. */
+const RECENT_EXPANDED = 2;
+const COLLAPSED_LINES = 6;
 
 // Treść wiadomości zawsze jako zwykły tekst (bez interpretacji HTML/markdown).
 export function ChatPane({
@@ -88,6 +92,7 @@ export function ChatPane({
           }
           content={m.content}
           onUseAs={m.role === "assistant" ? onUseAs : undefined}
+          collapsible={i < messages.length - RECENT_EXPANDED}
         />
       ))}
       {draft && <Bubble role="assistant" label={t("assistant")} content={draft} />}
@@ -111,14 +116,19 @@ function Bubble({
   label,
   content,
   onUseAs,
+  collapsible = false,
 }: {
   role: StoredMessage["role"];
   label: string;
   content: string;
   onUseAs?: (target: ManualTarget, text: string) => void;
+  collapsible?: boolean;
 }) {
   const t = useTranslations("Session");
   const contentRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const canCollapse = collapsible && visualLines(content) > COLLAPSED_LINES + 2;
+  const collapsed = canCollapse && !expanded;
 
   function pick(target: ManualTarget) {
     const selection = window.getSelection();
@@ -137,9 +147,26 @@ function Bubble({
       )}
     >
       <h3 className="mb-1 text-xs font-medium text-muted-foreground">{label}</h3>
-      <div ref={contentRef} className="text-sm leading-relaxed break-words whitespace-pre-wrap">
+      <div
+        ref={contentRef}
+        className={cn(
+          "text-sm leading-relaxed break-words whitespace-pre-wrap",
+          collapsed && "line-clamp-6",
+        )}
+      >
         {content}
       </div>
+      {canCollapse && (
+        <Button
+          size="xs"
+          variant="ghost"
+          className="mt-1"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          {expanded ? t("collapseMessage") : t("expandMessage")}
+        </Button>
+      )}
       {onUseAs && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2">
           <span className="text-xs text-muted-foreground">{t("useAs")}</span>
