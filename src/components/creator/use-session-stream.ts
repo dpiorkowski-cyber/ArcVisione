@@ -160,6 +160,35 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     }
   }, [sessionId]);
 
+  /**
+   * „Cofnij i popraw”: usuwa ostatnią wiadomość użytkownika bez odpowiedzi (albo z odpowiedzią
+   * przerwaną) i zwraca jej treść do ponownej edycji. null = nie udało się.
+   */
+  const undo = useCallback(async (): Promise<string | null> => {
+    if (abortRef.current) return null;
+    setError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/undo`, { method: "POST" });
+      if (!res.ok) {
+        setError(HTTP_ERRORS[res.status] ?? "internal");
+        return null;
+      }
+      const body = (await res.json()) as {
+        content: string;
+        messages: StoredMessage[];
+        context: ContextUsageView;
+      };
+      setMessages(body.messages);
+      setContext(body.context);
+      setStopped(false);
+      setTruncated(false);
+      return body.content;
+    } catch {
+      setError("network");
+      return null;
+    }
+  }, [sessionId]);
+
   return {
     messages,
     context,
@@ -172,5 +201,6 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     stopping,
     send,
     stop,
+    undo,
   };
 }

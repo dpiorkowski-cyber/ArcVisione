@@ -49,6 +49,7 @@ export function CreatorScreen({
     stopping,
     send,
     stop,
+    undo,
   } = useSessionStream({
     sessionId: session.id,
     initialMessages: session.messages,
@@ -102,6 +103,25 @@ export function CreatorScreen({
   const [provider, setProvider] = useState(session.provider);
   const busy = phase.kind !== "idle";
   const awaitingReply = messages.at(-1)?.role === "user";
+  // Ostatnią wiadomość użytkownika (nie pierwszą) da się cofnąć, gdy model nie odpowiedział
+  // albo odpowiedź została przerwana.
+  const lastMessage = messages.at(-1);
+  const undoable =
+    !busy &&
+    messages.length > 1 &&
+    (awaitingReply ||
+      (lastMessage?.role === "assistant" &&
+        lastMessage.interrupted === true &&
+        messages.at(-2)?.role === "user" &&
+        messages.length > 2));
+
+  async function undoLast() {
+    const content = await undo();
+    if (content === null) return;
+    // Tekst już wpisany w pole nie ginie.
+    setInput((prev) => (prev.trim() ? `${content}\n\n${prev}` : content));
+    inputRef.current?.focus();
+  }
 
   // Start sesji (i wznowienie po odświeżeniu): brak odpowiedzi na ostatnią wiadomość.
   useEffect(() => {
@@ -223,6 +243,16 @@ export function CreatorScreen({
             {!busy && awaitingReply && (error || stopped) && (
               <Button size="sm" variant="secondary" onClick={() => void send()}>
                 {t("retry")}
+              </Button>
+            )}
+            {undoable && (
+              <Button
+                size="sm"
+                variant="outline"
+                title={t("undoHint")}
+                onClick={() => void undoLast()}
+              >
+                {t("undo")}
               </Button>
             )}
             {!busy && error && SWITCH_ERRORS.has(error) && (

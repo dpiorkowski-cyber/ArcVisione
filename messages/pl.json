@@ -166,6 +166,8 @@
     "inputPlaceholder": "Napisz odpowiedź… (Ctrl+Enter wysyła)",
     "send": "Wyślij",
     "retry": "Spróbuj ponownie",
+    "undo": "Cofnij i popraw",
+    "undoHint": "Usuwa Twoją ostatnią wiadomość (i przerwaną odpowiedź) i wstawia ją z powrotem do pola odpowiedzi",
     "waiting": "Czekam na model…",
     "thinking": "Model myśli…",
     "generating": "Model pisze…",

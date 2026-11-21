@@ -35,6 +35,8 @@ const schema = z
     LOCAL_LLM_CONCURRENCY: z.coerce.number().int().positive().default(1),
     LOCAL_LLM_MAX_TOKENS: z.coerce.number().int().positive().default(2048),
     LOCAL_LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
+    // Czas do pierwszego tokenu (ładowanie modelu + przetwarzanie długiego promptu).
+    LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().int().positive().default(600000),
     LOCAL_LLM_THINKING: z.enum(["on", "off"]).default("off"),
 
     // Providerzy publiczni (Faza 5): limit odpowiedzi, timeout bezczynności, domyślne okno

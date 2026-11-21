@@ -21,6 +21,8 @@ export type ApiErrorCode =
   | "key_unreadable"
   | "busy"
   | "nothing_to_answer"
+  /** „Cofnij i popraw”: brak wiadomości użytkownika bez odpowiedzi. */
+  | "nothing_to_undo"
   | "internal";
 
 export function apiError(code: ApiErrorCode, status: number): Response {

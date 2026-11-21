@@ -56,16 +56,31 @@ export function localQueue(): AsyncQueue {
   return globalForQueue.localLlmQueue;
 }
 
-/** Przerywa, gdy przez `ms` nie przyszedł żaden token (rozumowanie albo tekst). */
-function idleTimer(ms: number) {
+/**
+ * Przerywa, gdy przez `ms` nie przyszedł żaden token (rozumowanie albo tekst). Do pierwszego
+ * tokenu obowiązuje osobny, dłuższy limit `firstMs` (ładowanie modelu, przetwarzanie długiego
+ * promptu - np. „continue” w Big Card przy prawie pełnym oknie kontekstu).
+ */
+export function idleTimer(ms: number, firstMs = ms) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const reset = () => {
+  const started = Date.now();
+  let firstTokenMs: number | null = null;
+  const arm = (limit: number) => {
     clearTimeout(timer);
-    timer = setTimeout(() => controller.abort(new Error("idle timeout")), ms);
+    timer = setTimeout(() => controller.abort(new Error("idle timeout")), limit);
   };
-  reset();
-  return { signal: controller.signal, reset, clear: () => clearTimeout(timer) };
+  arm(firstMs);
+  return {
+    signal: controller.signal,
+    reset: () => {
+      firstTokenMs ??= Date.now() - started;
+      arm(ms);
+    },
+    clear: () => clearTimeout(timer),
+    /** Czas do pierwszego tokenu (null = nie przyszedł). */
+    firstTokenMs: () => firstTokenMs,
+  };
 }
 
 /**
@@ -89,9 +104,23 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
       })
     : () => {};
 
-  const idle = idleTimer(local ? config.LOCAL_LLM_TIMEOUT_MS : config.PUBLIC_LLM_TIMEOUT_MS);
+  const idle = local
+    ? idleTimer(config.LOCAL_LLM_TIMEOUT_MS, config.LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS)
+    : idleTimer(config.PUBLIC_LLM_TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, idle.signal]) : idle.signal;
   const timedOut = () => idle.signal.aborted && !signal?.aborted;
+  // Diagnostyka timeoutów (bez treści rozmowy): czy model w ogóle zaczął odpowiadać
+  // i jak duży był prompt.
+  const timeoutError = () => {
+    const first = idle.firstTokenMs();
+    const chars = system.length + messages.reduce((sum, m) => sum + m.content.length, 0);
+    console.error(
+      `[llm] timeout (${provider.kind}): ${
+        first === null ? "brak pierwszego tokenu" : `pierwszy token po ${first} ms`
+      }, prompt ~${Math.round(chars / 4)} tokenów, ${messages.length} wiadomości`,
+    );
+    return new GatewayError("Brak tokenów w limicie czasu", "timeout");
+  };
 
   try {
     onEvent({ type: "start" });
@@ -138,18 +167,16 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
           break;
         case "error":
           if (signal?.aborted) throw signal.reason;
-          if (timedOut()) throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
+          if (timedOut()) throw timeoutError();
           throw providerError(redact(describe(part.error)), provider.kind);
       }
     }
     if (signal?.aborted) throw signal.reason;
-    if (timedOut()) throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
+    if (timedOut()) throw timeoutError();
     if (!text.trim()) throw new GatewayError("Model zwrócił pustą odpowiedź", "empty");
     return { text, truncated };
   } catch (error) {
-    if (timedOut() && !(error instanceof GatewayError)) {
-      throw new GatewayError("Brak tokenów w limicie czasu", "timeout");
-    }
+    if (timedOut() && !(error instanceof GatewayError)) throw timeoutError();
     // Błąd SDK providera publicznego (może nieść szczegóły żądania): tylko zredagowany opis.
     if (!local && !(error instanceof GatewayError) && !signal?.aborted) {
       throw providerError(redact(describe(error)), provider.kind);

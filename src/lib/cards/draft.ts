@@ -53,12 +53,15 @@ export function applyNewMessages(
   messages: readonly { role: "user" | "assistant"; content: string }[],
   options: ParseOptions = {},
 ): CardDraft {
-  let next = draft;
+  // Rozmowa krótsza niż przetworzona („Cofnij i popraw” usunął przerwaną odpowiedź):
+  // nowe odpowiedzi na tych samych pozycjach muszą zostać przetworzone.
+  const parsedThrough = Math.min(draft.parsedThrough, messages.length - 1);
+  let next = parsedThrough === draft.parsedThrough ? draft : { ...draft, parsedThrough };
   let previousAssistant: string | undefined;
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
     if (m.role !== "assistant") continue;
-    if (i > draft.parsedThrough) {
+    if (i > parsedThrough) {
       const parsed = parseAssistantMessage(
         m.content,
         previousAssistant,
@@ -74,7 +77,7 @@ export function applyNewMessages(
     }
     previousAssistant = m.content;
   }
-  return { ...next, parsedThrough: Math.max(draft.parsedThrough, messages.length - 1) };
+  return { ...next, parsedThrough: Math.max(parsedThrough, messages.length - 1) };
 }
 
 export function editField<F extends EditableField>(

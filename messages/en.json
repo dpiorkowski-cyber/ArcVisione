@@ -166,6 +166,8 @@
     "inputPlaceholder": "Write a reply… (Ctrl+Enter sends)",
     "send": "Send",
     "retry": "Try again",
+    "undo": "Undo and edit",
+    "undoHint": "Removes your last message (and the interrupted reply) and puts it back in the reply field",
     "waiting": "Waiting for the model…",
     "thinking": "The model is thinking…",
     "generating": "The model is writing…",
