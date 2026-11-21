@@ -470,6 +470,53 @@
       "generic": "Something went wrong. Please try again."
     }
   },
+  "Admin": {
+    "nav": "Admin panel",
+    "tabs": {
+      "users": "User accounts",
+      "recipes": "Recipes and prompts",
+      "model": "AI model"
+    }
+  },
+  "AdminRecipes": {
+    "title": "Recipes and prompts",
+    "subtitle": "Instructions and prompts of the creators. The file in recipes/ stays the base version; changes are stored in the database and apply from the next model reply.",
+    "recipe": "Recipe",
+    "yaml": "Recipe content (YAML)",
+    "overridden": "Changed in the panel",
+    "fromFile": "From file",
+    "versions": "Version: {current} (file: {file})",
+    "hint": "Required fields: version, title, description, instructions, prompt; every parameter from the file must stay. Bump the version when you change it. The '{{char}}' and '{{user}}' macros stay as they are.",
+    "save": "Save",
+    "saved": "Saved.",
+    "reset": "Restore from file",
+    "resetConfirm": "Remove the panel changes and go back to the file version?",
+    "resetDone": "The file version was restored.",
+    "export": "Export YAML",
+    "exportAll": "Export all",
+    "discardConfirm": "Unsaved changes will be lost. Continue?",
+    "error": "Not saved: the recipe is invalid."
+  },
+  "AdminModel": {
+    "title": "AI model",
+    "subtitle": "Model settings that override the values from the .env file. They apply from the next model reply, without restarting the server. The model server address (Lemonade) can only be changed in .env.",
+    "fromEnv": "from .env: {value}",
+    "hint": "Empty field = value from .env. Times in milliseconds.",
+    "save": "Save",
+    "saved": "Saved.",
+    "error": "Not saved: check the marked fields.",
+    "fields": {
+      "LOCAL_LLM_MODEL": "Local model (name in Lemonade)",
+      "LOCAL_LLM_CONTEXT": "Local model context window (tokens)",
+      "LOCAL_LLM_MAX_TOKENS": "Max reply length - local (tokens)",
+      "LOCAL_LLM_TIMEOUT_MS": "Max gap between tokens - local",
+      "LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS": "Max time to first token - local",
+      "LOCAL_LLM_THINKING": "Local model reasoning phase",
+      "PUBLIC_LLM_MAX_TOKENS": "Max reply length - API connections (tokens)",
+      "PUBLIC_LLM_TIMEOUT_MS": "Max gap between tokens - API connections",
+      "PUBLIC_LLM_CONTEXT": "Default context window - API connections (tokens)"
+    }
+  },
   "AdminUsers": {
     "title": "User accounts",
     "subtitle": "Approve new accounts, block users and create password reset links.",

@@ -264,8 +264,28 @@ model Report {
 model RateLimitEvent {
   id        String   @id @default(cuid())
   subject   String // guest:..., user:..., ip:...
-  action    String // session_start | message | comment | card_save
+  action    String // session_start | message | message_undo | comment | card_save
   createdAt DateTime @default(now())
 
   @@index([subject, action, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Konfiguracja z panelu admina
+// ---------------------------------------------------------------------------
+
+/// Recipe zmieniony przez admina: zastępuje plik recipes/*.yaml (plik = wersja bazowa).
+model RecipeOverride {
+  key         String   @id // RecipeKey (builder | quick | ...)
+  yaml        String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Ustawienie modelu AI z panelu admina (nadpisuje wartość z .env). Wartość jako tekst.
+model AppSetting {
+  key         String   @id // np. LOCAL_LLM_MAX_TOKENS
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }

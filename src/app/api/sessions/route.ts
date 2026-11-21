@@ -8,7 +8,7 @@ import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { getConnection } from "@/lib/providers/store";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
-import { getRecipe } from "@/lib/recipes/loader";
+import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { creatorModeSchema, modeToRecipeKey, sourceCardModes } from "@/lib/recipes/schema";
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
 import { createSession, ownerMaxRating, type SourceCard } from "@/lib/sessions/store";
@@ -93,6 +93,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   // Parametr z requirement: user_prompt (koncept albo karta) musi być wypełniony.
+  await ensureRuntimeConfig();
   const recipe = getRecipe(modeToRecipeKey[mode]);
   for (const p of recipe.parameters) {
     const value = params[p.key as keyof typeof params];

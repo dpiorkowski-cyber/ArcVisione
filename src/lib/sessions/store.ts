@@ -10,7 +10,7 @@ import type { ChatMessage } from "@/lib/llm/gateway";
 import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { contextUsage, estimateConversationTokens } from "@/lib/llm/tokens";
 import { getConnection } from "@/lib/providers/store";
-import { getRecipe } from "@/lib/recipes/loader";
+import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import {
   modeToRecipeKey,
@@ -116,6 +116,7 @@ export async function createSession(
     providerRef?: string;
   } = {},
 ): Promise<string> {
+  await ensureRuntimeConfig();
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
@@ -179,6 +180,8 @@ export async function createSession(
 }
 
 export async function loadSession(id: string, owner: Owner): Promise<LoadedSession | null> {
+  // Recipe i ustawienia modelu z panelu admina (getRecipe / env są synchroniczne).
+  await ensureRuntimeConfig();
   const row = await db.creatorSession.findFirst({
     where: { id, ...ownerWhere(owner), status: "ACTIVE" },
   });

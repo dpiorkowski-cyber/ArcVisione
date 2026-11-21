@@ -470,6 +470,53 @@
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
     }
   },
+  "Admin": {
+    "nav": "Panel admina",
+    "tabs": {
+      "users": "Konta użytkowników",
+      "recipes": "Recipes i prompty",
+      "model": "Model AI"
+    }
+  },
+  "AdminRecipes": {
+    "title": "Recipes i prompty",
+    "subtitle": "Instrukcje i prompty kreatorów. Plik w katalogu recipes/ zostaje wersją bazową; zmiany zapisują się w bazie i działają od nowej odpowiedzi modelu.",
+    "recipe": "Recipe",
+    "yaml": "Treść recipe (YAML)",
+    "overridden": "Zmieniony w panelu",
+    "fromFile": "Z pliku",
+    "versions": "Wersja: {current} (plik: {file})",
+    "hint": "Wymagane pola: version, title, description, instructions, prompt; wszystkie parametry z pliku muszą zostać. Przy zmianie podbij version. Makra '{{char}}' i '{{user}}' zostają bez zmian.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "reset": "Przywróć z pliku",
+    "resetConfirm": "Usunąć zmiany z panelu i wrócić do wersji z pliku?",
+    "resetDone": "Przywrócono wersję z pliku.",
+    "export": "Eksportuj YAML",
+    "exportAll": "Eksportuj wszystkie",
+    "discardConfirm": "Niezapisane zmiany przepadną. Kontynuować?",
+    "error": "Nie zapisano: recipe jest niepoprawny."
+  },
+  "AdminModel": {
+    "title": "Model AI",
+    "subtitle": "Ustawienia modelu nadpisujące wartości z pliku .env. Działają od następnej odpowiedzi modelu, bez restartu serwera. Adres serwera modelu (Lemonade) zmienia się tylko w .env.",
+    "fromEnv": "z .env: {value}",
+    "hint": "Puste pole = wartość z .env. Czasy w milisekundach.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "error": "Nie zapisano: sprawdź zaznaczone pola.",
+    "fields": {
+      "LOCAL_LLM_MODEL": "Model lokalny (nazwa w Lemonade)",
+      "LOCAL_LLM_CONTEXT": "Okno kontekstu modelu lokalnego (tokeny)",
+      "LOCAL_LLM_MAX_TOKENS": "Maks. długość odpowiedzi - lokalny (tokeny)",
+      "LOCAL_LLM_TIMEOUT_MS": "Maks. przerwa między tokenami - lokalny",
+      "LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS": "Maks. czas do pierwszego tokenu - lokalny",
+      "LOCAL_LLM_THINKING": "Faza rozumowania modelu lokalnego",
+      "PUBLIC_LLM_MAX_TOKENS": "Maks. długość odpowiedzi - połączenia API (tokeny)",
+      "PUBLIC_LLM_TIMEOUT_MS": "Maks. przerwa między tokenami - połączenia API",
+      "PUBLIC_LLM_CONTEXT": "Domyślne okno kontekstu - połączenia API (tokeny)"
+    }
+  },
   "AdminUsers": {
     "title": "Konta użytkowników",
     "subtitle": "Akceptacja nowych kont, blokady i linki resetu hasła.",

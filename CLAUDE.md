@@ -154,6 +154,15 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - Recipe mają domyślnie `nsfw: on` (przycinane do uprawnień): sesja bez parametru na koncie z NSFW
   i modelem lokalnym jest sesją NSFW. W testach podawaj `nsfw` jawnie.
 
+- Z poprawek 2026-11-21: Description w edytorach dzielony na sekcje tylko jako widok
+  (`lib/cards/description-sections.ts`, `joinSections(splitSections(t)) === t`). Modyfikator 2.0:
+  model oddaje zmienione sekcje („Description sections”), a do modelu idzie `toModelMessages`
+  (pierwsza wiadomość z BIEŻĄCYM szkicem, stare bloki skompaktowane) - kreator robi `flush()`
+  szkicu przed wysłaniem. Recipe i ustawienia modelu z panelu admina są w bazie (`RecipeOverride`,
+  `AppSetting`) i w pamięci procesu: nowa ścieżka czytająca recipe / `env()` przed `loadSession` /
+  `createSession` musi wołać `ensureRuntimeConfig()`. `baseEnv()` = sam .env.
+- Bez zgody autora nie używaj Lemonade (także lokalnie) - tylko tryb mock.
+
 ## Komendy
 - `pnpm dev` - tryb deweloperski
 - `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)

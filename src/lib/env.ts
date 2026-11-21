@@ -72,15 +72,51 @@ const schema = z
 
 export type Env = z.infer<typeof schema>;
 
-let cached: Env | undefined;
+/**
+ * Ustawienia modelu AI zmieniane w panelu admina (tabela AppSetting, `lib/settings.ts`).
+ * Nadpisują wartości z .env. Bez adresu Lemonade (LOCAL_LLM_BASE_URL) - tylko z .env (SSRF).
+ */
+export const runtimeSettingsSchema = z
+  .object({
+    LOCAL_LLM_MODEL: z.string().trim().min(1).max(200),
+    LOCAL_LLM_CONTEXT: z.coerce.number().int().min(1024).max(2_000_000),
+    LOCAL_LLM_MAX_TOKENS: z.coerce.number().int().min(64).max(200_000),
+    LOCAL_LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
+    LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
+    LOCAL_LLM_THINKING: z.enum(["on", "off"]),
+    PUBLIC_LLM_MAX_TOKENS: z.coerce.number().int().min(64).max(200_000),
+    PUBLIC_LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
+    PUBLIC_LLM_CONTEXT: z.coerce.number().int().min(1024).max(10_000_000),
+  })
+  .partial();
+export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>;
+export const runtimeSettingKeys = Object.keys(
+  runtimeSettingsSchema.shape,
+) as (keyof RuntimeSettings)[];
 
-export function env(): Env {
-  if (!cached) {
+let base: Env | undefined;
+let cached: Env | undefined;
+let overrides: RuntimeSettings = {};
+
+/** Wartości z .env (bez nadpisań z panelu admina). */
+export function baseEnv(): Env {
+  if (!base) {
     // Puste wartości z .env (KEY=) traktujemy jak brak, żeby zadziałały domyślne.
     const raw = Object.fromEntries(
       Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ""),
     );
-    cached = schema.parse(raw);
+    base = schema.parse(raw);
   }
+  return base;
+}
+
+export function env(): Env {
+  cached ??= { ...baseEnv(), ...overrides };
   return cached;
+}
+
+/** Podmienia nadpisania z panelu admina (wołane przez `lib/settings.ts`). */
+export function setRuntimeSettings(next: RuntimeSettings): void {
+  overrides = next;
+  cached = undefined;
 }
