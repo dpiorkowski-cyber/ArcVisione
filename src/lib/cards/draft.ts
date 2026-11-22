@@ -76,7 +76,9 @@ export function applyNewMessages(
               ...options,
               currentCard: { description: next.description, firstMessage: next.firstMessage },
             }
-          : options,
+          : options.collectSections
+            ? { ...options, sectionDraft: next.description }
+            : options,
       );
       if (options.keepFirstMessage) parsed.firstMessage = undefined;
       next = applyParsed(next, parsed);

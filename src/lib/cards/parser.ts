@@ -40,6 +40,15 @@ export interface ParseOptions {
   currentCard?: { description: string; firstMessage: string };
   /** Modyfikator: włącza `currentCard` w `applyNewMessages`. */
   matchDraft?: boolean;
+  /**
+   * Big Card: bieżący Description szkicu. Szkic jednej lub kilku sekcji z wywiadu
+   * („[Personality] …”) jest do niego dopisywany (ta sama sekcja = podmiana), a pełny
+   * Description z montażu końcowego zastępuje całość. `applyNewMessages` podstawia tu bieżący
+   * szkic, gdy ustawione jest `collectSections`.
+   */
+  sectionDraft?: string;
+  /** Big Card: włącza `sectionDraft` w `applyNewMessages`. */
+  collectSections?: boolean;
 }
 
 type BlockKind =
@@ -90,6 +99,9 @@ function tokenEstimateOf(line: string): number | undefined {
  */
 const OPTIONS_LABEL =
   /\b(?:options?|proposals?|ideas?|choices?|scenarios?|variants?|alternatives?)\b|opcj|propozycj|wariant|pomysł|scenariusz/i;
+
+/** Nagłówki w nawiasach, które nie są sekcjami karty (Big Card: status, pytania). */
+const NOT_CARD_SECTION = /^(?:status|checklist|questions?|image questions|pytania)\b/i;
 
 function isOptionsLabel(label: string): boolean {
   const plain = stripMarkdown(label).replace(/^\[(.+)\]$/, "$1");
@@ -343,7 +355,7 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
 /** Etykieta imienia w języku karty (en / pl). */
 const NAME_LABEL = String.raw`(?:Name|Full Name|Imię(?:\s+i\s+nazwisko)?|Nazwa)`;
 /** Nagłówek sekcji z danymi podstawowymi (en / pl). */
-const BASIC_INFO = String.raw`\[(?:Basic Info|Podstawowe informacje|Informacje podstawowe|Dane podstawowe)\]`;
+const BASIC_INFO = String.raw`\[(?:Basic Info|Core Identity|Podstawowe informacje|Informacje podstawowe|Dane podstawowe)\]`;
 /** Pierwsza wartość bez etykiety, która imieniem nie jest (Aliases / Age… zamiast imienia). */
 const NOT_A_NAME =
   /^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
@@ -570,6 +582,7 @@ function applySectionBlocks(
   blocks: Block[],
   description: string,
   warnings: Set<ParseWarning>,
+  { collect = false }: { collect?: boolean } = {},
 ): { description?: string; changed: string[] } {
   let current = description;
   const changed: string[] = [];
@@ -578,10 +591,19 @@ function applySectionBlocks(
     if (block.kind === "imagePrompt" || block.kind === "continuation") continue;
     if (block.labeled && block.kind === "firstMessage") continue;
     const firstLine = block.content.split("\n").find((l) => l.trim()) ?? "";
-    if (sectionTitle(firstLine) === null) continue;
-    const explicit = /section|sekcj/i.test(block.label);
-    const count = namedSectionCount(block.content);
-    if (!explicit && !(currentCount > 0 && count < currentCount * 0.6)) continue;
+    const title = sectionTitle(firstLine);
+    if (title === null) continue;
+    const fewer = currentCount > 0 && namedSectionCount(block.content) < currentCount * 0.6;
+    if (collect) {
+      // Big Card: szkic sekcji z wywiadu. Propozycje do wyboru i pytania to nie sekcje karty;
+      // pełny Description (montaż końcowy, komenda „draft”) idzie zwykłą ścieżką.
+      if (isOptionsLabel(block.label) || isOptionsLabel(firstLine)) continue;
+      if (NOT_CARD_SECTION.test(title)) continue;
+      if (block.kind === "description" && !fewer) continue;
+    } else {
+      const explicit = /section|sekcj/i.test(block.label);
+      if (!explicit && !fewer) continue;
+    }
     const patched = patchSections(current, block.content);
     if (!patched) continue;
     current = patched.text;
@@ -612,6 +634,9 @@ export function parseAssistantMessage(
       edited.description ?? options.currentCard.description,
       warnings,
     );
+    if (sections.description !== undefined) edited.description = sections.description;
+  } else if (options.sectionDraft !== undefined) {
+    const sections = applySectionBlocks(blocks, options.sectionDraft, warnings, { collect: true });
     if (sections.description !== undefined) edited.description = sections.description;
   }
   const hadEdits = edited.description !== undefined || edited.firstMessage !== undefined;

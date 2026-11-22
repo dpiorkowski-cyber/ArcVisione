@@ -60,6 +60,7 @@ export function CreatorScreen({
     loneFirstMessage: session.mode === "first-message",
     keepFirstMessage: session.mode === "compress",
     matchDraft: session.mode === "modify",
+    collectSections: session.mode === "full",
   });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
