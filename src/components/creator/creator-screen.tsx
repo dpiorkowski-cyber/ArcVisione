@@ -212,8 +212,6 @@ export function CreatorScreen({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
         <div className={cn("min-w-0 flex-col gap-4", tab === "chat" ? "flex" : "hidden lg:flex")}>
-          {session.mode === "full" && <PhaseStatusBar status={card.draft.phaseStatus} />}
-
           {context.warn && (
             <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
               {t("contextWarning", { percent })}
@@ -282,6 +280,8 @@ export function CreatorScreen({
           </div>
 
           <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
+            {/* Pod oknem czatu, przy polu odpowiedzi (prośba autora 2026-11-22). */}
+            {session.mode === "full" && <PhaseStatusBar status={card.draft.phaseStatus} />}
             <div className="flex items-start justify-between gap-2">
               <ActionBar
                 activities={session.activities.filter((a) => !flowActivities.includes(a))}

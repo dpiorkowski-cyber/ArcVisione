@@ -215,12 +215,14 @@ export function CardPanel({
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
-          <span className="text-xs text-muted-foreground">
+          {/* Liczba podawana przez model (`tokenEstimate`) jest zaniżona - nie pokazujemy jej. */}
+          <span
+            className="text-xs text-muted-foreground"
+            title={counted?.exact ? t("tokensExactHint") : t("tokensHint")}
+          >
             {counted?.exact
               ? t("tokensExact", { count: counted.count })
               : t("tokens", { count: counted?.count ?? estimateTokens(draft.description) })}
-            {draft.tokenEstimate !== null &&
-              ` · ${t("modelTokens", { count: draft.tokenEstimate })}`}
           </span>
         </div>
         <DescriptionEditor
