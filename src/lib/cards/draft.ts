@@ -1,6 +1,7 @@
 import { estimateTokens } from "@/lib/llm/tokens";
 import { syncTagsSection } from "./description-sections";
 import { parseAssistantMessage, type ParseOptions } from "./parser";
+import { applyPendingSection, mergeModelDescription } from "./section-merge";
 import { applySceneVariant, modelSceneLine, type SceneVariant } from "./scene-header";
 import {
   editableFields,
@@ -25,9 +26,33 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
       };
     }
   }
+  if (parsed.description !== undefined) {
+    const incoming = parsed.description;
+    if (draft.edited.description) {
+      // Description poprawiony ręcznie: sekcja po sekcji (puste i nietknięte od razu,
+      // poprawione przez użytkownika jako osobne propozycje).
+      const merged = mergeModelDescription(draft.description, draft.descriptionModel, incoming);
+      const conflicts = new Map(merged.conflicts.map((p) => [p.key, p]));
+      const touched = new Set(merged.touched);
+      next.description = merged.description;
+      next.pendingSections = [
+        ...draft.pendingSections.filter((p) => !touched.has(p.key)),
+        ...conflicts.values(),
+      ];
+      delete next.pending.description;
+      if (next.pendingSections.length === 0 && next.description === incoming) {
+        next.edited = { ...draft.edited, description: false };
+      }
+    } else {
+      next.description = incoming;
+      next.pendingSections = [];
+      delete next.pending.description;
+    }
+    next.descriptionModel = incoming;
+  }
   for (const field of editableFields) {
     const value = parsed[field];
-    if (value === undefined) continue;
+    if (value === undefined || field === "description") continue;
     if (draft.edited[field]) {
       (next.pending as Record<EditableField, unknown>)[field] = value;
     } else {
@@ -124,6 +149,27 @@ export function acceptPending(draft: CardDraft, field: EditableField): CardDraft
   const pending = { ...draft.pending };
   delete pending[field];
   return { ...draft, [field]: value, pending, edited: { ...draft.edited, [field]: false } };
+}
+
+/** Przyjęcie albo odrzucenie propozycji modelu dla jednej sekcji Description. */
+export function resolvePendingSection(
+  draft: CardDraft,
+  key: string,
+  action: "accept" | "reject",
+): CardDraft {
+  const pending = draft.pendingSections.find((p) => p.key === key);
+  if (!pending) return draft;
+  const pendingSections = draft.pendingSections.filter((p) => p.key !== key);
+  const description =
+    action === "accept" ? applyPendingSection(draft.description, pending) : draft.description;
+  // Po przyjęciu wszystkich propozycji tekst = wersja modelu: pole znowu „od modelu”.
+  const fromModel = pendingSections.length === 0 && description === draft.descriptionModel;
+  return {
+    ...draft,
+    description,
+    pendingSections,
+    edited: fromModel ? { ...draft.edited, description: false } : draft.edited,
+  };
 }
 
 export type CardIssue =

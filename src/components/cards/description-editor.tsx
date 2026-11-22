@@ -13,6 +13,7 @@ import {
   type ExpectedSection,
   type OutlineItem,
 } from "@/lib/cards/expected-sections";
+import type { PendingSection } from "@/lib/cards/section-merge";
 import { estimateTokens } from "@/lib/llm/tokens";
 import { cn } from "@/lib/utils";
 import { ExpandableTextarea } from "./expandable-textarea";
@@ -80,6 +81,8 @@ export function DescriptionEditor({
   className,
   required,
   expected = [],
+  pending = [],
+  onResolvePending,
 }: {
   id: string;
   value: string;
@@ -89,10 +92,22 @@ export function DescriptionEditor({
   className?: string;
   required?: boolean;
   expected?: readonly ExpectedSection[];
+  /** Propozycje modelu dla sekcji poprawionych ręcznie (osobno przy każdej sekcji). */
+  pending?: readonly PendingSection[];
+  onResolvePending?: (key: string, action: "accept" | "reject") => void;
 }) {
   const t = useTranslations("Card");
   const items = sectionOutline(value, expected);
-  const sectioned = hasSections(value) || items.some((i) => i.kind === "missing");
+  const pendingByKey = new Map(pending.map((p) => [p.key, p]));
+  const itemKey = (item: OutlineItem) => {
+    const title = item.kind === "missing" ? item.expected.title : item.section.title;
+    return title === null ? "" : sectionKey(title);
+  };
+  const shownKeys = new Set(items.map(itemKey));
+  // Propozycje dla sekcji, których nie ma w widoku (np. usuniętych przez użytkownika).
+  const orphans = pending.filter((p) => !shownKeys.has(p.key));
+  const sectioned =
+    hasSections(value) || items.some((i) => i.kind === "missing") || pending.length > 0;
   const [view, setView] = useState<View>("sections");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const showSections = sectioned && view === "sections";
@@ -147,6 +162,7 @@ export function DescriptionEditor({
             const missing = item.kind === "missing";
             const title = missing ? item.expected.title : (item.section.title ?? t("sectionIntro"));
             const filled = !missing && item.expected;
+            const proposal = pendingByKey.get(itemKey(item));
             return (
               <li
                 key={key}
@@ -155,6 +171,7 @@ export function DescriptionEditor({
                   missing && "border-dashed bg-background",
                   filled && "border-[#007063]/50 bg-[#007063]/10",
                   !missing && !filled && "bg-panel",
+                  proposal && "border-amber-500/60",
                 )}
               >
                 <button
@@ -177,12 +194,20 @@ export function DescriptionEditor({
                   >
                     {title}
                   </span>
+                  {proposal && (
+                    <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-xs text-amber-700 dark:text-amber-400">
+                      {t("sectionPendingBadge")}
+                    </span>
+                  )}
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                     {missing
                       ? t("sectionEmpty")
                       : t("tokens", { count: estimateTokens(item.section.text) })}
                   </span>
                 </button>
+                {proposal && onResolvePending && (
+                  <PendingProposal proposal={proposal} onResolve={onResolvePending} />
+                )}
                 {isOpen && (
                   <div className="px-2 pb-2">
                     <SectionTextarea
@@ -205,21 +230,84 @@ export function DescriptionEditor({
               </li>
             );
           })}
+          {onResolvePending &&
+            orphans.map((proposal) => (
+              <li
+                key={`pending:${proposal.key}`}
+                className="rounded-lg border border-dashed border-amber-500/60"
+              >
+                <p className="px-2.5 pt-1.5 text-sm font-medium">
+                  {proposal.title || t("sectionIntro")}
+                </p>
+                <PendingProposal proposal={proposal} onResolve={onResolvePending} />
+              </li>
+            ))}
         </ul>
       ) : (
-        <ExpandableTextarea
-          id={id}
-          value={value}
-          maxLength={maxLength}
-          rows={rows}
-          lines={14}
-          className={className}
-          required={required}
-          expandLabel={t("expand")}
-          collapseLabel={t("collapse")}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        <>
+          {pending.length > 0 && (
+            <p className="rounded-lg border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs">
+              {t("sectionsPending", { count: pending.length })}{" "}
+              <button
+                type="button"
+                className="underline underline-offset-2"
+                onClick={() => setView("sections")}
+              >
+                {t("descriptionView.sections")}
+              </button>
+            </p>
+          )}
+          <ExpandableTextarea
+            id={id}
+            value={value}
+            maxLength={maxLength}
+            rows={rows}
+            lines={14}
+            className={className}
+            required={required}
+            expandLabel={t("expand")}
+            collapseLabel={t("collapse")}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </>
       )}
+    </div>
+  );
+}
+
+/** Propozycja modelu dla jednej sekcji (Description poprawiony ręcznie). */
+function PendingProposal({
+  proposal,
+  onResolve,
+}: {
+  proposal: PendingSection;
+  onResolve: (key: string, action: "accept" | "reject") => void;
+}) {
+  const t = useTranslations("Card");
+  return (
+    <div className="mx-2 mb-2 flex flex-col gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+      <p className="font-medium">{t("sectionPendingTitle")}</p>
+      <p className="max-h-40 overflow-y-auto font-mono break-words whitespace-pre-wrap">
+        {proposal.text}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          onClick={() => onResolve(proposal.key, "accept")}
+        >
+          {t("sectionPendingAccept")}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => onResolve(proposal.key, "reject")}
+        >
+          {t("sectionPendingReject")}
+        </Button>
+      </div>
     </div>
   );
 }

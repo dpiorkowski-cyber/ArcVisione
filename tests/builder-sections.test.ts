@@ -80,7 +80,7 @@ describe("Big Card: szkic sekcji na bieżąco", () => {
     expect(steps[11].description).toMatch(/^\[Overview\]/);
   });
 
-  it("Description poprawiony ręcznie: nowa sekcja od modelu czeka w „pending”", () => {
+  it("Description poprawiony ręcznie: nowa sekcja od modelu wpisuje się od razu, poprawka zostaje", () => {
     const messages: Msg[] = [{ role: "user", content: "(prompt)" }];
     let draft = emptyDraft();
     for (const reply of replies.slice(0, 2)) {
@@ -91,8 +91,9 @@ describe("Big Card: szkic sekcji na bieżąco", () => {
     draft = editField(draft, "description", `${draft.description}\n\n[Notes] mine`);
     messages.push({ role: "assistant", content: replies[2] });
     draft = applyNewMessages(draft, messages, { collectSections: true });
-    expect(draft.description).toMatch(/\[Notes\] mine$/);
-    expect(draft.pending.description).toContain("[Personality]");
-    expect(draft.pending.description).toContain("[Notes] mine");
+    expect(draft.description).toContain("[Notes] mine");
+    expect(draft.description).toContain("[Personality]");
+    expect(draft.pending.description).toBeUndefined();
+    expect(draft.pendingSections).toEqual([]);
   });
 });

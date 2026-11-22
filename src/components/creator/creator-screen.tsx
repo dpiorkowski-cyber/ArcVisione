@@ -365,6 +365,7 @@ export function CreatorScreen({
             saveState={card.saveState}
             onEdit={card.edit}
             onAccept={card.accept}
+            onResolveSection={card.resolveSection}
             onImage={card.setImageKey}
             onSceneVariant={card.sceneVariant}
             commands={session.activities}

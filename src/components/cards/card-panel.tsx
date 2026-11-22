@@ -31,6 +31,8 @@ interface Props {
   saveState: SaveState;
   onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
+  /** Propozycja modelu dla jednej sekcji Description: przyjęcie albo odrzucenie. */
+  onResolveSection?: (key: string, action: "accept" | "reject") => void;
   onImage: (imageKey: string) => void;
   /** Znacznik sceny: wartości modelu / stałe (bez oznaczania First Message jako poprawionego). */
   onSceneVariant: (variant: SceneVariant) => void;
@@ -57,6 +59,7 @@ export function CardPanel({
   saveState,
   onEdit,
   onAccept,
+  onResolveSection,
   onImage,
   onSceneVariant,
   commands = [],
@@ -235,6 +238,8 @@ export function CardPanel({
           maxLength={CARD_LIMITS.description}
           className="font-mono text-xs"
           expected={expectedSections}
+          pending={draft.pendingSections}
+          onResolvePending={onResolveSection}
           onChange={(value) => onEdit("description", value)}
         />
         {pendingNotice("description")}

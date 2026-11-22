@@ -98,6 +98,22 @@ export const cardDraftSchema = cardFieldsSchema.extend({
   }),
   /** Wersje modelu dla pól poprawionych ręcznie (do „Zastąp wersją modelu”). */
   pending: draftFieldsSchema.partial(),
+  /**
+   * Ostatni Description od modelu (podstawa scalania sekcja po sekcji, `section-merge.ts`).
+   * Starsze szkice nie mają tego pola.
+   */
+  descriptionModel: z.string().max(CARD_LIMITS.description).nullable().default(null),
+  /** Propozycje modelu dla sekcji Description poprawionych ręcznie (osobno dla każdej). */
+  pendingSections: z
+    .array(
+      z.object({
+        key: z.string().max(80),
+        title: z.string().max(80),
+        text: z.string().max(CARD_LIMITS.description),
+      }),
+    )
+    .max(40)
+    .default([]),
   /** Indeks ostatniej przetworzonej wiadomości rozmowy (-1 = żadna). */
   parsedThrough: z.number().int().min(-1),
   tokenEstimate: z.number().int().nonnegative().nullable(),
@@ -124,6 +140,8 @@ export function emptyDraft(): CardDraft {
       imagePrompt: false,
     },
     pending: {},
+    descriptionModel: null,
+    pendingSections: [],
     parsedThrough: -1,
     tokenEstimate: null,
     phaseStatus: null,

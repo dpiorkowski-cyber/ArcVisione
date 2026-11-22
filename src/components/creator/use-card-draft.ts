@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptPending, applyNewMessages, editField, setSceneVariant } from "@/lib/cards/draft";
+import {
+  acceptPending,
+  applyNewMessages,
+  editField,
+  resolvePendingSection,
+  setSceneVariant,
+} from "@/lib/cards/draft";
 import type { ParseOptions } from "@/lib/cards/parser";
 import type { SceneVariant } from "@/lib/cards/scene-header";
 import type { CardDraft, DraftFields, EditableField } from "@/lib/cards/schema";
@@ -81,6 +87,10 @@ export function useCardDraft(
     setDraft((d) => acceptPending(d, field));
   }, []);
 
+  const resolveSection = useCallback((key: string, action: "accept" | "reject") => {
+    setDraft((d) => resolvePendingSection(d, key, action));
+  }, []);
+
   const setImageKey = useCallback((imageKey: string) => {
     setDraft((d) => ({ ...d, imageKey }));
   }, []);
@@ -89,5 +99,5 @@ export function useCardDraft(
     setDraft((d) => setSceneVariant(d, variant));
   }, []);
 
-  return { draft, saveState, edit, accept, setImageKey, sceneVariant, flush };
+  return { draft, saveState, edit, accept, resolveSection, setImageKey, sceneVariant, flush };
 }
