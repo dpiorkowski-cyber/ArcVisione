@@ -46,7 +46,22 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
+/**
+ * Opcja z pogrubioną literą: „**A) The Conservative Clash** — opis” albo „**A)** opis” (test
+ * autora, Juno Reyes). Tylko litery: „**1. Pytanie?**” to pytanie, nie opcja.
+ */
+const BOLD_OPTION = /^\s*\*\*([A-H][).])\s*([^*]*?)\s*\*\*\s*(.*)$/;
+
 function parseLine(line: string): MdLine {
+  const bold = BOLD_OPTION.exec(line);
+  if (bold) {
+    const [, marker, title, rest] = bold as unknown as [string, string, string, string];
+    const tail = parseInline(title ? ` ${rest}`.trimEnd() : rest);
+    return {
+      marker,
+      inline: title ? [{ type: "strong", children: parseInline(title) }, ...tail] : tail,
+    };
+  }
   const item = ITEM.exec(line);
   if (!item) return { marker: null, inline: parseInline(line.trim()) };
   const raw = item[1]!;

@@ -8,8 +8,9 @@ import type { Answer, ChoiceOption, ChoiceQuestion } from "@/lib/chat/options";
 import { cn } from "@/lib/utils";
 
 // Odpowiedź modelu jako markdown: zwykłe elementy React z drzewa `parseMarkdown`, tekst
-// modelu nigdy nie jest interpretowany jako HTML. Z `choices` opcje A) B) C) pytań są do
-// kliknięcia (ostatnia odpowiedź) albo tylko podświetlone (wybory ze starszej odpowiedzi).
+// modelu nigdy nie jest interpretowany jako HTML. Z `choices` opcje A) B) C) pytań i tytuły
+// propozycji numerowanych („**1. …**”) są do kliknięcia (ostatnia odpowiedź) albo tylko
+// podświetlone (wybory ze starszej odpowiedzi).
 
 export interface ChoicesView {
   questions: readonly ChoiceQuestion[];
@@ -86,7 +87,11 @@ function OptionLine({
       >
         {selected && <Check className="size-3" />}
       </span>
-      <span className="shrink-0 font-medium text-[#007063] dark:text-[#4fb3a6]">{line.marker}</span>
+      {line.marker !== null && (
+        <span className="shrink-0 font-medium text-[#007063] dark:text-[#4fb3a6]">
+          {line.marker}
+        </span>
+      )}
       <span className="min-w-0">
         <InlineNodes nodes={line.inline} />
       </span>
@@ -162,11 +167,13 @@ export function ChatMarkdown({
               </pre>
             );
           case "lines": {
-            const question = choices?.questions.find((q) => q.block === i);
+            const question = choices?.questions.find((q) => q.at.some((p) => p.block === i));
             return (
               <div key={i} className="flex flex-col gap-0.5">
                 {block.lines.map((line, j) => {
-                  const at = question ? question.lines.indexOf(j) : -1;
+                  const at = question
+                    ? question.at.findIndex((p) => p.block === i && p.line === j)
+                    : -1;
                   return question && choices && at >= 0 ? (
                     <OptionLine
                       key={j}

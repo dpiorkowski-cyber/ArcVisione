@@ -25,6 +25,60 @@ describe("findQuestions: prawdziwe odpowiedzi modelu", () => {
     expect(qs[2]!.options.at(-1)).toEqual({ letter: "D", ownIdea: true });
   });
 
+  it("Juno (Background): opcje z pogrubioną literą „**A) Tytuł** — długi opis”", () => {
+    const qs = questionsOf(fixture("builder-bold-letter-options.en.txt"));
+    expect(qs).toHaveLength(1);
+    expect(qs[0]!.options).toEqual([
+      { letter: "A", ownIdea: false },
+      { letter: "B", ownIdea: false },
+      { letter: "C", ownIdea: false },
+      { letter: "D", ownIdea: true },
+    ]);
+    // Tytuł zostaje pogrubiony, litera nie powtarza się w tekście opcji.
+    const line = parseMarkdown("**A) The Clash** — long text")[0]!;
+    expect(line).toEqual({
+      type: "lines",
+      lines: [
+        {
+          marker: "A)",
+          inline: [
+            { type: "strong", children: [{ type: "text", text: "The Clash" }] },
+            { type: "text", text: " — long text" },
+          ],
+        },
+      ],
+    });
+    // „**A)** opis” i pogrubione pytanie numerowane (to nie opcja).
+    expect(parseMarkdown("**B)** text")[0]).toEqual({
+      type: "lines",
+      lines: [{ marker: "B)", inline: [{ type: "text", text: "text" }] }],
+    });
+    expect(questionsOf("**1. Build?**\n**A) Lean**\n**B) Soft**")[0]!.options).toHaveLength(2);
+  });
+
+  it("Juno (faza 0): propozycje numerowane „**1. Tytuł**” + opis = jedno pytanie z numerami", () => {
+    const qs = questionsOf(fixture("builder-numbered-proposals.en.txt"));
+    expect(qs).toHaveLength(1);
+    expect(qs[0]!.numbered).toBe(true);
+    expect(qs[0]!.options).toEqual([
+      { letter: "1", ownIdea: false },
+      { letter: "2", ownIdea: false },
+      { letter: "3", ownIdea: false },
+      { letter: "4", ownIdea: true },
+    ]);
+    const answers = new Map([[1, { letters: ["1", "4"], own: "a DJ nurse" }]]);
+    expect(composeAnswer(qs, answers)).toBe("1; 4: a DJ nurse");
+    expect(composeAnswer(qs, new Map([[1, { letters: ["3"] }]]))).toBe("3");
+    expect(parseAnswer("3", qs).get(1)).toEqual({ letters: ["3"] });
+    expect(parseAnswer("1 and 3", qs).get(1)).toEqual({ letters: ["1", "3"] });
+    expect(parseAnswer(composeAnswer(qs, answers), qs).get(1)).toEqual({
+      letters: ["1", "4"],
+      own: "a DJ nurse",
+    });
+    // Pogrubione pytania numerowane z „?” i bez opcji to nie propozycje.
+    expect(questionsOf("**1. Age?**\nShe is young.\n\n**2. Job?**\nArtist.")).toEqual([]);
+  });
+
   it("bez opcji, pojedyncza opcja i punkty listy to nie pytania; polski „Własny pomysł”", () => {
     expect(questionsOf("Just text.\n\n- one\n- two")).toEqual([]);
     expect(questionsOf("**1. Q?**\nA) only")).toEqual([]);

@@ -20,8 +20,9 @@ import { NsfwWarning } from "./nsfw-warning";
 const selectClass =
   "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
+// Też na każdej <option>: opcje dziedziczą kolor z <select>, więc SAFE potrzebuje własnego.
 const ratingText: Record<CardRating, string> = {
-  SAFE: "",
+  SAFE: "text-foreground",
   ADULT: "text-orange-500",
   NSFW: "text-red-500",
 };
@@ -183,7 +184,7 @@ export function SaveCardControls(props: Props) {
               className={`${selectClass} ${ratingText[rating]}`}
             >
               {allowedRatings.map((r) => (
-                <option key={r} value={r}>
+                <option key={r} value={r} className={ratingText[r]}>
                   {c(`ratings.${r}`)}
                 </option>
               ))}

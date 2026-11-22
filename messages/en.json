@@ -276,7 +276,7 @@
     "sectionIntro": "No heading",
     "sectionEmpty": "still empty",
     "sectionPendingBadge": "new version from the model",
-    "sectionPendingTitle": "The model proposed a new version of this section (your edit is above):",
+    "sectionPendingTitle": "The model proposed a new version of this section:",
     "sectionPendingAccept": "Use the model's version",
     "sectionPendingReject": "Keep mine",
     "sectionsPending": "The model proposed new versions of sections you edited ({count}). Decide for each section in the view:",

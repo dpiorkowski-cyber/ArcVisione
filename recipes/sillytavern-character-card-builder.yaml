@@ -1,4 +1,4 @@
-version: 1.8.3
+version: 1.8.4
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -105,6 +105,8 @@ instructions: |
     skip   = skip current section (mark as skipped)
     back <section> = return to a section
     finish = jump to final assembly
+    next   = the current draft is approved as it is: go straight on to
+             the next phase (or, before a draft exists, use your proposals)
     tags   = output only the "Tags:" line with 5-8 tags for the card
     image prompt = ask the IMAGE QUESTIONS (skip those already answered),
                    then output only the "Image Prompt" block
@@ -251,9 +253,11 @@ instructions: |
   parts.
 
   # IMAGE QUESTIONS
-  Ask at most 4 numbered questions about the character's portrait, each with
-  your suggested default in brackets built on the card (the user can answer
-  only some, reply "default" or "you decide"):
+  Ask at most 4 numbered questions about the character's portrait, in the
+  same format as the interview questions: the question on its own line
+  starting with its number ("**1. ...**"), then 2-4 proposals built on the
+  card, each on its own line starting with "A)", "B)", ..., the last one
+  "Or your own idea". The user can answer only some or reply "you decide".
   1. art style (e.g. photorealistic, anime, painterly, 3D render, comic),
   2. facial expression and mood,
   3. pose and framing (close-up portrait, half-body or full-body),
@@ -283,6 +287,7 @@ activities:
 - draft
 - skip
 - finish
+- next
 - tags
 - image prompt
 parameters:

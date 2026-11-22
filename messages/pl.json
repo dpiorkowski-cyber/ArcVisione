@@ -276,7 +276,7 @@
     "sectionIntro": "Bez nagłówka",
     "sectionEmpty": "jeszcze pusta",
     "sectionPendingBadge": "nowa wersja od modelu",
-    "sectionPendingTitle": "Model zaproponował nową wersję tej sekcji (twoja poprawka jest wyżej):",
+    "sectionPendingTitle": "Model zaproponował nową wersję tej sekcji:",
     "sectionPendingAccept": "Przyjmij wersję modelu",
     "sectionPendingReject": "Zostaw moją",
     "sectionsPending": "Model zaproponował nowe wersje sekcji poprawionych przez ciebie ({count}). Decyzja przy każdej sekcji w widoku:",

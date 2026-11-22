@@ -242,9 +242,24 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
     outside.push(line);
     if (line.trim()) pendingLabel.push(line);
   }
-  if (current) blocks.push(finishBlock(current.labelLines, current.lines, false));
+  if (current) {
+    // Model nie zamknął bloku, ale odpowiedź skończył linią statusu fazy (test autora, Juno
+    // Reyes: First Message z „Status: …” w środku): blok kończy się przed statusem i nie jest
+    // ucięty, a status i dalsze linie są poza blokiem.
+    const status = current.lines.findLastIndex((l) => STATUS_LINE.test(l));
+    if (status > 0 && current.lines.slice(0, status).some((l) => l.trim())) {
+      blocks.push(finishBlock(current.labelLines, current.lines.slice(0, status), true));
+      outside.push(...current.lines.slice(status));
+    } else {
+      blocks.push(finishBlock(current.labelLines, current.lines, false));
+    }
+  }
   return { blocks, outside };
 }
+
+/** Linia statusu fazy z recipe („Status: Core approved | … | Phase 11 pending”). */
+const STATUS_LINE =
+  /^\W*Status\W*:\s*.*\b(?:approved|pending|draft|in progress|complete|completed|done)\b/i;
 
 function finishBlock(labelLines: string[], lines: string[], closed: boolean): Block {
   let tokenEstimate: number | undefined;

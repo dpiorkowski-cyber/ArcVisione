@@ -130,6 +130,22 @@ describe("parser: Big Card „Lucia” (test autora 2026-11-22)", () => {
     expect(scene.imagePrompt).toBeUndefined();
   });
 
+  it("niezamknięty blok First Message z linią Status (Juno): status poza polem, bez „ucięta”", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-first-message-unclosed-status.en.txt"),
+      undefined,
+      { sectionDraft: "[Overview] A.\n\n[Speech] B." },
+    );
+    expect(parsed.firstMessage).toMatch(/^\[🕰️ 01:47/);
+    expect(parsed.firstMessage).toMatch(/"What do you want to do next\?"$/);
+    expect(parsed.firstMessage).not.toMatch(/Status/);
+    expect(parsed.warnings).not.toContain("truncated");
+    expect(parsed.phaseStatus).toBeDefined();
+    // Bez linii statusu niezamknięty blok dalej jest ucięty.
+    const cut = parseAssistantMessage("First Message\n```text\nShe turns and smiles at");
+    expect(cut.warnings).toContain("truncated");
+  });
+
   it("nazwy faz wywiadu na sekcje karty, zwykłe zdanie ze słowem „draft” to nie szkic", () => {
     expect(markdownSectionDrafts(["**Motivation Draft:**", "*Wants a shelter.*"])).toEqual([
       "[Goals & Motivation] Wants a shelter.",
