@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { splitReply, type ReplyPart } from "@/lib/cards/reply-blocks";
 import { cn } from "@/lib/utils";
 import type { StoredMessage } from "@/lib/sessions/types";
+import { ChatMarkdown } from "./chat-markdown";
 
 export type ManualTarget = "description" | "firstMessage";
 
@@ -34,7 +35,8 @@ const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
 const RECENT_EXPANDED = 2;
 const COLLAPSED_LINES = 6;
 
-// Treść wiadomości zawsze jako zwykły tekst (bez interpretacji HTML/markdown).
+// Wiadomości użytkownika jako zwykły tekst; odpowiedzi modelu jako markdown (`ChatMarkdown`,
+// elementy React, bez interpretacji HTML).
 export function ChatPane({
   messages,
   draft,
@@ -165,15 +167,12 @@ function ChangesBubble({
       <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
       {parts.map((part, i) =>
         part.kind === "text" ? (
-          <p
+          <div
             key={i}
-            className={cn(
-              "text-sm leading-relaxed break-words whitespace-pre-wrap",
-              collapsible && "line-clamp-6",
-            )}
+            className={cn("text-sm leading-relaxed", collapsible && "max-h-36 overflow-hidden")}
           >
-            {part.text}
-          </p>
+            <ChatMarkdown text={part.text} />
+          </div>
         ) : (
           <details
             key={i}
@@ -230,15 +229,25 @@ function TextBubble({
       )}
     >
       <h3 className="mb-1 text-xs font-medium text-muted-foreground">{label}</h3>
-      <div
-        ref={contentRef}
-        className={cn(
-          "text-sm leading-relaxed break-words whitespace-pre-wrap",
-          collapsed && "line-clamp-6",
-        )}
-      >
-        {content}
-      </div>
+      {role === "assistant" ? (
+        // Zwinięta: wysokość ~6 linii (line-clamp nie działa na blokach markdownu).
+        <div
+          ref={contentRef}
+          className={cn("text-sm leading-relaxed", collapsed && "max-h-36 overflow-hidden")}
+        >
+          <ChatMarkdown text={content} />
+        </div>
+      ) : (
+        <div
+          ref={contentRef}
+          className={cn(
+            "text-sm leading-relaxed break-words whitespace-pre-wrap",
+            collapsed && "line-clamp-6",
+          )}
+        >
+          {content}
+        </div>
+      )}
       {canCollapse && (
         <Button
           size="xs"
