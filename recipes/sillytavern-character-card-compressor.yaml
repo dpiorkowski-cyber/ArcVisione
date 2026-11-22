@@ -1,9 +1,21 @@
-version: 1.2.0
+version: 1.3.0
 title: SillyTavern Character Card - Compressor (Big Card -> Small Card)
 description: Kompresuje Description istniejacej, dlugiej karty postaci do minimalnego formatu tagow (PList) bez utraty kluczowych faktow. First Message zostaje bez zmian.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.
   Intimacy line: {{ nsfw }}.
+
+  CARD LANGUAGE: {{ card_language }} is the language @char speaks and thinks in.
+  Everything inside the card blocks must be in {{ card_language }}: the
+  description, the first message, catchphrases, verbal tics, sample lines,
+  every line @char or any NPC speaks, and the tags. This applies even when the
+  concept, the pasted card, the user's answers or this conversation use another
+  language, and even when @char comes from a country where another language is
+  spoken. Never quote words or phrases in another language, not even with a
+  translation in brackets: write the catchphrase directly in {{ card_language }}.
+  Show nationality, dialect and background through word choice, names and
+  cultural references, never by switching language. Only proper names (people,
+  places, brands) keep their original form.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
