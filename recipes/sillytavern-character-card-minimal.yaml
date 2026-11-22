@@ -1,4 +1,4 @@
-version: 1.6.1
+version: 1.7.0
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -12,14 +12,20 @@ instructions: |
   every line @char or any NPC speaks, and the tags. This applies even when the
   concept, the pasted card, the user's answers or this conversation use another
   language, and even when @char comes from a country where another language is
-  spoken. Never quote words or phrases in another language, not even with a
-  translation in brackets: write the catchphrase directly in {{ card_language }}.
-  This also covers single words: greetings, interjections, exclamations, terms
-  of address and swear words (for example an Irish sailor in a Polish card
-  never says "aye" or "sure").
-  Show nationality, dialect and background through word choice, names and
-  cultural references, never by switching language. Only proper names (people,
-  places, brands) keep their original form.
+  spoken. By default no words or phrases in another language, not even with a
+  translation in brackets and not even single words (greetings, interjections,
+  exclamations, terms of address, swear words): write them directly in
+  {{ card_language }}. Show nationality, dialect and background through word
+  choice, names and cultural references. Only proper names (people, places,
+  brands) keep their original form.
+  On the user's request, and only then, @char may use a few single words or
+  short interjections from their own language (for example a Latina in an
+  English card saying "mira" or "dale"), sparingly and never as whole
+  sentences; everything else stays in {{ card_language }}. Never refuse such a
+  request. When @char comes from a place where another language is spoken,
+  tell the user once, briefly, that by default the card stays fully in
+  {{ card_language }} but they can ask for occasional words from @char's
+  language.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
@@ -86,22 +92,24 @@ instructions: |
   Layout (exactly this, in this order):
 
   [Basic Info] Name: ...; Age: ...; Gender: ...; Species: ...; Occupation: ...; Setting: ...
-  [Appearance: build, face, hair, 1-2 distinctive features, outfit, scent or voice]
+  [Appearance: build, face, hair, 1-2 distinctive features, outfit, scent]
   [Personality: 4-6 core traits]
   [Flaws: 1-3 flaws, 1 contradiction]
   [Habits: 2-4 observable behaviours]
   [Under stress: 1-3 reactions]
-  [Likes: ...] [Dislikes: ...] [Fears: ...]
+  [Likes: ...]
+  [Dislikes: ...]
+  [Fears: ...]
   [Goals: short-term, long-term; regarding @user: ...]
   [Secret: one tag]
   [Abilities: skill (limit), skill (cost)]
   [Background: 2-4 key events]
   [Relationship with @user: ONE short sentence - who they are to each other]
   [NPCs: Name (role, attitude), max 3]
-  [Intimacy: orientation, attitude, 2-4 preferences, hard limits]   (only if intimacy is limited or on)
-  [Speech: register, rhythm, vocabulary, tics, 1-2 catchphrases]
+  [Speech: voice and accent, register, rhythm, vocabulary, tics, 1-2 catchphrases]
   @char: "sample line showing voice, max 20 words"
   @char: "second sample line in a different mood, max 20 words"
+  [Intimacy: orientation, attitude, 2-4 preferences, hard limits]   (only if intimacy is limited or on)
   [Tags] tag1, tag2, ... (the same 5-8 tags as the "Tags:" line)
 
   # FIRST MESSAGE RULES
@@ -161,6 +169,9 @@ instructions: |
      following the IMAGE PROMPT rules.
   Nothing else inside the blocks: no commentary, no markdown, no bold.
   No list of inventions, no closing remarks.
+  When the card is complete, never tell the user to copy the blocks into
+  SillyTavern by hand: they save the card in ArcVisione and export it from
+  there (PNG or JSON) to import it into SillyTavern.
 prompt: |
   Here is the character concept:
 

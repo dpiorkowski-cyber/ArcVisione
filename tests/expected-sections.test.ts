@@ -20,6 +20,16 @@ describe("expectedSections: układ Description z recipe", () => {
     expect(new Set(list).size).toBe(list.length);
   });
 
+  it("kolejność z prośby autora: Speech po Relationships, Intimacy na końcu (przed Tags)", () => {
+    for (const key of ["builder", "quick", "minimal", "compressor"] as const) {
+      const list = titles(key);
+      expect(list.at(-1), key).toBe(key === "compressor" ? "Intimacy" : "Tags");
+      expect(list.indexOf("Intimacy"), key).toBe(list.length - (key === "compressor" ? 1 : 2));
+      expect(list.indexOf("Speech"), key).toBeLessThan(list.indexOf("Intimacy"));
+      expect(list.indexOf("Dislikes"), key).toBe(list.indexOf("Likes") + 1);
+    }
+  });
+
   it("Intimacy wypada przy nsfw off", () => {
     expect(titles("builder", false)).not.toContain("Intimacy");
     expect(titles("minimal", false)).not.toContain("Intimacy");

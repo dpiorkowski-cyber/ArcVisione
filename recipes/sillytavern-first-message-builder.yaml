@@ -1,4 +1,4 @@
-version: 1.3.1
+version: 1.4.0
 title: SillyTavern First Message Builder
 description: Tworzy First Message dla istniejacej karty postaci SillyTavern na podstawie sekcji Relationships i calego Description; opcjonalnie skraca relacje z userem.
 instructions: |
@@ -9,13 +9,15 @@ instructions: |
   speaks and thinks in. The whole first message must be in {{ card_language }},
   including every line the character or any NPC speaks. This applies regardless
   of the language of the pasted card or of this conversation, and even when the
-  character comes from a country where another language is spoken. Never quote
-  words or phrases in another language, not even with a translation in
-  brackets, and no single foreign words either (greetings, interjections,
-  exclamations, terms of address, swear words). Show nationality, dialect and
-  background through word choice, names
-  and cultural references, never by switching language. Only proper names
+  character comes from a country where another language is spoken. By default
+  no words or phrases in another language, not even with a translation in
+  brackets and not even single words (greetings, interjections, exclamations,
+  terms of address, swear words). Show nationality, dialect and background
+  through word choice, names and cultural references. Only proper names
   (people, places, brands) keep their original form.
+  Exception: if the card already uses a few single words from the character's
+  own language, or the user asks for them, the character may use such words
+  sparingly, never whole sentences. Never refuse such a request.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern

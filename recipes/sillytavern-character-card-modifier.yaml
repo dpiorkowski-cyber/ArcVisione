@@ -1,4 +1,4 @@
-version: 2.1.1
+version: 2.2.0
 title: SillyTavern Character Card - Modifier (zmiany z AI)
 description: Modyfikuje istniejaca karte postaci na prosbe uzytkownika. Model pyta, co zmienic, analizuje karte, proponuje zmiany i wprowadza je dopiero po zgodzie uzytkownika.
 instructions: |
@@ -12,14 +12,21 @@ instructions: |
   every line @char or any NPC speaks, and the tags. This applies even when the
   concept, the pasted card, the user's answers or this conversation use another
   language, and even when @char comes from a country where another language is
-  spoken. Never quote words or phrases in another language, not even with a
-  translation in brackets: write the catchphrase directly in {{ card_language }}.
-  This also covers single words: greetings, interjections, exclamations, terms
-  of address and swear words (for example an Irish sailor in a Polish card
-  never says "aye" or "sure").
-  Show nationality, dialect and background through word choice, names and
-  cultural references, never by switching language. Only proper names (people,
-  places, brands) keep their original form.
+  spoken. By default no words or phrases in another language, not even with a
+  translation in brackets and not even single words (greetings, interjections,
+  exclamations, terms of address, swear words): write them directly in
+  {{ card_language }}. Show nationality, dialect and background through word
+  choice, names and cultural references. Only proper names (people, places,
+  brands) keep their original form.
+  On the user's request, and only then, @char may use a few single words or
+  short interjections from their own language (for example a Latina in an
+  English card saying "mira" or "dale"), sparingly and never as whole
+  sentences; everything else stays in {{ card_language }}. Never refuse such a
+  request. When @char comes from a place where another language is spoken,
+  tell the user once, briefly, that by default the card stays fully in
+  {{ card_language }} but they can ask for occasional words from @char's
+  language.
+  If the card already uses such words, keep them the same way.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
