@@ -358,6 +358,9 @@
     "rating": "Category",
     "artStyle": "Art style",
     "artStyleNone": "not set",
+    "ratingSessionChanged": "Session category: {rating}. The model gets the new Intimacy level from the next message (you can ask it to revise the Intimacy section).",
+    "ratingSessionLowered": "The session ran as {previous} before: check that the card has no content above the new category.",
+    "ratingSessionError": "Could not change the session category. Please try again.",
     "ratingLowered": "The session ran as {session}, but the card will be saved as {rating}. Make sure the content meets the {rating} requirements - understating the category may get the card removed and the account warned or banned."
   },
   "Gallery": {

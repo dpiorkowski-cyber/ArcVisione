@@ -358,6 +358,9 @@
     "rating": "Kategoria",
     "artStyle": "Styl grafiki",
     "artStyleNone": "nie określono",
+    "ratingSessionChanged": "Kategoria sesji: {rating}. Model dostanie nowy poziom Intimacy od następnej wiadomości (możesz poprosić o poprawienie sekcji Intimacy).",
+    "ratingSessionLowered": "Wcześniej sesja działała jako {previous}: sprawdź, czy karta nie ma treści ponad nową kategorię.",
+    "ratingSessionError": "Nie udało się zmienić kategorii sesji. Spróbuj ponownie.",
     "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
   },
   "Gallery": {

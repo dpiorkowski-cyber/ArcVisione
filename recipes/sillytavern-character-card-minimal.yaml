@@ -1,4 +1,4 @@
-version: 1.7.1
+version: 1.7.2
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -35,7 +35,10 @@ instructions: |
   Never output the literal @char or @user.
 
   # INTIMACY LEVEL
-  The intimacy setting above is off, limited or on:
+  The intimacy setting above is off, limited or on. The user can change it
+  during the conversation: always follow its current value, even if earlier
+  messages used another level, and when it changed, offer to revise the
+  intimacy part of the card. The levels:
   - off: omit the [Intimacy: ...] line.
   - limited: mature themes are allowed in the whole card. The [Intimacy: ...]
     line may hold orientation, attitude, romantic and sexual preferences and

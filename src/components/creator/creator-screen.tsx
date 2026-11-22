@@ -193,6 +193,7 @@ export function CreatorScreen({
         rating={ratings.rating}
         requestedRating={ratings.requestedRating}
         maxRating={ratings.maxRating}
+        onSessionRating={setRatings}
       />
 
       <div role="tablist" className="flex gap-1 lg:hidden">
@@ -369,7 +370,9 @@ export function CreatorScreen({
             onImage={card.setImageKey}
             onSceneVariant={card.sceneVariant}
             commands={session.activities}
-            expectedSections={session.descriptionSections}
+            expectedSections={session.descriptionSections.filter(
+              (s) => !s.intimacyOnly || ratings.rating !== "SAFE",
+            )}
             commandsDisabled={busy || awaitingReply}
             onCommand={(command) => {
               setTab("chat");

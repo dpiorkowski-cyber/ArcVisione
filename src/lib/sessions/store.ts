@@ -2,7 +2,12 @@ import { z } from "zod";
 import { expectedSections } from "@/lib/cards/expected-sections";
 import { extractName } from "@/lib/cards/parser";
 import { compactReply } from "@/lib/cards/reply-blocks";
-import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
+import {
+  minRating,
+  ratingForIntimacy,
+  type CardRating,
+  type IntimacyLevel,
+} from "@/lib/cards/rating";
 import { currentSceneVariant, type SceneVariant } from "@/lib/cards/scene-header";
 import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
 import { db } from "@/lib/db";
@@ -334,15 +339,14 @@ export function sessionContext(
 
 export function toSessionView(session: LoadedSession): SessionView {
   const recipe = getRecipe(session.recipeKey);
-  const params = resolveParams(recipe, session.params, { maxRating: session.rating });
   return {
     id: session.id,
     mode: recipeKeyToMode[session.recipeKey],
     recipeTitle: recipe.title,
     activities: recipe.activities,
-    descriptionSections: expectedSections(recipe.instructions, {
-      intimacy: (params.nsfw ?? "off") !== "off",
-    }),
+    // Wszystkie sekcje (także Intimacy): kategoria może się zmienić w trakcie sesji, więc
+    // kreator filtruje `intimacyOnly` według bieżącej kategorii.
+    descriptionSections: expectedSections(recipe.instructions, { intimacy: true }),
     messages: session.messages,
     draft: session.draft,
     recipeKey: session.recipeKey,
@@ -357,6 +361,21 @@ export function toSessionView(session: LoadedSession): SessionView {
 
 export function countUserMessages(messages: StoredMessage[]): number {
   return messages.filter((m) => m.role === "user").length;
+}
+
+/**
+ * Zmiana kategorii w trakcie sesji (prośba autora 2026-11-22): parametr `nsfw` recipe, więc
+ * model dostaje nowy poziom Intimacy od następnej wiadomości. Uprawnienia (`ratingAllowed`
+ * względem `maxRating`) sprawdza wołający.
+ */
+export async function setSessionIntimacy(
+  session: LoadedSession,
+  level: IntimacyLevel,
+): Promise<void> {
+  await db.creatorSession.update({
+    where: { id: session.id },
+    data: { params: JSON.stringify({ ...session.params, nsfw: level }) },
+  });
 }
 
 /** Zmiana modelu trwającej sesji (Faza 5, fallback). Ref sprawdzony przez wołającego. */

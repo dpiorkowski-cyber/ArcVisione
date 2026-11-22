@@ -1,4 +1,4 @@
-version: 1.4.1
+version: 1.4.2
 title: SillyTavern Character Card - Compressor (Big Card -> Small Card)
 description: Kompresuje Description istniejacej, dlugiej karty postaci do minimalnego formatu tagow (PList) bez utraty kluczowych faktow. First Message zostaje bez zmian.
 instructions: |
@@ -32,7 +32,10 @@ instructions: |
   literal user name instead of the macro, replace it with the macro.
 
   # INTIMACY LEVEL
-  The intimacy setting above is off, limited or on:
+  The intimacy setting above is off, limited or on. The user can change it
+  during the conversation: always follow its current value, even if earlier
+  messages used another level, and when it changed, offer to revise the
+  intimacy part of the card. The levels:
   - off: omit the [Intimacy: ...] line.
   - limited: mature themes are allowed in the whole card. The [Intimacy: ...]
     line may hold orientation, attitude, romantic and sexual preferences and

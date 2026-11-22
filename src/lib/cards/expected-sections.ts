@@ -12,6 +12,8 @@ export interface ExpectedSection {
   title: string;
   /** Styl nagłówka z recipe: `[Personality] …` (Big / Quick) albo `[Personality: …]` (Small). */
   colon: boolean;
+  /** Sekcja tylko przy Intimacy limited / on (kategoria +18 albo NSFW). */
+  intimacyOnly?: true;
 }
 
 const FORMAT_HEADING = /^\s*#\s*DESCRIPTION FORMAT\b/i;
@@ -37,7 +39,8 @@ export function expectedSections(
     if (NEXT_HEADING.test(line)) break;
     // Tylko linie układu (zaczynają się od nagłówka), nie zdania reguł z „[Background] at most…”.
     if (!/^\s*\[/.test(line) || /\]\s+(?:at most|is|are|must)\b/i.test(line)) continue;
-    if (!intimacy && /only if intimacy/i.test(line)) continue;
+    const intimacyOnly = /only if intimacy/i.test(line);
+    if (!intimacy && intimacyOnly) continue;
     // Tylko nagłówki z początku linii i te tuż po innym nagłówku (`[Likes] [Dislikes]`).
     const leading = /^\s*(?:\[[^\]\n]*\][ \t]*)+/.exec(line)?.[0] ?? line;
     for (const m of leading.matchAll(HEADER_IN_LAYOUT)) {
@@ -45,7 +48,7 @@ export function expectedSections(
       const key = sectionKey(title);
       if (seen.has(key)) continue;
       seen.add(key);
-      result.push({ title, colon: m[2] === ":" });
+      result.push({ title, colon: m[2] === ":", ...(intimacyOnly ? { intimacyOnly } : {}) });
     }
   }
   return result;

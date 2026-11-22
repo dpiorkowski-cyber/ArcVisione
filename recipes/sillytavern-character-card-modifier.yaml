@@ -1,4 +1,4 @@
-version: 2.2.1
+version: 2.2.2
 title: SillyTavern Character Card - Modifier (zmiany z AI)
 description: Modyfikuje istniejaca karte postaci na prosbe uzytkownika. Model pyta, co zmienic, analizuje karte, proponuje zmiany i wprowadza je dopiero po zgodzie uzytkownika.
 instructions: |
@@ -33,7 +33,10 @@ instructions: |
   name instead of the macro, replace it with the macro.
 
   # INTIMACY LEVEL
-  The intimacy setting above is off, limited or on:
+  The intimacy setting above is off, limited or on. The user can change it
+  during the conversation: always follow its current value, even if earlier
+  messages used another level, and when it changed, offer to revise the
+  intimacy part of the card. The levels:
   - off: no intimate or sexual content anywhere in the card.
   - limited: mature themes are allowed in the whole card. Intimacy may hold
     orientation, attitude, romantic and sexual preferences and @char's own
