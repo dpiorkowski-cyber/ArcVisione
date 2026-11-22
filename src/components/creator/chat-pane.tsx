@@ -1,13 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { visualLines } from "@/components/cards/expandable-text";
 import { Button } from "@/components/ui/button";
 import { splitReply, type ReplyPart } from "@/lib/cards/reply-blocks";
+import { parseMarkdown } from "@/lib/chat/markdown";
+import { composeAnswer, findQuestions, parseAnswer, type Answer } from "@/lib/chat/options";
 import { cn } from "@/lib/utils";
 import type { StoredMessage } from "@/lib/sessions/types";
-import { ChatMarkdown } from "./chat-markdown";
+import { ChatMarkdown, type ChoicesView } from "./chat-markdown";
 
 export type ManualTarget = "description" | "firstMessage";
 
@@ -28,6 +30,11 @@ interface Props {
    * pokazane jako krótka informacja (treść po rozwinięciu).
    */
   blocksAsChanges?: boolean;
+  /**
+   * Klikane opcje A) B) C) w ostatniej odpowiedzi modelu: „Wstaw odpowiedzi” wkłada złożoną
+   * odpowiedź do pola wiadomości (bez wysyłania). Bez tego opcje są zwykłym tekstem.
+   */
+  onInsertAnswer?: (text: string) => void;
 }
 
 const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
@@ -45,9 +52,11 @@ export function ChatPane({
   follow,
   onUserScrollUp,
   blocksAsChanges = false,
+  onInsertAnswer,
 }: Props) {
   const t = useTranslations("Session");
   const endRef = useRef<HTMLDivElement>(null);
+  const lastIndex = messages.length - 1;
 
   useEffect(() => {
     if (follow) endRef.current?.scrollIntoView({ block: "end" });
@@ -103,6 +112,17 @@ export function ChatPane({
           onUseAs={m.role === "assistant" ? onUseAs : undefined}
           collapsible={i < messages.length - RECENT_EXPANDED}
           blocksAsChanges={blocksAsChanges && i > 0 && m.role === "assistant"}
+          choices={
+            i === 0 || m.role !== "assistant"
+              ? undefined
+              : i === lastIndex
+                ? draft || !onInsertAnswer
+                  ? undefined
+                  : { onInsert: onInsertAnswer }
+                : messages[i + 1]?.role === "user"
+                  ? { answeredWith: messages[i + 1]!.content }
+                  : undefined
+          }
         />
       ))}
       {draft && <Bubble role="assistant" label={t("assistant")} content={draft} />}
@@ -128,6 +148,7 @@ function Bubble({
   onUseAs,
   collapsible = false,
   blocksAsChanges = false,
+  choices,
 }: {
   role: StoredMessage["role"];
   label: string;
@@ -135,6 +156,7 @@ function Bubble({
   onUseAs?: (target: ManualTarget, text: string) => void;
   collapsible?: boolean;
   blocksAsChanges?: boolean;
+  choices?: BubbleChoices;
 }) {
   const parts = blocksAsChanges ? splitReply(content) : null;
   if (parts?.some((p) => p.kind === "block")) {
@@ -147,9 +169,13 @@ function Bubble({
       content={content}
       onUseAs={onUseAs}
       collapsible={collapsible}
+      choices={choices}
     />
   );
 }
+
+/** Ostatnia odpowiedź: klikane opcje; starsza: wybory odczytane z odpowiedzi użytkownika. */
+type BubbleChoices = { onInsert: (text: string) => void } | { answeredWith: string };
 
 /** Odpowiedź modyfikatora: proza jak zwykle, bloki jako „Wprowadzone do karty: …”. */
 function ChangesBubble({
@@ -199,18 +225,56 @@ function TextBubble({
   content,
   onUseAs,
   collapsible,
+  choices,
 }: {
   role: StoredMessage["role"];
   label: string;
   content: string;
   onUseAs?: (target: ManualTarget, text: string) => void;
   collapsible: boolean;
+  choices?: BubbleChoices;
 }) {
   const t = useTranslations("Session");
   const contentRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const canCollapse = collapsible && visualLines(content) > COLLAPSED_LINES + 2;
   const collapsed = canCollapse && !expanded;
+
+  // Klikane opcje: wybory w stanie komponentu (ostatnia odpowiedź) albo odczytane z odpowiedzi
+  // użytkownika (starsze). Nic nie jest zapisywane.
+  const questions = useMemo(
+    () => (role === "assistant" && choices ? findQuestions(parseMarkdown(content)) : []),
+    [role, choices, content],
+  );
+  const [picked, setPicked] = useState<ReadonlyMap<number, Answer>>(new Map());
+  const onInsert = choices && "onInsert" in choices ? choices.onInsert : undefined;
+  const answeredWith = choices && "answeredWith" in choices ? choices.answeredWith : undefined;
+  const answers = useMemo(
+    () => (answeredWith !== undefined ? parseAnswer(answeredWith, questions) : picked),
+    [answeredWith, questions, picked],
+  );
+  const update = (number: number, change: (answer: Answer) => Answer) =>
+    setPicked((prev) => {
+      const next = new Map(prev);
+      next.set(number, change(prev.get(number) ?? { letters: [] }));
+      return next;
+    });
+  const choiceView: ChoicesView | undefined = questions.length
+    ? {
+        questions,
+        answers,
+        readOnly: !onInsert,
+        onToggle: (number, letter) =>
+          update(number, (a) => ({
+            ...a,
+            letters: a.letters.includes(letter)
+              ? a.letters.filter((l) => l !== letter)
+              : [...a.letters, letter].sort(),
+          })),
+        onOwn: (number, text) => update(number, (a) => ({ ...a, own: text })),
+      }
+    : undefined;
+  const anyPicked = [...picked.values()].some((a) => a.letters.length > 0);
 
   function pick(target: ManualTarget) {
     const selection = window.getSelection();
@@ -235,7 +299,7 @@ function TextBubble({
           ref={contentRef}
           className={cn("text-sm leading-relaxed", collapsed && "max-h-36 overflow-hidden")}
         >
-          <ChatMarkdown text={content} />
+          <ChatMarkdown text={content} choices={choiceView} />
         </div>
       ) : (
         <div
@@ -246,6 +310,18 @@ function TextBubble({
           )}
         >
           {content}
+        </div>
+      )}
+      {onInsert && questions.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
+          <Button
+            size="sm"
+            disabled={!anyPicked}
+            onClick={() => onInsert(composeAnswer(questions, picked))}
+          >
+            {t("choicesInsert")}
+          </Button>
+          <span className="text-xs text-muted-foreground">{t("choicesHint")}</span>
         </div>
       )}
       {canCollapse && (

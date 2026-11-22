@@ -231,6 +231,7 @@ export function CreatorScreen({
             }
             onUseAs={moveToCard}
             blocksAsChanges={session.mode === "modify"}
+            onInsertAnswer={busy || awaitingReply ? undefined : prefill}
             follow={follow}
             onUserScrollUp={stopFollowing}
           />
