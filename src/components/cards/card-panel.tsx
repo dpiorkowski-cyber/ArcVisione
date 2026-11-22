@@ -21,6 +21,7 @@ import {
 } from "@/lib/cards/schema";
 import { parseTagField } from "@/lib/cards/tags";
 import { estimateTokens } from "@/lib/llm/tokens";
+import { useTokenCount } from "./use-token-count";
 import type { SaveState } from "@/components/creator/use-card-draft";
 
 interface Props {
@@ -76,7 +77,7 @@ export function CardPanel({
   };
   const issues = lintCard(fields);
   const canExport = !issues.includes("name_missing") && !issues.includes("description_missing");
-  const ownTokens = estimateTokens(draft.description);
+  const counted = useTokenCount(sessionId, draft.description);
 
   async function upload(file: File) {
     setUploading(true);
@@ -215,7 +216,9 @@ export function CardPanel({
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
           <span className="text-xs text-muted-foreground">
-            {t("tokens", { count: ownTokens })}
+            {counted?.exact
+              ? t("tokensExact", { count: counted.count })
+              : t("tokens", { count: counted?.count ?? estimateTokens(draft.description) })}
             {draft.tokenEstimate !== null &&
               ` · ${t("modelTokens", { count: draft.tokenEstimate })}`}
           </span>

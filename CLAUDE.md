@@ -162,6 +162,9 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   `AppSetting`) i w pamięci procesu: nowa ścieżka czytająca recipe / `env()` przed `loadSession` /
   `createSession` musi wołać `ensureRuntimeConfig()`. `baseEnv()` = sam .env.
 - Bez zgody autora nie używaj Lemonade (także lokalnie) - tylko tryb mock.
+- Z poprawek 2026-11-22: liczba tokenów Description z tokenizera Lemonade (`src/lib/llm/tokenize.ts`,
+  `POST /api/sessions/[id]/tokens`; poza generacją i kolejką GPU, jak health). Liczba podawana przez
+  model jest zaniżona, a znaki/4 myli się dla polskiego - do limitów używaj `countTokens`.
 
 ## Komendy
 - `pnpm dev` - tryb deweloperski

@@ -299,6 +299,7 @@
     "tags": "Tagi",
     "tagsPlaceholder": "fantasy, dramat, slow burn albo #fantasy #dramat",
     "tokens": "~{count} tokenów",
+    "tokensExact": "{count} tokenów (tokenizer modelu)",
     "modelTokens": "model: {count}",
     "pending": "Model zaproponował nową wersję tego pola.",
     "acceptPending": "Zastąp wersją modelu",
