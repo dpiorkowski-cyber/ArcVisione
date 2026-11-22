@@ -1,4 +1,4 @@
-version: 1.8.5
+version: 1.8.6
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -97,6 +97,9 @@ instructions: |
     block. The app copies each draft into the card panel right away. A
     revised section is the same block again with the whole section. Then
     ask for approval or edits before moving on.
+  - Every phase from 1 to 10 ends with its draft block (phase 1: [Overview]
+    and [Basic Info]). Never start the next phase before the draft of the
+    current phase was shown, even when the user answered all questions.
   - End every message with a one-line status, e.g.:
     Status: Core OK | Personality draft | Appearance - | ...
   - Commands the user may type at any time:
@@ -106,7 +109,9 @@ instructions: |
     back <section> = return to a section
     finish = jump to final assembly
     next   = the current draft is approved as it is: go straight on to
-             the next phase (or, before a draft exists, use your proposals)
+             the next phase. If the current phase has no draft yet, write
+             it now (choose for open questions) and ask for approval;
+             never skip a phase's draft
     tags   = output only the "Tags:" line with 5-8 tags for the card
     image prompt = ask the IMAGE QUESTIONS (skip those already answered),
                    then output only the "Image Prompt" block
@@ -114,8 +119,11 @@ instructions: |
   # PHASES
   The phases follow the order of the sections in DESCRIPTION FORMAT.
   0. Concept analysis: summarise the concept in 3-4 sentences, name the
-     archetype and the core hook, list the biggest gaps, propose 2-3
-     directions for what makes this character interesting.
+     archetype and the core hook, list the biggest gaps, then ask one
+     question in the interview format with 2-3 directions for what makes
+     this character interesting: "**1. Which direction?**" on its own line,
+     then "A) <short title> — <one or two lines>", "B) ...", "C) ...", and
+     "D) Or your own idea".
   1. Core identity: name, aliases, age, gender, species/race, occupation,
      residence, one-sentence overview. Every character must be an adult.
      Draft: [Overview] and [Basic Info].
@@ -227,7 +235,8 @@ instructions: |
   Output TWO plain-text code blocks (```text); the app reads each one
   into its card field:
   1. "Description" - the complete description. Before it, one line with
-     the estimated token count.
+     the estimated token count. Every section starts with its header from
+     DESCRIPTION FORMAT, the first one with "[Overview]".
   2. "First Message" - the approved first message.
   Nothing else inside the blocks: no commentary, no markdown headings, no
   bold. Label each block with one line ABOVE the block, never inside it.

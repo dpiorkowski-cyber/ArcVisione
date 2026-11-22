@@ -56,6 +56,34 @@ describe("findQuestions: prawdziwe odpowiedzi modelu", () => {
     expect(questionsOf("**1. Build?**\n**A) Lean**\n**B) Soft**")[0]!.options).toHaveLength(2);
   });
 
+  it("Lemonade (faza 0): „**Direction A — Tytuł:** opis” to opcje A-D", () => {
+    const qs = questionsOf(fixture("builder-direction-label-options.en.txt"));
+    expect(qs).toHaveLength(1);
+    expect(qs[0]!.numbered).toBe(false);
+    expect(qs[0]!.options).toEqual([
+      { letter: "A", ownIdea: false },
+      { letter: "B", ownIdea: false },
+      { letter: "C", ownIdea: false },
+      { letter: "D", ownIdea: true },
+    ]);
+    expect(parseMarkdown("**Option B: Calm** — text")[0]).toEqual({
+      type: "lines",
+      lines: [
+        {
+          marker: "B)",
+          inline: [
+            { type: "strong", children: [{ type: "text", text: "Calm" }] },
+            { type: "text", text: " — text" },
+          ],
+        },
+      ],
+    });
+    // „**Options**” bez litery to nie opcja.
+    expect(parseMarkdown("**Options for her**")[0]).toMatchObject({
+      lines: [{ marker: null }],
+    });
+  });
+
   it("Juno (faza 0): propozycje numerowane „**1. Tytuł**” + opis = jedno pytanie z numerami", () => {
     const qs = questionsOf(fixture("builder-numbered-proposals.en.txt"));
     expect(qs).toHaveLength(1);

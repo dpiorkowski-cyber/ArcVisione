@@ -52,7 +52,23 @@ export function parseInline(text: string): Inline[] {
  */
 const BOLD_OPTION = /^\s*\*\*([A-H][).])\s*([^*]*?)\s*\*\*\s*(.*)$/;
 
+/**
+ * Opcja z pogrubionym słowem i literą: „**Direction A — The Infectious Socialite:** opis”,
+ * „**Option B: …**” (test na Lemonade, faza 0). Tylko litery A-H.
+ */
+const LABELED_OPTION =
+  /^\s*\*\*(?:direction|option|proposal|choice|kierunek|opcja|propozycja|wariant)\s+([A-H])\b\s*(?:[—–:.)-]\s*)?([^*]*?)\s*:?\s*\*\*\s*(.*)$/i;
+
 function parseLine(line: string): MdLine {
+  const labeled = LABELED_OPTION.exec(line);
+  if (labeled) {
+    const [, letter, title, rest] = labeled as unknown as [string, string, string, string];
+    const tail = parseInline(title ? ` ${rest}`.trimEnd() : rest);
+    return {
+      marker: `${letter.toUpperCase()})`,
+      inline: title ? [{ type: "strong", children: parseInline(title) }, ...tail] : tail,
+    };
+  }
   const bold = BOLD_OPTION.exec(line);
   if (bold) {
     const [, marker, title, rest] = bold as unknown as [string, string, string, string];
