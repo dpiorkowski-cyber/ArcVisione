@@ -270,6 +270,7 @@
       "full": "Całość"
     },
     "sectionIntro": "Bez nagłówka",
+    "sectionEmpty": "jeszcze pusta",
     "phases": "Fazy kreatora",
     "phaseState": {
       "ok": "gotowe",

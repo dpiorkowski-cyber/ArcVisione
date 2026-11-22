@@ -270,6 +270,7 @@
       "full": "Full text"
     },
     "sectionIntro": "No heading",
+    "sectionEmpty": "still empty",
     "phases": "Creator phases",
     "phaseState": {
       "ok": "done",

@@ -12,8 +12,11 @@ export interface DescriptionSection {
   gap: number;
 }
 
-/** Linia nagłówka sekcji: `[Nazwa]` albo `[Nazwa: ...` na początku linii. */
-const HEADER = /^[ \t]*\[(\p{L}[^\]\[:\n{}]{0,59}?)\s*(?:\]|:)/u;
+/**
+ * Linia nagłówka sekcji: `[Nazwa]` albo `[Nazwa: ...` na początku linii. Nazwa może zawierać
+ * makro (`[Relationship with {{user}}: …]` z Small Card), ale zaczyna się od litery.
+ */
+const HEADER = /^[ \t]*\[(\p{L}[^\]\[:\n]{0,59}?)\s*(?:\]|:)/u;
 
 /** Sama linia z kilkoma nagłówkami (`[Likes] [Dislikes] [Fears]`). */
 const HEADER_ONLY_LINE = /^[ \t]*(?:\[[^\]\[\n{}]+\][ \t]*)+$/;
@@ -51,7 +54,7 @@ export function hasSections(description: string): boolean {
 }
 
 /** Klucz do porównania nagłówków („[Personality: ...]” i „[Personality]” to ta sama sekcja). */
-function sectionKey(title: string): string {
+export function sectionKey(title: string): string {
   return title.toLowerCase().replace(/\s+/g, " ").trim();
 }
 

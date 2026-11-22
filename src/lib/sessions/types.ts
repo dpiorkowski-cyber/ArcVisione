@@ -2,6 +2,7 @@ import type { CreatorMode } from "@/lib/recipes/schema";
 import type { CardRating } from "@/lib/cards/rating";
 import { z } from "zod";
 import type { CardDraft } from "@/lib/cards/schema";
+import type { ExpectedSection } from "@/lib/cards/expected-sections";
 
 // Typy współdzielone przez serwer i klienta (bez importów serwerowych).
 
@@ -39,6 +40,8 @@ export interface SessionView {
   mode: CreatorMode;
   recipeTitle: string;
   activities: string[];
+  /** Sekcje Description z układu recipe (puste = edytor bez listy sekcji do wypełnienia). */
+  descriptionSections: ExpectedSection[];
   messages: StoredMessage[];
   draft: CardDraft;
   recipeKey: string;

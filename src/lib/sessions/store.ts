@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { expectedSections } from "@/lib/cards/expected-sections";
 import { extractName } from "@/lib/cards/parser";
 import { compactReply } from "@/lib/cards/reply-blocks";
 import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
@@ -333,11 +334,15 @@ export function sessionContext(
 
 export function toSessionView(session: LoadedSession): SessionView {
   const recipe = getRecipe(session.recipeKey);
+  const params = resolveParams(recipe, session.params, { maxRating: session.rating });
   return {
     id: session.id,
     mode: recipeKeyToMode[session.recipeKey],
     recipeTitle: recipe.title,
     activities: recipe.activities,
+    descriptionSections: expectedSections(recipe.instructions, {
+      intimacy: (params.nsfw ?? "off") !== "off",
+    }),
     messages: session.messages,
     draft: session.draft,
     recipeKey: session.recipeKey,

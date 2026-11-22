@@ -11,6 +11,7 @@ import { DescriptionEditor } from "./description-editor";
 import { ExpandableTextarea } from "./expandable-textarea";
 import { SceneHeaderControls } from "./scene-header-controls";
 import { lintCard } from "@/lib/cards/draft";
+import type { ExpectedSection } from "@/lib/cards/expected-sections";
 import type { SceneVariant } from "@/lib/cards/scene-header";
 import {
   CARD_LIMITS,
@@ -40,6 +41,8 @@ interface Props {
   commands?: readonly string[];
   commandsDisabled?: boolean;
   onCommand?: (command: string) => void;
+  /** Sekcje Description z układu recipe: puste do wypełnienia, wypełnione wyróżnione. */
+  expectedSections?: readonly ExpectedSection[];
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -59,6 +62,7 @@ export function CardPanel({
   commands = [],
   commandsDisabled = false,
   onCommand,
+  expectedSections,
 }: Props) {
   const t = useTranslations("Card");
   const ids = useId();
@@ -230,6 +234,7 @@ export function CardPanel({
           value={draft.description}
           maxLength={CARD_LIMITS.description}
           className="font-mono text-xs"
+          expected={expectedSections}
           onChange={(value) => onEdit("description", value)}
         />
         {pendingNotice("description")}

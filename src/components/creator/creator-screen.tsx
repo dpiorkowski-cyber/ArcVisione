@@ -368,6 +368,7 @@ export function CreatorScreen({
             onImage={card.setImageKey}
             onSceneVariant={card.sceneVariant}
             commands={session.activities}
+            expectedSections={session.descriptionSections}
             commandsDisabled={busy || awaitingReply}
             onCommand={(command) => {
               setTab("chat");
