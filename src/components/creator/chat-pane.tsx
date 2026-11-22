@@ -243,7 +243,7 @@ function TextBubble({
         <Button
           size="xs"
           variant="ghost"
-          className="mt-1"
+          className="mx-auto mt-1 flex text-[13px] text-[#007063] hover:text-[#007063]"
           aria-expanded={expanded}
           onClick={() => setExpanded((e) => !e)}
         >
