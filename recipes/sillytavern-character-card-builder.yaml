@@ -1,4 +1,4 @@
-version: 1.8.7
+version: 1.8.8
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -104,7 +104,7 @@ instructions: |
     Never start the next phase before the draft of the current phase was
     shown.
   - End every message with a one-line status, e.g.:
-    Status: Core OK | Personality draft | Appearance - | ...
+    Status: Core OK | Appearance draft | Personality - | ...
   - Commands the user may type at any time:
     status = full checklist with what is still missing
     draft  = show the whole description assembled so far
