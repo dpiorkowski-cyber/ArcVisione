@@ -209,6 +209,9 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 - Serwery LLM w tailnecie jako provider (tylko admin).
 - Edycja recipe z panelu admina.
 - Kilka obrazów domyślnych / monogram.
+- Ręczne testy własnych połączeń API (Faza 5) z prawdziwym kluczem OpenRouter / OpenAI /
+  Anthropic - lista w `docs/HANDOFF.md` („Backlog: testy własnych połączeń API”); odłożone
+  2026-11-22, bo autor nie ma teraz klucza zewnętrznego modelu.
 - Ręczny test na Lemonade szybkiego kreatora 1.4.0 (odłożony przez autora 2026-11-12):
   pytania o obraz w rundzie 1; karta w 3 krótkich odpowiedziach przez „Dalej” (Description,
   First Message, tagi + prompt obrazu); nic nie ucięte, a gdy jednak - „Kontynuuj” dopisuje
