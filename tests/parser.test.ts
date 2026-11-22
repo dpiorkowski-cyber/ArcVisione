@@ -100,6 +100,17 @@ describe("parser: Big Card „Lucia” (test autora 2026-11-22)", () => {
     );
   });
 
+  it("szkic [Overview] + [Basic Info] obok pytań z opcjami: opcje to nie tagi (Ariadne)", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-section-draft-options-not-tags.en.txt"),
+      undefined,
+      { sectionDraft: "" },
+    );
+    expect(parsed.description).toMatch(/^\[Overview\]\nAriadne "La Petite" Choomba/);
+    expect(parsed.name).toBe('Ariadne "La Petite" Choomba');
+    expect(parsed.tags).toBeUndefined();
+  });
+
   it("prompt obrazu bez etykiety (Valentina, builder 1.8.0) rozpoznany po treści", () => {
     const parsed = parseAssistantMessage(
       fixture("builder-image-prompt-unlabeled.en.txt"),

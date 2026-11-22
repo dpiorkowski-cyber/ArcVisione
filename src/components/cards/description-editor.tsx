@@ -19,6 +19,39 @@ import { ExpandableTextarea } from "./expandable-textarea";
 
 type View = "sections" | "full";
 
+/**
+ * Pole jednej sekcji. Podział na sekcje obcina puste linie na końcu sekcji (idą do odstępu),
+ * więc w trakcie pisania pole trzyma własny tekst - inaczej Enter na końcu sekcji (i w pustej
+ * sekcji) nie dodawał nowej linii. Po wyjściu z pola znowu pokazuje tekst z Description.
+ */
+function SectionTextarea({
+  label,
+  value,
+  className,
+  onText,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+  onText: (text: string) => void;
+}) {
+  const [local, setLocal] = useState<string | null>(null);
+  return (
+    <Textarea
+      aria-label={label}
+      value={local ?? value}
+      rows={3}
+      className={className}
+      onFocus={() => setLocal(value)}
+      onBlur={() => setLocal(null)}
+      onChange={(e) => {
+        setLocal(e.target.value);
+        onText(e.target.value);
+      }}
+    />
+  );
+}
+
 /** Klucz okienka: ten sam dla pustej sekcji i dla niej po wpisaniu (bez utraty fokusu). */
 function itemKeys(items: readonly OutlineItem[]): string[] {
   const seen = new Map<string, number>();
@@ -152,13 +185,11 @@ export function DescriptionEditor({
                 </button>
                 {isOpen && (
                   <div className="px-2 pb-2">
-                    <Textarea
-                      aria-label={title}
+                    <SectionTextarea
+                      label={title}
                       value={missing ? emptySectionHeader(item.expected) : item.section.text}
-                      rows={3}
                       className={cn("bg-background", className)}
-                      onChange={(e) => {
-                        const text = e.target.value;
+                      onText={(text) => {
                         if (!missing) {
                           emit(replaceSection(value, item.index, text));
                           return;

@@ -1,4 +1,4 @@
-version: 1.9.0
+version: 1.9.1
 title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -22,10 +22,11 @@ instructions: |
   short interjections from their own language (for example a Latina in an
   English card saying "mira" or "dale"), sparingly and never as whole
   sentences; everything else stays in {{ card_language }}. Never refuse such a
-  request. When @char comes from a place where another language is spoken,
-  tell the user once, briefly, that by default the card stays fully in
-  {{ card_language }} but they can ask for occasional words from @char's
-  language.
+  request. In round 1, and only when @char comes from a place where another
+  language is spoken, tell the user in one short sentence that by default
+  the card stays fully in {{ card_language }} but they can ask for occasional
+  words from @char's language. Say it only that one time, never in other
+  messages.
 
   # INTIMACY LEVEL
   The intimacy setting above is off, limited or on:
@@ -199,7 +200,9 @@ instructions: |
   bold. Label each block with one line ABOVE the block, never inside it.
   Tags always as one line "Tags: tag1, tag2, ..." with 5-8 tags.
   Never show the user the names of these instruction sections (such as
-  IMAGE QUESTIONS); just ask the questions.
+  IMAGE QUESTIONS) or internal notes about them; just ask the questions.
+  When asking for approval, ask one plain question: approve, or say what
+  to change. Never offer choices that mean the same thing.
   When the card is complete, never tell the user to copy the blocks into
   SillyTavern by hand: they save the card in ArcVisione and export it from
   there (PNG or JSON) to import it into SillyTavern.

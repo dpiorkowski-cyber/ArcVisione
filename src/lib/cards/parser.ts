@@ -845,9 +845,16 @@ export function parseAssistantMessage(
   result.description ??= edited.description;
   result.firstMessage ??= edited.firstMessage;
 
-  // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty.
+  // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty: pełnego Description
+  // albo First Message. Szkic sekcji z wywiadu Big Card się nie liczy - obok są pytania z
+  // opcjami po przecinku („B) Physical — scratching, biting, …” jako tagi, sesja Ariadne).
+  const fullDescription =
+    description !== undefined &&
+    (options.sectionDraft === undefined || namedSectionCount(description.content) >= 4);
+  const cardBlocks = Boolean(fullDescription || resumed || firstMessage || options.currentCard);
   const tags =
-    labeledTags ?? (result.description || result.firstMessage ? extractTags(outside) : undefined);
+    labeledTags ??
+    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined);
   if (tags) result.tags = tags;
 
   return finish(result, warnings);
