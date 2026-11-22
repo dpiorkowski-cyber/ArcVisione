@@ -94,6 +94,34 @@ describe("parser: fixture'y z prawdziwego modelu", () => {
     expect(parsed.warnings).toContain("continuation_merged");
   });
 
+  it("propozycje First Message w bloku „[First Message Options]” nie trafiają do pola (Big Card)", () => {
+    const parsed = parseAssistantMessage(fixture("builder-first-message-options.en.txt"));
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("etykieta z propozycjami nad blokiem też nie wskazuje pola, krótka linia prozy w FM tak", () => {
+    const options = parseAssistantMessage(
+      "Propozycje First Message:\n\n```text\nA) Scena w deszczu.\nB) Scena w barze.\n```\n",
+      undefined,
+      { loneFirstMessage: true },
+    );
+    expect(options.firstMessage).toBeUndefined();
+    const prose = parseAssistantMessage(
+      "First Message\n\n```text\nThe scenario was simple.\n\n{{char}} waits at the door.\n```\n",
+    );
+    expect(prose.firstMessage).toMatch(/^The scenario was simple\./);
+  });
+
+  it("szkic First Message z etykietą „[First Message]” w bloku trafia do pola (Big Card)", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-first-message-draft-bracket-label.en.txt"),
+    );
+    expect(parsed.firstMessage).toMatch(/^\[🕰️ 23:47 \|/);
+    expect(parsed.firstMessage).not.toMatch(/\[First Message\]/);
+    expect(parsed.firstMessage).toMatch(/tonight\?"$/);
+  });
+
   it("kontynuacja bez poprzedniej ucięty wiadomości nie nadpisuje Description", () => {
     const parsed = parseAssistantMessage(fixture("quick-final-card-continued.en.txt"));
     expect(parsed.description).toBeUndefined();

@@ -84,10 +84,23 @@ function tokenEstimateOf(line: string): number | undefined {
   return m ? parseNumber(m[0]) : undefined;
 }
 
+/**
+ * Etykieta bloku z propozycjami do wyboru („[First Message Options]”, „Propozycje First
+ * Message”) - to nie treść pola, nawet gdy nazywa pole (Big Card, faza First Message).
+ */
+const OPTIONS_LABEL =
+  /\b(?:options?|proposals?|ideas?|choices?|scenarios?|variants?|alternatives?)\b|opcj|propozycj|wariant|pomysł|scenariusz/i;
+
+function isOptionsLabel(label: string): boolean {
+  const plain = stripMarkdown(label).replace(/^\[(.+)\]$/, "$1");
+  return plain.length <= 40 && OPTIONS_LABEL.test(plain);
+}
+
 function classifyLabel(label: string): BlockKind {
   const l = stripMarkdown(label).toLowerCase();
   // Etykieta to krótka linia, nie zdanie komentarza („Oto gotowa karta i wiadomość…”).
   if (l.length > 40 || /[.!?]$/.test(l)) return "unknown";
+  if (isOptionsLabel(l)) return "unknown";
   if (/image\s*prompt|prompt\s+(?:do\s+)?(?:generowania\s+)?(?:obrazu|grafiki)/.test(l)) {
     return "imagePrompt";
   }
@@ -250,13 +263,19 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   // Etykieta „Description” nad zwykłą prozą bez żadnej sekcji [..] to pomyłka modelu:
   // Description zawsze ma sekcje, więc taki blok jest First Message (karta „Pani Zbigniewa”).
   const misnamed = byLabel === "description" && (content.match(SECTION_HEADER) ?? []).length === 0;
+  const firstContentLine = stripMarkdown(content.split("\n").find((l) => l.trim()) ?? "");
+  const options =
+    isOptionsLabel(outerLabel) ||
+    (/^\[[^\]]+\]$/.test(firstContentLine) && isOptionsLabel(firstContentLine));
   const kind = strong
     ? byContent
-    : misnamed
-      ? "firstMessage"
-      : byLabel !== "unknown"
-        ? byLabel
-        : byContent;
+    : options
+      ? "unknown"
+      : misnamed
+        ? "firstMessage"
+        : byLabel !== "unknown"
+          ? byLabel
+          : byContent;
   const labeled = !strong && byLabel !== "unknown";
   return { label, content, closed, tokenEstimate, kind, labeled };
 }

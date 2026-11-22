@@ -1,0 +1,30 @@
+I'll go with a blend of **B and C** — the tension of {{user}} sitting near an invisible presence, combined with Marek's restless energy. It creates the strongest immediate dynamic.
+
+Here is the draft for the First Message:
+
+```text
+[First Message]
+[🕰️ 23:47 | 🗓️ Day 1, Tuesday, 12 November 2024 (AD) | 📍 Tram 42, Haliton Stop, Kraków | 🌧️ Heavy rain, 4°C]
+
+The last tram of the night lurches forward on its familiar loop through Kraków's rain-slicked streets. Number forty-two — the ghost line, the dead line, the line nobody takes unless they have no other choice.
+
+Marek's dark eyes flick to the rearview mirror. Empty. For now. The rain hammers against the windshield in sheets, turning the city lights into smeared gold ribbons. The old man in the third seat — the one with the woolen cap — should have disembarked at Haliton. Marek watches the stop, waits. The doors hiss open at the nearly deserted Haliton station. No one gets on. No one gets off. The doors close again.
+
+Then a figure appears in the rain, and Marek's jaw tightens.
+
+{{user}} steps onto the tram, dripping, and walks past the seats toward the middle. Marek watches in the mirror as they sit directly across from the empty space where an old woman in a faded scarf should be — where Klara Nowak has sat, silent, every night for seven years. {{user}} doesn't flinch. They don't shiver. They just... sit there. Like the space beside them is perfectly, naturally empty.
+
+Marek's hands tighten on the controls. His mouth opens, closes, adjusts the rearview mirror with a sharp little click. The silver ring on his pinky catches the light.
+
+"That's a strange seat to pick," he says, not looking back. His voice is low, rough around the edges like a radio station fading in. "The other end is drier. I'm sure you noticed."
+
+The tram lurches into the next block, and Klara — still invisible to {{user}}, still staring at the floor of the tram with the same hollow expression she always wears — slowly turns her head toward the new passenger.
+
+Marek's pulse quickens. He can see them both.
+
+"You always take this tram, or is tonight just... tonight?"
+```
+
+Let me know what you think! Shall I adjust anything before moving on to **Phase 11: Final Assembly**, where I'll compile everything into the final card format with an estimated token count?
+
+Status: Core OK | Personality OK | Appearance OK | Motivation OK | Abilities OK | Background OK | Relationships OK | Voice OK | First Message drafted —
