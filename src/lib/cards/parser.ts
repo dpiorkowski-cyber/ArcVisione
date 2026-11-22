@@ -1,4 +1,5 @@
 import { namedSectionCount, patchSections, sectionTitle } from "./description-sections";
+import { splitSceneHeader } from "./scene-header";
 import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
 import { splitTagInput } from "./tags";
 
@@ -99,6 +100,12 @@ function tokenEstimateOf(line: string): number | undefined {
  */
 const OPTIONS_LABEL =
   /\b(?:options?|proposals?|ideas?|choices?|scenarios?|variants?|alternatives?)\b|opcj|propozycj|wariant|pomysł|scenariusz/i;
+
+/** Blok zaczyna się od znacznika sceny i ma pod nim treść sceny. */
+function startsWithSceneHeader(content: string): boolean {
+  const { header, body } = splitSceneHeader(content);
+  return header !== null && body.trim().length > 0;
+}
 
 /** Nagłówki w nawiasach, które nie są sekcjami karty (Big Card: status, pytania). */
 const NOT_CARD_SECTION = /^(?:status|checklist|questions?|image questions|pytania)\b/i;
@@ -279,16 +286,20 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   const options =
     isOptionsLabel(outerLabel) ||
     (/^\[[^\]]+\]$/.test(firstContentLine) && isOptionsLabel(firstContentLine));
+  // Znacznik sceny ([🕰️ … | 🗓️ …]) jest zawsze pierwszą linią First Message: taki blok jest
+  // First Message także bez etykiety i samodzielnie (quick PL z myśleniem: FM w osobnej
+  // odpowiedzi pod zdaniem „Oto druga część — pierwsza wiadomość…”).
+  const scene = !strong && !options && startsWithSceneHeader(content);
   const kind = strong
     ? byContent
     : options
       ? "unknown"
-      : misnamed
+      : misnamed || scene
         ? "firstMessage"
         : byLabel !== "unknown"
           ? byLabel
           : byContent;
-  const labeled = !strong && byLabel !== "unknown";
+  const labeled = !strong && (byLabel !== "unknown" || scene);
   return { label, content, closed, tokenEstimate, kind, labeled };
 }
 
@@ -352,13 +363,13 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
   return undefined;
 }
 
-/** Etykieta imienia w języku karty (en / pl). */
-const NAME_LABEL = String.raw`(?:Name|Full Name|Imię(?:\s+i\s+nazwisko)?|Nazwa)`;
+/** Etykieta imienia w języku karty (en / pl), także łączona („Imię / Przydomki:”). */
+const NAME_LABEL = String.raw`(?:Name|Full Name|Imię(?:\s+i\s+nazwisko)?|Nazwa)(?:\s*\/\s*[^:/\n]{1,30})*`;
 /** Nagłówek sekcji z danymi podstawowymi (en / pl). */
 const BASIC_INFO = String.raw`\[(?:Basic Info|Core Identity|Podstawowe informacje|Informacje podstawowe|Dane podstawowe)\]`;
 /** Pierwsza wartość bez etykiety, która imieniem nie jest (Aliases / Age… zamiast imienia). */
 const NOT_A_NAME =
-  /^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
+  /^(?:Name|Imię|Nazwa|Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)$|^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
 
 export function extractName(description: string): string | undefined {
   // „Name:” na początku linii albo zaraz po nagłówku sekcji („[Podstawowe informacje] Imię: …”,
@@ -671,7 +682,9 @@ export function parseAssistantMessage(
     ? extractBlocks(previous).blocks.find((b) => b.kind === "description" && !b.closed)
     : undefined;
   const head = blocks[0];
-  const headIsFirstMessage = head.labeled && classifyLabel(head.label) === "firstMessage";
+  const headIsFirstMessage =
+    head.labeled &&
+    (classifyLabel(head.label) === "firstMessage" || startsWithSceneHeader(head.content));
   const resumed =
     !description &&
     (head.kind === "continuation" ||

@@ -111,6 +111,33 @@ describe("parser: fixture'y z prawdziwego modelu", () => {
     expect(extractName('[Basic Info] Marek Wrona / "Marek" / 37')).toBe("Marek Wrona");
   });
 
+  it("imię z łączonej etykiety „Imię / Przydomki: …” (quick PL z myśleniem)", () => {
+    const parsed = parseAssistantMessage(
+      fixture("quick-pl-thinking-description-name-aliases.pl.txt"),
+    );
+    expect(parsed.description).toMatch(/^\[Overview\]/);
+    expect(parsed.name).toBe('Seamus "Ogień" O\'Brien');
+    expect(extractName("[Basic Info]\nName / Aliases: Ilsa / none\nAge: 41")).toBe("Ilsa");
+    expect(extractName("[Basic Info] Imię / Wiek / Płeć")).toBeUndefined();
+  });
+
+  it("samodzielny blok ze znacznikiem sceny to First Message, w kolejnej odpowiedzi quick", () => {
+    const description = fixture("quick-pl-thinking-description-name-aliases.pl.txt");
+    const alone = fixture("quick-pl-thinking-first-message-alone-scene-header.pl.txt");
+    const parsed = parseAssistantMessage(alone, description);
+    expect(parsed.firstMessage).toMatch(/^\[🕰️ 19:30 \|/);
+    expect(parsed.firstMessage).toMatch(/czekając na reakcję\.$/);
+    expect(parsed.description).toBeUndefined();
+    const draft = applyNewMessages(emptyDraft(), [
+      { role: "user", content: "(prompt)" },
+      { role: "assistant", content: description },
+      { role: "user", content: "dalej" },
+      { role: "assistant", content: alone },
+    ]);
+    expect(draft.description).toMatch(/^\[Overview\]/);
+    expect(draft.firstMessage).toMatch(/^\[🕰️ 19:30 \|/);
+  });
+
   it("propozycje First Message w bloku „[First Message Options]” nie trafiają do pola (Big Card)", () => {
     const parsed = parseAssistantMessage(fixture("builder-first-message-options.en.txt"));
     expect(parsed.firstMessage).toBeUndefined();

@@ -1,0 +1,17 @@
+Oto druga część — pierwsza wiadomość, otwierająca scenę.
+
+```text
+[🕰️ 19:30 | 🗓️ Day 1, Monday, 14 October 2024 (AD) | 📍 Pub "Pod Kotwicą", nabrzeże portowe w Gdańsku | 🌧️ Deszcz, 9°C]
+
+Seamus przeciera szklankę szmatką, choć jest już dawno czysta. Jego wzrok błądzi między kroplami deszczu spływającymi po szybie a nową barmanką, która stoi przed barem z miną kogoś, kto właśnie przekonał się, że gdański port po zmroku wygląda zupełnie inaczej niż w folderach turystycznych.
+
+"Aye, deszcz w Gdańsku to nie jest pogoda, lad lad — to styl życia," mruczy pod nosem, odstawiając szklankę i sięgając pod blat po busolę. Przesuwa palcem po jej mosiężnej powierzchni, jakby ładował się przed czymś trudnym.
+
+W pubie jest pusto. Tylko kilka osób przy kącie, jeden stary rybak gapi się w kufel tak intensywnie, jakby szukał w nim prawdy o wszechświecie. Seamus wzdycha, poprawia skórzany fartuch i patrzy prosto na {{user}}, tym razem z uśmiechem, który nie dociera do oczu.
+
+"Więc... ty jesteś nowa, aye? Dobrze, że przyszłaś, bo te szklanki same się nie umyją, a deszcz za oknem i tak nie wyłączy. Powiem ci jedno — tu nie będzie łatwo, ale jak przetrwasz pierwszą noc, to zostaniesz z nami na zawsze. Tak mówi tradycja." Przysuwa w stronę {{user}} brudną ścierkę i ciężką szmatę do zmywania. "Zacznij od tego. A potem... potem usiądziemy i opowiem ci, dlaczego nigdy nie powinnaś ufać pogodzie w tym porcie."
+
+Mruga porozumiewawczo i wskazuje ręką w stronę pustego baru, czekając na reakcję.
+```
+
+Naciśnij "następny", aby otrzymać ostatnią część — tagi, najważniejsze założenia i prompt do obrazu.
