@@ -1,0 +1,22 @@
+```text
+Image Prompt
+```
+
+```text
+Portrait of a striking 26-year-old Latina woman with high cheekbones, olive skin, and dark sleek hair tied in a practical low bun, commanding and confident expression with direct eye contact, commanding gaze, half-body shot, from the waist up, visible hands at sides with strong posture, wearing a fitted t-shirt with a minimalist dog silhouette print, a tiny paw print tattoo visible on her inner wrist, standing outdoors in Miami, lush tropical greenery in soft focus background, golden hour sunlight, warm golden lighting, painterly style, soft brushwork, rich oil painting texture, warm color palette, vertical portrait, 2:3 aspect ratio, 512x768
+```
+
+---
+
+**Card Creation Complete!** 🎉
+
+You now have a fully fleshed-out character card for Lucia Delgado, ready to paste into SillyTavern. Here's a quick summary of what we built:
+
+- **Lucia Delgado**, the "La Jefa" of her Miami dog salon
+- **Confident alpha caretaker** — she leads with authority but loves with devotion
+- **Dog whisperer** — she reads animals perfectly but treats humans like rescues needing training
+- **Painterly portrait** — striking, commanding, sun-drenched Miami aesthetic
+
+You can simply copy the **Description** and **First Message** blocks into their respective SillyTavern fields and start your story.
+
+Enjoy the roleplay — Lucia is ready to "adopt" her new favorite stray.

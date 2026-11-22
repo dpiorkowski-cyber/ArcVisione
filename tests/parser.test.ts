@@ -7,7 +7,9 @@ import {
   extractPhaseStatus,
   extractTags,
   fixMacros,
+  markdownSectionDrafts,
   parseAssistantMessage,
+  splitLikesLine,
 } from "@/lib/cards/parser";
 import { emptyDraft } from "@/lib/cards/schema";
 
@@ -46,6 +48,94 @@ describe("parser: format idealny", () => {
     expect(parsed.tags).toEqual(["fantasy", "archivist", "slow burn", "mystery", "drama"]);
     expect(parsed.tokenEstimate).toBe(850);
     expect(parsed.warnings).toEqual([]);
+  });
+});
+
+describe("parser: Big Card „Lucia” (test autora 2026-11-22)", () => {
+  it("szkic sekcji w markdownie („**Appearance Draft:**” + kursywa) trafia do szkicu karty", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-markdown-section-draft.en.txt"),
+      undefined,
+      {
+        sectionDraft: "",
+      },
+    );
+    expect(parsed.description).toMatch(/^\[Appearance\] Lucia stands tall and striking/);
+    expect(parsed.description).toMatch(
+      /clipping into something sharp and precise when dealing with people\.$/,
+    );
+    expect(parsed.description).not.toContain("*");
+    expect(parsed.description).not.toMatch(/Phase 4|Motivation/);
+  });
+
+  it("bez trybu Big Card szkic w markdownie nie jest Description", () => {
+    const parsed = parseAssistantMessage(fixture("builder-markdown-section-draft.en.txt"));
+    expect(parsed.description).toBeUndefined();
+  });
+
+  it("„Here's the finalized **Voice** draft” = sekcja [Speech] z pod-etykietami", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-markdown-section-draft-voice.en.txt"),
+      undefined,
+      { sectionDraft: "[Appearance] Tall.\n\n[Intimacy] Old." },
+    );
+    const description = parsed.description ?? "";
+    expect(description).toMatch(
+      /^\[Appearance\] Tall\.\n\n\[Intimacy\] Old\.\n\n\[Speech\]\nSpeech: Direct, clipped/,
+    );
+    expect(description).toContain("Verbal Tics: A sharp click");
+    expect(description).toContain("Sample Lines:");
+    expect(description).toMatch(/we'll get there\."$/);
+    expect(description).not.toMatch(/housekeeping|All sections|Phase 10/);
+  });
+
+  it("„**Revised Intimacy Draft:**” podmienia istniejącą sekcję [Intimacy]", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-markdown-section-draft-revised.en.txt"),
+      undefined,
+      { sectionDraft: "[Appearance] Tall.\n\n[Intimacy] Old.\n\n[Background] Miami." },
+    );
+    expect(parsed.description).toMatch(
+      /^\[Appearance\] Tall\.\n\n\[Intimacy\] Pansexual — drawn to energy[^\n]*hide who she is\.\n\n\[Background\] Miami\.$/,
+    );
+  });
+
+  it("nazwy faz wywiadu na sekcje karty, zwykłe zdanie ze słowem „draft” to nie szkic", () => {
+    expect(markdownSectionDrafts(["**Motivation Draft:**", "*Wants a shelter.*"])).toEqual([
+      "[Goals & Motivation] Wants a shelter.",
+    ]);
+    expect(markdownSectionDrafts(["## Abilities draft", "Strong.", "---", "Other."])).toEqual([
+      "[Abilities & Limitations] Strong.",
+    ]);
+    expect(markdownSectionDrafts(["**Personality Draft So Far:**", "*Bold.*"])).toEqual([
+      "[Personality] Bold.",
+    ]);
+    expect(markdownSectionDrafts(["Here is the appearance draft for you:", "Tall."])).toEqual([]);
+    expect(markdownSectionDrafts(["**Status draft:**", "x"])).toEqual([]);
+    // Podsumowanie postaci w trakcie wywiadu, nie sekcja (Lucia, faza 1).
+    expect(
+      markdownSectionDrafts(["**Current Draft Sketch — Lucia Delgado**", "*La Jefa.*"]),
+    ).toEqual([]);
+  });
+
+  it("etykieta „Image Prompt” w osobnym bloku, prompt w następnym bloku", () => {
+    const parsed = parseAssistantMessage(fixture("builder-image-prompt-label-own-block.en.txt"));
+    expect(parsed.imagePrompt).toMatch(/^Portrait of a striking 26-year-old Latina woman/);
+    expect(parsed.imagePrompt).toMatch(/512x768$/);
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("[Likes] [Dislikes] [Fears] w jednej linii - każda sekcja w osobnej linii", () => {
+    expect(
+      splitLikesLine(
+        "[Overview] A.\n\n[Likes] dogs [Dislikes] cats [Fears] rain\n\n[Background] B.",
+      ),
+    ).toBe("[Overview] A.\n\n[Likes] dogs\n\n[Dislikes] cats\n\n[Fears] rain\n\n[Background] B.");
+    expect(splitLikesLine("[Habits: x]\n[Likes: dogs] [Dislikes: cats] [Fears: rain]")).toBe(
+      "[Habits: x]\n[Likes: dogs]\n[Dislikes: cats]\n[Fears: rain]",
+    );
+    expect(splitLikesLine("[Speech] says [Dislikes] here")).toBe("[Speech] says [Dislikes] here");
   });
 });
 

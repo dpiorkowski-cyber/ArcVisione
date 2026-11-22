@@ -203,10 +203,18 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
     if (current) {
       if (FENCE_CLOSE.test(line)) {
         const { parts, tagLines } = splitInnerBlocks(current.labelLines, current.lines);
-        for (const part of parts) blocks.push(finishBlock(part.labelLines, part.lines, true));
+        const finished = parts.map((part) => finishBlock(part.labelLines, part.lines, true));
         outside.push(...tagLines);
         current = null;
         pendingLabel = [];
+        // Blok z samą etykietą („```text\nImage Prompt\n```”, treść w następnym bloku -
+        // Big Card „Lucia”): etykieta przechodzi na następny blok.
+        const only = finished.length === 1 ? finished[0] : undefined;
+        if (only && !only.content && classifyLabel(only.label) !== "unknown") {
+          pendingLabel = [only.label];
+          continue;
+        }
+        blocks.push(...finished);
       } else {
         current.lines.push(line);
       }
@@ -626,6 +634,86 @@ function applySectionBlocks(
 }
 
 /**
+ * Big Card: szkic sekcji pokazany markdownem zamiast blokiem z nagłówkiem
+ * („**Appearance Draft:**” i akapit kursywą, „Here's the finalized **Voice** draft:” - sesja
+ * „Lucia”). Etykieta: krótka linia ze słowem „draft”, nazwa sekcji przed nim (albo
+ * pogrubiona w zdaniu). Treść: kolejne linie do `---`, nagłówka, pogrubionej linii bez
+ * dwukropka (następna faza) albo linii statusu.
+ */
+const MD_DRAFT_LABEL =
+  /^\s*(?:#+\s*\**|\*\*)\s*(?:(?:revised|updated|final|new|finalized)\s+)?([\p{L}&']+(?: [\p{L}&']+){0,3}?)\s+draft(?:\s+so\s+far)?\s*(?:\([^)\n]{0,30}\))?\s*:?\s*\**\s*:?\s*$/iu;
+const MD_DRAFT_IN_SENTENCE = /\*\*([\p{L}&' ]{2,40})\*\*\s+(?:section\s+)?draft\b.*:\s*$/iu;
+/** Nazwy faz wywiadu, które w karcie mają inną sekcję (recipe Big Card, DESCRIPTION FORMAT). */
+const PHASE_SECTION: Record<string, string> = {
+  voice: "Speech",
+  motivation: "Goals & Motivation",
+  goals: "Goals & Motivation",
+  abilities: "Abilities & Limitations",
+};
+
+function markdownDraftTitle(line: string): string | undefined {
+  if (line.length > 120) return undefined;
+  const raw = (MD_DRAFT_LABEL.exec(line) ?? MD_DRAFT_IN_SENTENCE.exec(line))?.[1]?.trim();
+  if (!raw || NOT_CARD_SECTION.test(raw) || /^(?:description|card|first message)$/i.test(raw)) {
+    return undefined;
+  }
+  const title = raw.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  return PHASE_SECTION[raw.toLowerCase()] ?? title;
+}
+
+function isDraftEnd(line: string): boolean {
+  const t = line.trim();
+  return (
+    /^(?:-{3,}|\*{3,}|_{3,})$/.test(t) ||
+    /^#/.test(t) ||
+    (/^\*\*[^*]+\*\*$/.test(t) && !/:\*\*$/.test(t)) ||
+    /^\**status\s*:/i.test(t)
+  );
+}
+
+function plainDraftLine(line: string): string {
+  return line
+    .replace(/\*\*([^*\n]+?)\*\*/g, "$1")
+    .replace(/(?<![\w*])\*([^*\n]+?)\*(?![\w*])/g, "$1");
+}
+
+export function markdownSectionDrafts(outside: readonly string[]): string[] {
+  const drafts: string[] = [];
+  for (let i = 0; i < outside.length; i++) {
+    const title = markdownDraftTitle(outside[i]!);
+    if (!title) continue;
+    let j = i + 1;
+    // Pusta linia i jedna linia `---` zaraz po etykiecie należą jeszcze do niej.
+    while (j < outside.length && !outside[j]!.trim()) j++;
+    if (j < outside.length && /^\s*-{3,}\s*$/.test(outside[j]!)) j++;
+    const body: string[] = [];
+    for (; j < outside.length && !isDraftEnd(outside[j]!); j++)
+      body.push(plainDraftLine(outside[j]!));
+    const text = body.join("\n").trim();
+    if (!text) continue;
+    // Akapit kursywą (jedna sekcja): w tej samej linii co nagłówek, jak w karcie.
+    drafts.push(text.includes("\n") ? `[${title}]\n${text}` : `[${title}] ${text}`);
+    i = j - 1;
+  }
+  return drafts;
+}
+
+/**
+ * `[Likes] … [Dislikes] … [Fears] …` w jednej linii (szablon recipe) - każda sekcja w osobnej
+ * linii, żeby edytor pokazał je osobno (decyzja autora 2026-11-22).
+ */
+const LIKES_LINE = /^[ \t]*\[(?:Likes|Lubi|Upodobania)\b/i;
+const INLINE_LIKES_HEADER = /(\S)[ \t]+(?=\[(?:Dislikes|Fears|Nie lubi|Lęki|Obawy)\s*[\]:])/gi;
+
+export function splitLikesLine(description: string): string {
+  const gap = /\n[ \t]*\n[ \t]*\[/.test(description) ? "\n\n" : "\n";
+  return description
+    .split("\n")
+    .map((line) => (LIKES_LINE.test(line) ? line.replace(INLINE_LIKES_HEADER, `$1${gap}`) : line))
+    .join("\n");
+}
+
+/**
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
  */
@@ -648,7 +736,23 @@ export function parseAssistantMessage(
     if (sections.description !== undefined) edited.description = sections.description;
   } else if (options.sectionDraft !== undefined) {
     const sections = applySectionBlocks(blocks, options.sectionDraft, warnings, { collect: true });
-    if (sections.description !== undefined) edited.description = sections.description;
+    // Szkice w markdownie (bez bloku) - osobna lista, żeby niezastosowane nie trafiły do
+    // zwykłej logiki bloków (np. jako kontynuacja ucięcia).
+    const markdown = markdownSectionDrafts(outside).map((content): Block => ({
+      label: "",
+      content,
+      closed: true,
+      kind: "unknown",
+      labeled: false,
+    }));
+    const fromMarkdown = applySectionBlocks(
+      markdown,
+      sections.description ?? options.sectionDraft,
+      warnings,
+      { collect: true },
+    );
+    const collected = fromMarkdown.description ?? sections.description;
+    if (collected !== undefined) edited.description = collected;
   }
   const hadEdits = edited.description !== undefined || edited.firstMessage !== undefined;
   if (options.currentCard) matchBlocksToCard(blocks, options.currentCard);
@@ -736,6 +840,7 @@ export function parseAssistantMessage(
 
 function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
   if (result.description) {
+    result.description = splitLikesLine(result.description);
     const name = extractName(result.description);
     if (name) result.name = name;
   }
