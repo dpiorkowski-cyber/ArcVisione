@@ -340,14 +340,30 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
   return undefined;
 }
 
+/** Etykieta imienia w języku karty (en / pl). */
+const NAME_LABEL = String.raw`(?:Name|Full Name|Imię(?:\s+i\s+nazwisko)?|Nazwa)`;
+/** Nagłówek sekcji z danymi podstawowymi (en / pl). */
+const BASIC_INFO = String.raw`\[(?:Basic Info|Podstawowe informacje|Informacje podstawowe|Dane podstawowe)\]`;
+/** Pierwsza wartość bez etykiety, która imieniem nie jest (Aliases / Age… zamiast imienia). */
+const NOT_A_NAME =
+  /^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
+
 export function extractName(description: string): string | undefined {
-  const named = /^\W*Name\W*:\s*(.+)$/im.exec(description);
-  // Imię w tej samej linii co [Basic Info] albo w następnej (karta „Papa Bruno”).
-  const basic = /\[Basic Info\]\s*(?:Name\s*:\s*)?([^\n[]+)/i.exec(description);
+  // „Name:” na początku linii albo zaraz po nagłówku sekcji („[Podstawowe informacje] Imię: …”,
+  // karta „Jozin z Bazin”).
+  const named = new RegExp(
+    String.raw`^(?:\W*|\[[^\]\n]+\]\s*)${NAME_LABEL}\W*:\s*(.+)$`,
+    "im",
+  ).exec(description);
+  // Imię bez etykiety w tej samej linii co [Basic Info] albo w następnej (karta „Papa Bruno”).
+  const basic = new RegExp(
+    String.raw`${BASIC_INFO}\s*(?:${NAME_LABEL}\s*:\s*)?([^\n[]+)`,
+    "i",
+  ).exec(description);
   const raw = named?.[1] ?? basic?.[1];
   if (!raw) return undefined;
   const name = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]).replace(/[.,]$/, "");
-  if (!name || name.length > CARD_LIMITS.name || /^(Aliases|Age|Gender)\b/i.test(name)) {
+  if (!name || name.length > CARD_LIMITS.name || NOT_A_NAME.test(name) || /:/.test(name)) {
     return undefined;
   }
   return name;

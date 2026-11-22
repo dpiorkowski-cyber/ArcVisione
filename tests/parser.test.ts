@@ -94,6 +94,23 @@ describe("parser: fixture'y z prawdziwego modelu", () => {
     expect(parsed.warnings).toContain("continuation_merged");
   });
 
+  it("imię z polskiej karty: „[Podstawowe informacje] Imię: …” (karta „Jozin z Bazin”)", () => {
+    const parsed = parseAssistantMessage(fixture("minimal-pl-name-in-basic-info.pl.txt"));
+    expect(parsed.description).toMatch(/^\[Podstawowe informacje\]/);
+    expect(parsed.name).toBe('Józef "Jozin" Bazin');
+  });
+
+  it("imię: polskie etykiety w osobnej linii i nagłówek bez etykiety", () => {
+    expect(extractName("[Dane podstawowe]\nImię i nazwisko: Anna Kowalska\nWiek: 30")).toBe(
+      "Anna Kowalska",
+    );
+    expect(extractName("[Podstawowe informacje] Anna Kowalska / 30 / Kobieta")).toBe(
+      "Anna Kowalska",
+    );
+    expect(extractName("[Informacje podstawowe] Wiek: 30; Płeć: Kobieta")).toBeUndefined();
+    expect(extractName('[Basic Info] Marek Wrona / "Marek" / 37')).toBe("Marek Wrona");
+  });
+
   it("propozycje First Message w bloku „[First Message Options]” nie trafiają do pola (Big Card)", () => {
     const parsed = parseAssistantMessage(fixture("builder-first-message-options.en.txt"));
     expect(parsed.firstMessage).toBeUndefined();
