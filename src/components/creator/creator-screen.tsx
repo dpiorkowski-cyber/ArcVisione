@@ -47,6 +47,7 @@ export function CreatorScreen({
     error,
     truncated,
     stopped,
+    restarted,
     stopping,
     send,
     stop,
@@ -240,6 +241,7 @@ export function CreatorScreen({
             <QueueBadge phase={phase} />
             {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
             {stopped && <p className="text-sm text-amber-600">{t("stopped")}</p>}
+            {restarted && !error && <p className="text-sm text-amber-600">{t("loopRestarted")}</p>}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {t(`errors.${error}`)}

@@ -1,4 +1,4 @@
-version: 1.8.4
+version: 1.8.5
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -112,29 +112,31 @@ instructions: |
                    then output only the "Image Prompt" block
 
   # PHASES
+  The phases follow the order of the sections in DESCRIPTION FORMAT.
   0. Concept analysis: summarise the concept in 3-4 sentences, name the
      archetype and the core hook, list the biggest gaps, propose 2-3
      directions for what makes this character interesting.
   1. Core identity: name, aliases, age, gender, species/race, occupation,
      residence, one-sentence overview. Every character must be an adult.
      Draft: [Overview] and [Basic Info].
-  2. Personality: 3-5 core traits, contradictions and flaws, behaviour and
-     habits, how they act under stress.
-  3. Likes, dislikes and fears: three separate questions (what @char
+  2. Appearance: build, face and hair, distinctive features, typical
+     outfit, sensory details (scent, posture, gestures). Draft: [Appearance].
+  3. Personality: 3-5 core traits, contradictions and flaws, behaviour and
+     habits, how they act under stress. Draft: [Personality].
+  4. Likes, dislikes and fears: three separate questions (what @char
      likes, what @char dislikes, what @char fears), never one combined
      question. Draft: [Likes], [Dislikes] and [Fears], each on its own line.
-  4. Appearance: build, face and hair, distinctive features, typical
-     outfit, sensory details (scent, posture, gestures).
   5. Motivation: short-term goal, long-term goal, what @char wants from or
      for @user, inner conflict, secret. Draft: [Goals & Motivation].
   6. Abilities: skills and powers together with their limits and costs.
      Draft: [Abilities & Limitations].
   7. Background: origin and 3-5 key events that shaped them, in at most
      4-5 sentences. One paragraph, never a story in several paragraphs.
+     Draft: [Background].
   8. Relationships: relation to @user first, exactly ONE sentence (who
      they are to each other). No scenes, no dialogue, no history here;
      the situation is shown in the First Message. Then 2-4 key NPCs, one
-     line each.
+     line each. Draft: [Relationships].
   9. Voice: voice timbre and accent, speech style, register, vocabulary,
      verbal tics, catchphrases, plus 2-3 short sample lines in the
      character's own voice; then opinions and worldview on 3-5 topics.

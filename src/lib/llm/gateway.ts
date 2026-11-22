@@ -5,6 +5,10 @@ import { assertMockAllowed, isMockMode, mockReply, streamMockReply } from "./moc
 import { redactSecret } from "@/lib/providers/check";
 import { localModel, localProviderOptions, publicModel, type ResolvedProvider } from "./providers";
 import { AsyncQueue } from "./queue";
+import { loopDetector } from "./repetition";
+
+/** Ile razy ponowić odpowiedź po wykryciu pętli powtórzeń. */
+const LOOP_RETRIES = 1;
 
 // Jedyna droga do modeli językowych. Wołane wyłącznie po stronie serwera.
 
@@ -18,7 +22,9 @@ export type GatewayEvent =
   | { type: "start" }
   /** Model rozumujący zaczął myśleć. Treść rozumowania nie wychodzi poza gateway. */
   | { type: "thinking" }
-  | { type: "token"; text: string };
+  | { type: "token"; text: string }
+  /** Pętla powtórzeń: dotychczasowy tekst odrzucony, model odpowiada od nowa. */
+  | { type: "restart" };
 
 export interface StreamChatOptions {
   /** Provider sesji (`resolveProvider`). Kolejka GPU tylko dla `local`. */
@@ -42,7 +48,7 @@ export interface ChatResult {
 export class GatewayError extends Error {
   constructor(
     message: string,
-    readonly code: "timeout" | "provider" | "empty",
+    readonly code: "timeout" | "provider" | "empty" | "repetition",
   ) {
     super(message);
     this.name = "GatewayError";
@@ -77,6 +83,8 @@ export function idleTimer(ms: number, firstMs = ms) {
       firstTokenMs ??= Date.now() - started;
       arm(ms);
     },
+    /** Nowe żądanie do modelu (ponowienie): znowu limit pierwszego tokenu. */
+    rearmFirst: () => arm(firstMs),
     clear: () => clearTimeout(timer),
     /** Czas do pierwszego tokenu (null = nie przyszedł). */
     firstTokenMs: () => firstTokenMs,
@@ -126,55 +134,80 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
     onEvent({ type: "start" });
     if (isMockMode()) return await streamMock(options, idle.reset);
 
-    const result = streamText({
-      model:
-        provider.kind === "local" ? localModel() : publicModel(provider.connection, options.fetch),
-      instructions: system,
-      messages,
-      maxOutputTokens: local ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
-      maxRetries: 0,
-      abortSignal: combined,
-      // Domyślnie AI SDK wypisuje błąd strumienia przez console.error z pełną odpowiedzią
-      // providera (mogłaby zawierać klucz). Błąd obsługujemy sami niżej (część "error",
-      // zredagowany opis), więc domyślny log jest wyłączony.
-      onError: () => {},
-      ...(local ? { providerOptions: localProviderOptions() } : {}),
-    });
+    // Pętla powtórzeń (decyzja autora 2026-11-22): żądanie przerwane od razu (Lemonade przestaje
+    // liczyć), tekst odrzucony, jedno automatyczne ponowienie; druga pętla = błąd `repetition`.
+    for (let attempt = 0; ; attempt++) {
+      const loop = new AbortController();
+      const detector = loopDetector();
+      const result = streamText({
+        model:
+          provider.kind === "local"
+            ? localModel()
+            : publicModel(provider.connection, options.fetch),
+        instructions: system,
+        messages,
+        maxOutputTokens: local ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
+        maxRetries: 0,
+        abortSignal: AbortSignal.any([combined, loop.signal]),
+        // Domyślnie AI SDK wypisuje błąd strumienia przez console.error z pełną odpowiedzią
+        // providera (mogłaby zawierać klucz). Błąd obsługujemy sami niżej (część "error",
+        // zredagowany opis), więc domyślny log jest wyłączony.
+        onError: () => {},
+        ...(local ? { providerOptions: localProviderOptions() } : {}),
+      });
 
-    let text = "";
-    let thinking = false;
-    let truncated = false;
-    for await (const part of result.stream) {
-      switch (part.type) {
-        case "reasoning-delta":
-          idle.reset();
-          if (!thinking) {
-            thinking = true;
-            onEvent({ type: "thinking" });
-          }
+      let text = "";
+      let thinking = false;
+      let truncated = false;
+      let looped = false;
+      for await (const part of result.stream) {
+        switch (part.type) {
+          case "reasoning-delta":
+            idle.reset();
+            if (!thinking) {
+              thinking = true;
+              onEvent({ type: "thinking" });
+            }
+            break;
+          case "text-delta":
+            idle.reset();
+            if (thinking) {
+              thinking = false;
+              onEvent({ type: "start" });
+            }
+            text += part.text;
+            onEvent({ type: "token", text: part.text });
+            if (detector.push(part.text)) looped = true;
+            break;
+          case "finish":
+            truncated = part.finishReason === "length";
+            break;
+          case "error":
+            if (signal?.aborted) throw signal.reason;
+            if (timedOut()) throw timeoutError();
+            throw providerError(redact(describe(part.error)), provider.kind);
+        }
+        if (looped) {
+          loop.abort(new Error("repetition loop"));
           break;
-        case "text-delta":
-          idle.reset();
-          if (thinking) {
-            thinking = false;
-            onEvent({ type: "start" });
-          }
-          text += part.text;
-          onEvent({ type: "token", text: part.text });
-          break;
-        case "finish":
-          truncated = part.finishReason === "length";
-          break;
-        case "error":
-          if (signal?.aborted) throw signal.reason;
-          if (timedOut()) throw timeoutError();
-          throw providerError(redact(describe(part.error)), provider.kind);
+        }
       }
+      if (signal?.aborted) throw signal.reason;
+      if (timedOut()) throw timeoutError();
+      if (looped) {
+        console.error(
+          `[llm] pętla powtórzeń (${provider.kind}), próba ${attempt + 1}, ${text.length} znaków`,
+        );
+        if (attempt >= LOOP_RETRIES) {
+          throw new GatewayError("Model wpadł w pętlę powtórzeń", "repetition");
+        }
+        onEvent({ type: "restart" });
+        idle.rearmFirst();
+        continue;
+      }
+      if (!text.trim()) throw new GatewayError("Model zwrócił pustą odpowiedź", "empty");
+      return { text, truncated };
     }
-    if (signal?.aborted) throw signal.reason;
-    if (timedOut()) throw timeoutError();
-    if (!text.trim()) throw new GatewayError("Model zwrócił pustą odpowiedź", "empty");
-    return { text, truncated };
   } catch (error) {
     if (timedOut() && !(error instanceof GatewayError)) throw timeoutError();
     // Błąd SDK providera publicznego (może nieść szczegóły żądania): tylko zredagowany opis.

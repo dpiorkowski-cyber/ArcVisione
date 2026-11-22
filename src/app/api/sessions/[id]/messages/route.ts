@@ -105,6 +105,8 @@ export async function POST(
           signal,
           onEvent: (event) => {
             if (event.type === "token") partial += event.text;
+            // Pętla powtórzeń: odrzucony tekst nie jest zapisywany (także po Stop).
+            if (event.type === "restart") partial = "";
             send(event);
           },
         });

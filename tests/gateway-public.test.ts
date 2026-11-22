@@ -139,6 +139,32 @@ describe("gateway: providerzy publiczni", () => {
     }
   });
 
+  it("pętla powtórzeń: żądanie przerwane, restart i jedno ponowienie; druga pętla = repetition", async () => {
+    const chunk = (t: string) =>
+      `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta: { role: "assistant", content: t }, finish_reason: null }] })}`;
+    const loopStream = () =>
+      sse([
+        ...Array.from({ length: 200 }, () => chunk("Atti,")),
+        `data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}`,
+        "data: [DONE]",
+      ]);
+    let calls = 0;
+    const seen: Seen[] = [];
+    const { result, events } = await run(
+      conn("OPENAI", "m"),
+      fakeFetch(() => (++calls === 1 ? loopStream() : openAiStream()), seen),
+    );
+    expect(result).toEqual({ text: "Hello", truncated: false });
+    expect(seen).toHaveLength(2);
+    expect(events.filter((e) => e === "restart")).toHaveLength(1);
+    expect(events.indexOf("restart")).toBeLessThan(events.lastIndexOf("token"));
+
+    const { GatewayError } = await import("@/lib/llm/gateway");
+    const err = await run(conn("OPENAI", "m"), fakeFetch(loopStream, [])).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GatewayError);
+    expect((err as InstanceType<typeof GatewayError>).code).toBe("repetition");
+  });
+
   it("tryb mock: publiczny provider odtwarza fixture, bez sieci", async () => {
     vi.stubEnv("LOCAL_LLM_MODE", "mock");
     vi.stubEnv("MOCK_DELAY_MS", "0");

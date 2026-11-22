@@ -165,6 +165,9 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - Z poprawek 2026-11-22: liczba tokenów Description z tokenizera Lemonade (`src/lib/llm/tokenize.ts`,
   `POST /api/sessions/[id]/tokens`; poza generacją i kolejką GPU, jak health). Liczba podawana przez
   model jest zaniżona, a znaki/4 myli się dla polskiego - do limitów używaj `countTokens`.
+- Pętla powtórzeń modelu: `src/lib/llm/repetition.ts` w gatewayu (przerwanie, SSE `restart`, jedno
+  ponowienie, potem błąd `repetition`). Zmiana progów = sprawdzenie na wszystkich fixture'ach
+  (`tests/repetition.test.ts`). Fazy Big Card muszą iść w kolejności sekcji DESCRIPTION FORMAT.
 
 ## Komendy
 - `pnpm dev` - tryb deweloperski

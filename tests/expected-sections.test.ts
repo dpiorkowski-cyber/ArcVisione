@@ -30,6 +30,22 @@ describe("expectedSections: układ Description z recipe", () => {
     }
   });
 
+  it("Big Card: fazy wywiadu w kolejności sekcji Description (test autora, Juno)", () => {
+    const instructions = fileRecipe("builder").instructions;
+    const phases = instructions.slice(
+      instructions.indexOf("# PHASES"),
+      instructions.indexOf("# FIRST MESSAGE RULES"),
+    );
+    const drafted = [...phases.matchAll(/Draft:([^.]*)\./g)].flatMap((m) =>
+      [...m[1]!.matchAll(/\[([^\]]+)\]/g)].map((s) => s[1]!),
+    );
+    const list = titles("builder");
+    expect(drafted.length).toBeGreaterThanOrEqual(14);
+    const positions = drafted.map((title) => list.indexOf(title));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
   it("Intimacy wypada przy nsfw off", () => {
     expect(titles("builder", false)).not.toContain("Intimacy");
     expect(titles("minimal", false)).not.toContain("Intimacy");

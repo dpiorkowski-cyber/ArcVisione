@@ -40,6 +40,8 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
   const [error, setError] = useState<StreamErrorKey | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [stopped, setStopped] = useState(false);
+  /** W ostatniej odpowiedzi wykryto pętlę powtórzeń i model zaczął od nowa. */
+  const [restarted, setRestarted] = useState(false);
   const [stopping, setStopping] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -51,6 +53,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
       setError(null);
       setTruncated(false);
       setStopped(false);
+      setRestarted(false);
       setDraft("");
       setPhase({ kind: "waiting" });
 
@@ -102,6 +105,10 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
                 break;
               case "token":
                 setDraft((d) => d + event.text);
+                break;
+              case "restart":
+                setDraft("");
+                setRestarted(true);
                 break;
               case "done":
                 setMessages((prev) => [...prev, event.message]);
@@ -198,6 +205,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     error,
     truncated,
     stopped,
+    restarted,
     stopping,
     send,
     stop,

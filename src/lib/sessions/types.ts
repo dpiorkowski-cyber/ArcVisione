@@ -66,6 +66,8 @@ export type StreamEvent =
   | { type: "start" }
   | { type: "thinking" }
   | { type: "token"; text: string }
+  /** Pętla powtórzeń: dotychczasowy tekst odrzucony, model odpowiada od nowa. */
+  | { type: "restart" }
   | { type: "done"; message: StoredMessage; context: ContextUsageView; truncated: boolean }
   /** Przerwane przyciskiem Stop; `message` = zapisany fragment (null, gdy nic nie powstało). */
   | { type: "stopped"; message: StoredMessage | null; context: ContextUsageView }
@@ -76,6 +78,8 @@ export type StreamErrorCode =
   | "timeout"
   | "provider"
   | "empty"
+  /** Model dwa razy wpadł w pętlę powtórzeń (tekst odrzucony). */
+  | "repetition"
   | "provider_missing"
   /** Klucza połączenia nie da się odszyfrować (zmieniony APP_ENCRYPTION_KEY). */
   | "provider_key"
