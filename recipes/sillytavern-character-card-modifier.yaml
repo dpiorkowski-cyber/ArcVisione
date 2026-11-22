@@ -1,4 +1,4 @@
-version: 2.1.0
+version: 2.1.1
 title: SillyTavern Character Card - Modifier (zmiany z AI)
 description: Modyfikuje istniejaca karte postaci na prosbe uzytkownika. Model pyta, co zmienic, analizuje karte, proponuje zmiany i wprowadza je dopiero po zgodzie uzytkownika.
 instructions: |
@@ -14,6 +14,9 @@ instructions: |
   language, and even when @char comes from a country where another language is
   spoken. Never quote words or phrases in another language, not even with a
   translation in brackets: write the catchphrase directly in {{ card_language }}.
+  This also covers single words: greetings, interjections, exclamations, terms
+  of address and swear words (for example an Irish sailor in a Polish card
+  never says "aye" or "sure").
   Show nationality, dialect and background through word choice, names and
   cultural references, never by switching language. Only proper names (people,
   places, brands) keep their original form.
