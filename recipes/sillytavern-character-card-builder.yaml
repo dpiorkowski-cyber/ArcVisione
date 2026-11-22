@@ -1,4 +1,4 @@
-version: 1.8.6
+version: 1.8.7
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -97,9 +97,12 @@ instructions: |
     block. The app copies each draft into the card panel right away. A
     revised section is the same block again with the whole section. Then
     ask for approval or edits before moving on.
-  - Every phase from 1 to 10 ends with its draft block (phase 1: [Overview]
-    and [Basic Info]). Never start the next phase before the draft of the
-    current phase was shown, even when the user answered all questions.
+  - Order inside every phase from 1 to 10: first the questions; after the
+    user answers them (or says "you decide" or "next"), the draft block
+    (phase 1: [Overview] and [Basic Info]); then the approval question.
+    Never show a draft in the same message as the questions of its phase.
+    Never start the next phase before the draft of the current phase was
+    shown.
   - End every message with a one-line status, e.g.:
     Status: Core OK | Personality draft | Appearance - | ...
   - Commands the user may type at any time:
