@@ -136,7 +136,22 @@ function classifyContent(content: string): BlockKind {
   // Pojedyncza sekcja (szkic jednej fazy pełnego kreatora) to jeszcze nie Description.
   if ((content.match(SECTION_HEADER) ?? []).length >= 4) return "description";
   if ((content.match(SECTION_HEADER) ?? []).length > 0) return "unknown";
+  if (looksLikeImagePrompt(content)) return "imagePrompt";
   return "firstMessage";
+}
+
+/**
+ * Prompt obrazu bez etykiety (Big Card „Valentina”: „I'll go ahead and generate the Image
+ * Prompt…” nad blokiem): jeden akapit opisów po przecinku zakończony formatem z recipe
+ * („vertical portrait, 2:3 aspect ratio, 512x768”). Scena First Message tak nie wygląda.
+ */
+function looksLikeImagePrompt(content: string): boolean {
+  const text = content.trim();
+  if (text.includes("\n") || /["“”„]/.test(text)) return false;
+  return (
+    (text.match(/,/g) ?? []).length >= 8 &&
+    /(?:\b\d{3,4}\s*x\s*\d{3,4}|aspect ratio)\W*$/i.test(text)
+  );
 }
 
 /**

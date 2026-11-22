@@ -100,6 +100,25 @@ describe("parser: Big Card „Lucia” (test autora 2026-11-22)", () => {
     );
   });
 
+  it("prompt obrazu bez etykiety (Valentina, builder 1.8.0) rozpoznany po treści", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-image-prompt-unlabeled.en.txt"),
+      undefined,
+      {
+        sectionDraft: "[Overview] A.\n\n[Speech] B.",
+      },
+    );
+    expect(parsed.imagePrompt).toMatch(/^Valentina Cruz, 32, athletic/);
+    expect(parsed.imagePrompt).toMatch(/512x768$/);
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.description).toBeUndefined();
+    // Scena (First Message) z przecinkami i dialogiem nie jest promptem obrazu.
+    const scene = parseAssistantMessage(
+      'First Message\n```text\nShe turns, laughs, waves, spins, stops, sighs, shrugs, grins, winks. "Mira," she says, 512x768\n```',
+    );
+    expect(scene.imagePrompt).toBeUndefined();
+  });
+
   it("nazwy faz wywiadu na sekcje karty, zwykłe zdanie ze słowem „draft” to nie szkic", () => {
     expect(markdownSectionDrafts(["**Motivation Draft:**", "*Wants a shelter.*"])).toEqual([
       "[Goals & Motivation] Wants a shelter.",
