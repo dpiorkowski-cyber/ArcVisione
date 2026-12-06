@@ -13,6 +13,7 @@ import {
 import { filtersWhere, type CardFilters } from "./filters";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import type { CardFields } from "./schema";
+import { sceneStyleOf, type SceneHeaderStyle } from "./scene-header";
 
 /**
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
@@ -431,10 +432,13 @@ export interface GalleryItem {
   language: RecipeLanguage | null;
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
+  /** Styl znacznika sceny w First Message (domyślny styl w modyfikatorze / FM Builderze). */
+  sceneStyle: SceneHeaderStyle;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
   return {
+    sceneStyle: sceneStyleOf(row.firstMessage),
     id: row.id,
     name: row.name,
     tags: row.tags.map((t) => t.tag.name),

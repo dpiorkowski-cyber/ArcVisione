@@ -15,6 +15,7 @@ import { cardRatings, intimacyForRating, ratingAllowed, type CardRating } from "
 import {
   sceneHeaderStyles,
   sceneHeaderStyleSchema,
+  sceneStyleOf,
   sceneVariants,
   type SceneHeaderStyle,
   type SceneVariant,
@@ -54,6 +55,8 @@ export interface SourceOption {
   rating?: CardRating;
   /** false = karta innego użytkownika (zapis jako fork); pokazywana osobno, nie na liście. */
   own?: boolean;
+  /** Styl znacznika sceny w First Message karty: domyślny styl w formularzu. */
+  sceneStyle?: SceneHeaderStyle;
 }
 
 /** Własne połączenie API do wyboru w formularzu (bez klucza). */
@@ -145,9 +148,19 @@ export function StartForm({
     setSourceState(next);
     if (next) setImportedImage(null);
     if (mode === "modify" && next?.rating) setRating(next.rating);
+    if (next?.sceneStyle) setSceneStyle(next.sceneStyle);
   }
-  // Znacznik sceny: domyślnie Modern z wartościami dopasowanymi przez model.
-  const [sceneStyle, setSceneStyle] = useState<SceneHeaderStyle>("modern");
+  // Znacznik sceny: domyślnie Modern z wartościami dopasowanymi przez model. Karta źródłowa
+  // (modyfikator, FM Builder): styl jej znacznika - inaczej model zamieniał fantasy na modern.
+  const [sceneStyle, setSceneStyle] = useState<SceneHeaderStyle>(
+    initialSource?.sceneStyle ?? "modern",
+  );
+  // Wklejony First Message (modyfikator): styl z jego znacznika, dopóki autor nie wybrał sam.
+  const [sceneTouched, setSceneTouched] = useState(false);
+  function onPastedFirstMessage(text: string) {
+    setFirstMessage(text);
+    if (!sceneTouched && text.trim()) setSceneStyle(sceneStyleOf(text));
+  }
   const [sceneVariant, setSceneVariant] = useState<SceneVariant>("model");
   const [toggleValues, setToggleValues] = useState<Record<string, boolean>>({});
   // Kompresor z wklejoną kartą: First Message osobno (nie idzie do modelu, zostaje bez zmian).
@@ -248,7 +261,7 @@ export function StartForm({
       const isPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
       setImportedImage(isPng ? file : null);
       // Kompresor: First Message wczytanej karty zostaje bez zmian w nowej karcie Small.
-      if (compress || modify) setFirstMessage(body.card.firstMessage);
+      if (compress || modify) onPastedFirstMessage(body.card.firstMessage);
     } catch {
       setError("generic");
     } finally {
@@ -343,7 +356,7 @@ export function StartForm({
           <Textarea
             id={`${ids}-first`}
             value={firstMessage}
-            onChange={(e) => setFirstMessage(e.target.value)}
+            onChange={(e) => onPastedFirstMessage(e.target.value)}
             rows={6}
             maxLength={20000}
           />
@@ -407,9 +420,10 @@ export function StartForm({
               <select
                 id={`${ids}-scene-style`}
                 value={sceneStyle}
-                onChange={(e) =>
-                  setSceneStyle(sceneHeaderStyleSchema.catch("modern").parse(e.target.value))
-                }
+                onChange={(e) => {
+                  setSceneTouched(true);
+                  setSceneStyle(sceneHeaderStyleSchema.catch("modern").parse(e.target.value));
+                }}
                 className={selectClass}
               >
                 {sceneHeaderStyles.map((s) => (

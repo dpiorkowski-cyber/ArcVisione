@@ -123,6 +123,14 @@ export function currentSceneVariant(
   return "custom";
 }
 
+/**
+ * Styl znacznika w First Message karty (`off` = bez znacznika). Domyślny styl w formularzu
+ * modyfikatora / FM Buildera: inaczej model zamieniał znacznik karty fantasy na modern.
+ */
+export function sceneStyleOf(firstMessage: string): SceneHeaderStyle {
+  return splitSceneHeader(firstMessage).header?.style ?? "off";
+}
+
 /** Znacznik od modelu w tekście First Message (do zapamiętania), inaczej `null`. */
 export function modelSceneLine(firstMessage: string): string | null {
   return splitSceneHeader(firstMessage).header?.line ?? null;

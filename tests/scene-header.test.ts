@@ -4,6 +4,7 @@ import {
   applySceneVariant,
   currentSceneVariant,
   fixedSceneHeader,
+  sceneStyleOf,
   splitSceneHeader,
   withSceneHeader,
 } from "@/lib/cards/scene-header";
@@ -45,6 +46,15 @@ describe("znacznik sceny: rozpoznanie", () => {
   it("zwykły tekst i nawias bez zegara nie są znacznikiem", () => {
     expect(splitSceneHeader(BODY).header).toBeNull();
     expect(splitSceneHeader("[Overview]\nX").header).toBeNull();
+  });
+});
+
+describe("znacznik sceny: styl karty źródłowej (modyfikator, test autora 2026-12-06)", () => {
+  it("fantasy / modern / brak znacznika", () => {
+    expect(sceneStyleOf(`${FANTASY}\n\n${BODY}`)).toBe("fantasy");
+    expect(sceneStyleOf(`${MODERN}\n\n${BODY}`)).toBe("modern");
+    expect(sceneStyleOf(BODY)).toBe("off");
+    expect(sceneStyleOf("")).toBe("off");
   });
 });
 

@@ -13,7 +13,9 @@ import {
   modeMessageKeys,
   modeToRecipeKey,
   sourceCardModes,
+  type CreatorMode,
 } from "@/lib/recipes/schema";
+import { sceneStyleOf, type SceneHeaderStyle } from "@/lib/cards/scene-header";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
 import { listConnections } from "@/lib/providers/store";
 import { ownerMaxRating } from "@/lib/sessions/store";
@@ -85,6 +87,14 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
 
 type FormProps = React.ComponentProps<typeof StartForm>;
 
+/**
+ * Domyślny styl znacznika z karty źródłowej. Modyfikator: zawsze styl karty (także „brak”).
+ * FM Builder pisze nową wiadomość: styl karty tylko, gdy karta ma znacznik.
+ */
+function sourceSceneStyle(mode: CreatorMode, style: SceneHeaderStyle) {
+  return mode === "first-message" && style === "off" ? undefined : style;
+}
+
 async function StartFormForViewer({
   searchParams,
   ...props
@@ -115,7 +125,12 @@ async function StartFormForViewer({
     const onlyBig = props.mode === "compress";
     sourceOptions = (await listMyCards(viewer))
       .filter((c) => !onlyBig || c.cardSize === "BIG")
-      .map(({ id, name, rating }) => ({ id, name, rating }));
+      .map(({ id, name, rating, sceneStyle }) => ({
+        id,
+        name,
+        rating,
+        sceneStyle: sourceSceneStyle(props.mode, sceneStyle),
+      }));
     const cardParam = (await searchParams).card;
     const cardId = Array.isArray(cardParam) ? cardParam[0] : cardParam;
     if (cardId) {
@@ -127,6 +142,7 @@ async function StartFormForViewer({
           name: card.name,
           rating: card.rating,
           own: card.isAuthor && card.canEdit,
+          sceneStyle: sourceSceneStyle(props.mode, sceneStyleOf(card.firstMessage)),
         };
       }
     }
