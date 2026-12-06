@@ -1,4 +1,4 @@
-version: 1.4.0
+version: 1.4.1
 title: SillyTavern First Message Builder
 description: Tworzy First Message dla istniejacej karty postaci SillyTavern na podstawie sekcji Relationships i calego Description; opcjonalnie skraca relacje z userem.
 instructions: |
@@ -48,6 +48,9 @@ instructions: |
      - what @char is doing or wants right at this moment,
      - (optional) a specific detail from the card to showcase.
      The user can answer only some, reply "default" or "you decide".
+     Several proposals picked for one question ("1 A + C") = combine them
+     into one answer that keeps the key element of each; never choose
+     just one of them.
   3. Write: produce the first message following the FIRST MESSAGE RULES.
      Then list in 2-4 short bullets what you invented beyond the card, so
      the user can veto it.

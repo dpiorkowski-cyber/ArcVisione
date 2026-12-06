@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "@/lib/chat/markdown";
-import { composeAnswer, findQuestions, parseAnswer } from "@/lib/chat/options";
+import { COMBINE_NOTE, composeAnswer, findQuestions, parseAnswer } from "@/lib/chat/options";
 
 const fixture = (name: string) =>
   readFileSync(path.join(import.meta.dirname, "fixtures", name), "utf8");
@@ -95,7 +95,8 @@ describe("findQuestions: prawdziwe odpowiedzi modelu", () => {
       { letter: "4", ownIdea: true },
     ]);
     const answers = new Map([[1, { letters: ["1", "4"], own: "a DJ nurse" }]]);
-    expect(composeAnswer(qs, answers)).toBe("1; 4: a DJ nurse");
+    expect(composeAnswer(qs, answers)).toBe(`1 + 4: a DJ nurse\n${COMBINE_NOTE}`);
+    expect(parseAnswer(composeAnswer(qs, answers), qs).get(1)).toEqual(answers.get(1));
     expect(composeAnswer(qs, new Map([[1, { letters: ["3"] }]]))).toBe("3");
     expect(parseAnswer("3", qs).get(1)).toEqual({ letters: ["3"] });
     expect(parseAnswer("1 and 3", qs).get(1)).toEqual({ letters: ["1", "3"] });
@@ -132,7 +133,27 @@ describe("composeAnswer / parseAnswer", () => {
         [4, { letters: ["B", "D"], own: "both" }],
       ]),
     );
-    expect(answer).toBe("1 A, C\n2 D: a rescue ranch\n3 you decide\n4 B; D: both");
+    expect(answer).toBe(
+      `1 A + C\n2 D: a rescue ranch\n3 you decide\n4 B + D: both\n${COMBINE_NOTE}`,
+    );
+  });
+
+  it("jedna opcja na pytanie: bez notki o łączeniu", () => {
+    const answer = composeAnswer(qs, new Map([[1, { letters: ["B"] }]]));
+    expect(answer).toBe("1 B\n2 you decide\n3 you decide\n4 you decide");
+  });
+
+  it("„1 A, C 2 B, C 3 A, B” (test autora): każde pytanie z „+” i notka o łączeniu", () => {
+    const answers = new Map([
+      [1, { letters: ["A", "C"] }],
+      [2, { letters: ["B", "C"] }],
+      [3, { letters: ["A", "B"] }],
+    ]);
+    const answer = composeAnswer(qs, answers);
+    expect(answer.split("\n").slice(0, 3)).toEqual(["1 A + C", "2 B + C", "3 A + B"]);
+    expect(answer).toContain("combine them");
+    const parsed = parseAnswer(answer, qs);
+    for (const [n, a] of answers) expect(parsed.get(n)).toEqual(a);
   });
 
   it("odczyt odpowiedzi w stylu autora (sesje Lucia / Ariadne)", () => {

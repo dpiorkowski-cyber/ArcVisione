@@ -109,20 +109,27 @@ export function composeAnswer(
   questions: readonly ChoiceQuestion[],
   answers: ReadonlyMap<number, Answer>,
 ): string {
-  return questions
-    .map((q) => {
-      const answer = answers.get(q.number);
-      const ownLetter = q.options.find((o) => o.ownIdea)?.letter;
-      const own = answer?.own?.trim();
-      const letters = (answer?.letters ?? []).filter((l) => l !== ownLetter || !own);
-      const parts = [letters.join(", "), own ? `${ownLetter ?? "own idea"}: ${own}` : ""].filter(
-        Boolean,
-      );
-      if (q.numbered) return parts.length ? parts.join("; ") : "you decide";
-      return `${q.number} ${parts.length ? parts.join("; ") : "you decide"}`;
-    })
-    .join("\n");
+  let combined = false;
+  const lines = questions.map((q) => {
+    const answer = answers.get(q.number);
+    const ownLetter = q.options.find((o) => o.ownIdea)?.letter;
+    const own = answer?.own?.trim();
+    const letters = (answer?.letters ?? []).filter((l) => l !== ownLetter || !own);
+    if (letters.length + (own ? 1 : 0) > 1) combined = true;
+    // „A + C”: model brał „A, C” za listę do wyboru i wybierał jedną (test autora 2026-12-06).
+    const parts = [letters.join(" + "), own ? `${ownLetter ?? "own idea"}: ${own}` : ""].filter(
+      Boolean,
+    );
+    const text = parts.length ? parts.join(" + ") : "you decide";
+    return q.numbered ? text : `${q.number} ${text}`;
+  });
+  // Notka dla modelu (po angielsku jak „you decide”; parseAnswer jej nie czyta).
+  if (combined) lines.push(COMBINE_NOTE);
+  return lines.join("\n");
 }
+
+export const COMBINE_NOTE =
+  "(Several picks for one question = combine them into one answer that keeps the key element of each; do not choose just one.)";
 
 /** Wybrane opcje z początku odpowiedzi („a and b”, „1, 3”, „D - opis”) i tekst własnego pomysłu. */
 function readChoices(rest: string, question: ChoiceQuestion): Answer | undefined {
