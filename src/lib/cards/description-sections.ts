@@ -62,6 +62,40 @@ export function namedSectionCount(text: string): number {
   return splitSections(text).filter((s) => s.title !== null).length;
 }
 
+// Poprawiona sekcja z dopiskiem w nagłówku („[Updated Fears]”, „[Fears (revised)]”,
+// „[Poprawione Lęki]”) to ta sama sekcja karty - dopisek nigdy nie należy do karty.
+const STRONG_PREFIX =
+  /^(?:updated|revised|corrected|edited|improved|finali[sz]ed|poprawion\w*|zaktualizowan\w*|zmienion\w*)\s+/iu;
+const WEAK_PREFIX = /^(?:new|final|nowa|nowe|nowy|ostateczn\w*)\s+/iu;
+const EDIT_SUFFIX =
+  /\s*(?:\((?:updated|revised|corrected|edited|new|final|draft|poprawion\w*|zaktualizowan\w*|nowa|szkic)\)|[-–—]\s*(?:updated|revised|corrected|poprawion\w*)|\s+draft)$/iu;
+
+/**
+ * Nazwa sekcji bez dopisku o poprawce. `existing` = klucze sekcji karty: słabe dopiski („New”,
+ * „Final”) zdejmowane tylko, gdy bez nich nagłówek pasuje do istniejącej sekcji.
+ */
+export function canonicalSectionTitle(title: string, existing: ReadonlySet<string>): string {
+  let name = title.trim();
+  const strong = STRONG_PREFIX.test(name) || EDIT_SUFFIX.test(name);
+  name = name.replace(STRONG_PREFIX, "").replace(EDIT_SUFFIX, "").trim();
+  const weak = name.replace(WEAK_PREFIX, "").trim();
+  if (weak && weak !== name && existing.has(sectionKey(weak))) return weak;
+  if (!name) return title;
+  return strong || existing.has(sectionKey(name)) ? name : title;
+}
+
+function canonicalPart(
+  part: DescriptionSection,
+  existing: ReadonlySet<string>,
+): DescriptionSection {
+  if (part.title === null) return part;
+  const title = canonicalSectionTitle(part.title, existing);
+  if (title === part.title) return part;
+  const [header = "", ...rest] = part.text.split("\n");
+  const fixed = header.replace(part.title, title);
+  return { ...part, title, text: [fixed, ...rest].join("\n") };
+}
+
 const DELETE_MARK = /^\(?\s*(?:delete|deleted|usuń|usun|remove)\s*\)?\.?$/i;
 
 /**
@@ -85,7 +119,11 @@ export function patchSections(
   // Odstęp między sekcjami jak w karcie (Big: pusta linia, Small: bez).
   const typicalGap = sections.find((s) => s.title !== null)?.gap ?? 1;
   const changed: string[] = [];
-  for (const part of parts) {
+  const existing = new Set(
+    sections.flatMap((s) => (s.title === null ? [] : [sectionKey(s.title)])),
+  );
+  for (const raw of parts) {
+    const part = canonicalPart(raw, existing);
     const title = part.title!;
     const body = part.text.split("\n").slice(1).join("\n").trim();
     const index = sections.findIndex(

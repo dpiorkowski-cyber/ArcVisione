@@ -1,4 +1,11 @@
-import { namedSectionCount, patchSections, sectionTitle } from "./description-sections";
+import {
+  canonicalSectionTitle,
+  namedSectionCount,
+  patchSections,
+  sectionKey,
+  sectionTitle,
+  splitSections,
+} from "./description-sections";
 import { splitSceneHeader } from "./scene-header";
 import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
 import { splitTagInput } from "./tags";
@@ -217,6 +224,16 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
   for (const line of lines) {
     if (current) {
       if (FENCE_CLOSE.test(line)) {
+        // Tagi w bloku pod samą etykietą „**Tags:**”: lista idzie poza blok, zaraz pod etykietę
+        // (inaczej następną linią po etykiecie byłoby zdanie „Press next…”, a blok z listą
+        // mógłby zostać wzięty za First Message).
+        const label = stripMarkdown(current.labelLines.at(-1) ?? "");
+        if (TAGS_LABEL.exec(label)?.[1]?.trim() === "") {
+          outside.push(current.lines.filter((l) => l.trim()).join(", "));
+          current = null;
+          pendingLabel = [];
+          continue;
+        }
         const { parts, tagLines } = splitInnerBlocks(current.labelLines, current.lines);
         const finished = parts.map((part) => finishBlock(part.labelLines, part.lines, true));
         outside.push(...tagLines);
@@ -378,7 +395,13 @@ export function extractLabeledTags(outsideLines: string[]): string[] | undefined
     const line = outsideLines[i];
     if (!TAGS_LABEL.test(stripMarkdown(line))) continue;
     let rest = line.slice(line.indexOf(":") + 1).trim();
-    if (!stripMarkdown(rest)) rest = outsideLines.slice(i + 1).find((l) => l.trim()) ?? "";
+    if (!stripMarkdown(rest)) {
+      // Lista w następnej linii - ale nie zdanie („Press next for the First Message.”).
+      const next = outsideLines.slice(i + 1).find((l) => l.trim()) ?? "";
+      rest = isNextHint(next) || splitTagList(next).length < 2 ? "" : next;
+    }
+    // Zdanie po liście w tej samej linii („…, modern. Press next for the First Message.”).
+    rest = rest.split(/\.\s+(?=\p{Lu})/u)[0]!;
     const tags = uniqueTags(splitTagList(rest));
     if (tags.length) return tags;
   }
@@ -681,14 +704,27 @@ const PHASE_SECTION: Record<string, string> = {
   abilities: "Abilities & Limitations",
 };
 
-function markdownDraftTitle(line: string): string | undefined {
+/** „**Updated Fears:**” - poprawka sekcji bez słowa „draft” (tylko istniejące sekcje szkicu). */
+const MD_UPDATED_LABEL =
+  /^\s*(?:#+\s*\**|\*\*)\s*((?:updated|revised|corrected|poprawion\w*|zaktualizowan\w*)\s+[\p{L}&' ]{2,40}?)\s*:?\s*\**\s*:?\s*$/iu;
+
+function markdownDraftTitle(
+  line: string,
+  known: ReadonlySet<string>,
+): { title: string; paragraph: boolean } | undefined {
   if (line.length > 120) return undefined;
+  const updated = MD_UPDATED_LABEL.exec(line)?.[1];
+  if (updated) {
+    // Poprawka jednej sekcji: tylko akapit pod etykietą (dalej zwykle pytanie o zgodę).
+    const title = canonicalSectionTitle(updated, known);
+    if (known.has(sectionKey(title))) return { title, paragraph: true };
+  }
   const raw = (MD_DRAFT_LABEL.exec(line) ?? MD_DRAFT_IN_SENTENCE.exec(line))?.[1]?.trim();
   if (!raw || NOT_CARD_SECTION.test(raw) || /^(?:description|card|first message)$/i.test(raw)) {
     return undefined;
   }
   const title = raw.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
-  return PHASE_SECTION[raw.toLowerCase()] ?? title;
+  return { title: PHASE_SECTION[raw.toLowerCase()] ?? title, paragraph: false };
 }
 
 function isDraftEnd(line: string): boolean {
@@ -707,18 +743,24 @@ function plainDraftLine(line: string): string {
     .replace(/(?<![\w*])\*([^*\n]+?)\*(?![\w*])/g, "$1");
 }
 
-export function markdownSectionDrafts(outside: readonly string[]): string[] {
+export function markdownSectionDrafts(outside: readonly string[], draft = ""): string[] {
+  const known = new Set(
+    splitSections(draft).flatMap((s) => (s.title === null ? [] : [sectionKey(s.title)])),
+  );
   const drafts: string[] = [];
   for (let i = 0; i < outside.length; i++) {
-    const title = markdownDraftTitle(outside[i]!);
-    if (!title) continue;
+    const label = markdownDraftTitle(outside[i]!, known);
+    if (!label) continue;
+    const { title } = label;
     let j = i + 1;
     // Pusta linia i jedna linia `---` zaraz po etykiecie należą jeszcze do niej.
     while (j < outside.length && !outside[j]!.trim()) j++;
     if (j < outside.length && /^\s*-{3,}\s*$/.test(outside[j]!)) j++;
     const body: string[] = [];
-    for (; j < outside.length && !isDraftEnd(outside[j]!); j++)
+    for (; j < outside.length && !isDraftEnd(outside[j]!); j++) {
+      if (label.paragraph && !outside[j]!.trim()) break;
       body.push(plainDraftLine(outside[j]!));
+    }
     const text = body.join("\n").trim();
     if (!text) continue;
     // Akapit kursywą (jedna sekcja): w tej samej linii co nagłówek, jak w karcie.
@@ -768,7 +810,7 @@ export function parseAssistantMessage(
     const sections = applySectionBlocks(blocks, options.sectionDraft, warnings, { collect: true });
     // Szkice w markdownie (bez bloku) - osobna lista, żeby niezastosowane nie trafiły do
     // zwykłej logiki bloków (np. jako kontynuacja ucięcia).
-    const markdown = markdownSectionDrafts(outside).map((content): Block => ({
+    const markdown = markdownSectionDrafts(outside, options.sectionDraft).map((content): Block => ({
       label: "",
       content,
       closed: true,

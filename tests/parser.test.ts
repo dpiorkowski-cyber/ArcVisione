@@ -51,6 +51,83 @@ describe("parser: format idealny", () => {
   });
 });
 
+describe("parser: testy autora na produkcji 2026-12-06", () => {
+  const DRAFT = [
+    "[Overview] Lena is a baker.",
+    "",
+    "[Basic Info]\nName: Lena\nAge: 30",
+    "",
+    "[Appearance] Tall.",
+    "",
+    "[Likes] Bread.",
+    "",
+    "[Dislikes] Rain.",
+    "",
+    "[Fears] The dark.",
+  ].join("\n");
+  const FEARS =
+    "[Fears] Dark, windowless rooms; losing the bakery her grandmother built; being pitied by the neighbours.";
+
+  it("poprawka „[Updated Fears]” podmienia [Fears], nie dopisuje drugiej sekcji", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-updated-section-header.en.txt"),
+      undefined,
+      {
+        sectionDraft: DRAFT,
+      },
+    );
+    expect(parsed.description).toBe(DRAFT.replace("[Fears] The dark.", FEARS));
+  });
+
+  it("modyfikator: „[Fears (revised)]” w bloku sekcji też trafia do [Fears]", () => {
+    const reply = "Description sections\n```text\n[Fears (revised)] Spiders.\n```";
+    const parsed = parseAssistantMessage(reply, undefined, {
+      currentCard: { description: DRAFT, firstMessage: "Hi." },
+    });
+    expect(parsed.description).toBe(DRAFT.replace("[Fears] The dark.", "[Fears] Spiders."));
+  });
+
+  it("„**Updated Fears:**” w markdownie: tylko akapit, bez pytania o zgodę", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-updated-section-markdown.en.txt"),
+      undefined,
+      { sectionDraft: DRAFT },
+    );
+    expect(parsed.description).toBe(DRAFT.replace("[Fears] The dark.", FEARS));
+  });
+
+  it("„**Updated …:**” bez takiej sekcji w szkicu nie jest sekcją", () => {
+    const parsed = parseAssistantMessage("**Updated plan:**\nWe go on with Goals.", undefined, {
+      sectionDraft: DRAFT,
+    });
+    expect(parsed.description).toBeUndefined();
+  });
+
+  const TAGS = ["baker", "cozy", "slice of life", "small town", "romance", "modern"];
+
+  it("tagi w bloku pod „**Tags:**”, potem „Press next…” - zdanie to nie tag", () => {
+    const parsed = parseAssistantMessage(
+      fixture("builder-tags-block-next-hint.en.txt"),
+      undefined,
+      {
+        sectionDraft: DRAFT,
+      },
+    );
+    expect(parsed.tags).toEqual(TAGS);
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("„Tags: …, modern. Press next for the First Message.” w jednej linii", () => {
+    const parsed = parseAssistantMessage(fixture("builder-tags-line-next-hint.en.txt"));
+    expect(parsed.tags).toEqual(TAGS);
+  });
+
+  it("samo „Tags:” i zdanie w następnej linii = brak tagów", () => {
+    const parsed = parseAssistantMessage("Tags:\nPress next for the First Message.");
+    expect(parsed.tags).toBeUndefined();
+  });
+});
+
 describe("parser: Big Card „Lucia” (test autora 2026-11-22)", () => {
   it("szkic sekcji w markdownie („**Appearance Draft:**” + kursywa) trafia do szkicu karty", () => {
     const parsed = parseAssistantMessage(
