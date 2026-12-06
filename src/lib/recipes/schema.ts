@@ -71,6 +71,12 @@ export const modeMessageKeys = {
   modify: "modify",
 } as const satisfies Record<CreatorMode, string>;
 
+/** Grupy trybów na stronie Pracowni (`/create`). Ręczny kreator / import jest w grupie `new`. */
+export const modeGroups = {
+  new: ["full", "quick", "small"],
+  existing: ["modify", "first-message", "compress"],
+} as const satisfies Record<string, readonly CreatorMode[]>;
+
 /** Tryby pracujące na istniejącej karcie (wklejonej albo wybranej z Moich kart / galerii). */
 export const sourceCardModes: ReadonlySet<CreatorMode> = new Set([
   "first-message",

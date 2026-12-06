@@ -5,7 +5,7 @@
   },
   "Header": {
     "home": "Gallery",
-    "create": "Create a card",
+    "create": "Workshop",
     "login": "Log in",
     "register": "Sign up",
     "logout": "Log out",
@@ -27,8 +27,13 @@
     "back": "Back to the home page"
   },
   "Modes": {
-    "title": "Create a card",
-    "subtitle": "Choose a creator mode.",
+    "title": "Workshop",
+    "subtitle": "Creators for new characters and personas, tools for existing cards, and import.",
+    "groups": {
+      "new": "New character",
+      "existing": "Existing card",
+      "persona": "User persona"
+    },
     "full": {
       "title": "Full creator (Big Card)",
       "description": "A section-by-section interview. The model proposes ideas and you approve every part of the card."

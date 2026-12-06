@@ -5,7 +5,7 @@
   },
   "Header": {
     "home": "Galeria",
-    "create": "Utwórz kartę",
+    "create": "Pracownia",
     "login": "Zaloguj",
     "register": "Załóż konto",
     "logout": "Wyloguj",
@@ -27,8 +27,13 @@
     "back": "Wróć na stronę główną"
   },
   "Modes": {
-    "title": "Utwórz kartę",
-    "subtitle": "Wybierz tryb kreatora.",
+    "title": "Pracownia",
+    "subtitle": "Kreatory nowych postaci i person, narzędzia do istniejących kart i import.",
+    "groups": {
+      "new": "Nowa postać",
+      "existing": "Istniejąca karta",
+      "persona": "Persona użytkownika"
+    },
     "full": {
       "title": "Pełny kreator (Big Card)",
       "description": "Wywiad sekcja po sekcji. Model proponuje pomysły, a Ty zatwierdzasz każdy fragment karty."
