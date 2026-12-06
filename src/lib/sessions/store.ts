@@ -9,7 +9,13 @@ import {
   type IntimacyLevel,
 } from "@/lib/cards/rating";
 import { currentSceneVariant, type SceneVariant } from "@/lib/cards/scene-header";
-import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
+import {
+  cardDraftSchema,
+  emptyDraft,
+  hasPersona,
+  type CardDraft,
+  type UserPersona,
+} from "@/lib/cards/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ChatMessage } from "@/lib/llm/gateway";
@@ -106,6 +112,8 @@ export interface SourceCard {
   imagePrompt?: string;
   /** Znacznik sceny od modelu (przełącznik model / stałe). */
   sceneHeaderModel?: string | null;
+  /** Propozycja persony usera zapisana w karcie (modyfikator ją przenosi do szkicu). */
+  userPersona?: UserPersona | null;
 }
 
 export async function createSession(
@@ -166,6 +174,7 @@ export async function createSession(
     if (modify) {
       draft.description = source.description;
       draft.imagePrompt = source.imagePrompt ?? "";
+      if (source.userPersona) draft.userPersona = source.userPersona;
     }
   }
 
@@ -315,6 +324,9 @@ export function toModelMessages(session: LoadedSession, messages: StoredMessage[
       first_message: draft.firstMessage,
       tags: draft.tags.join(", "),
       image_prompt: draft.imagePrompt,
+      user_persona: hasPersona(draft.userPersona)
+        ? `Name: ${draft.userPersona.name}\n${draft.userPersona.description}`
+        : "",
     },
     { maxRating: session.rating },
   );

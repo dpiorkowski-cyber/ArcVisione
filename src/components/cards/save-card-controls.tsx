@@ -14,7 +14,7 @@ import {
   type ArtStyle,
   type CardRating,
 } from "@/lib/cards/rating";
-import type { CardDraft } from "@/lib/cards/schema";
+import { hasPersona, type CardDraft } from "@/lib/cards/schema";
 import { NsfwWarning } from "./nsfw-warning";
 
 const selectClass =
@@ -124,6 +124,12 @@ export function SaveCardControls(props: Props) {
     tags: draft.tags,
     imagePrompt: draft.imagePrompt,
     sceneHeaderModel: draft.scene.model,
+    // Propozycja persony (strona karty, nie eksport). Wyczyszczona ręcznie = usunięcie.
+    userPersona: hasPersona(draft.userPersona)
+      ? draft.userPersona
+      : draft.edited.userPersona
+        ? null
+        : undefined,
   };
   const issues = lintCard(card);
   const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");

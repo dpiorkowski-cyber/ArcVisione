@@ -13,6 +13,20 @@ export const CARD_LIMITS = {
   imagePrompt: 4_000,
 } as const;
 
+/**
+ * Persona użytkownika do SillyTavern (Persona Creator albo propozycja na końcu kreatora karty).
+ * Nigdy nie trafia do eksportu karty (eksport używa wyłącznie `cardFieldsSchema`).
+ */
+export const PERSONA_LIMITS = { name: 100, description: 8_000 } as const;
+export const userPersonaSchema = z.object({
+  name: z.string().max(PERSONA_LIMITS.name),
+  description: z.string().max(PERSONA_LIMITS.description),
+});
+export type UserPersona = z.infer<typeof userPersonaSchema>;
+export const emptyPersona = (): UserPersona => ({ name: "", description: "" });
+export const hasPersona = (p: UserPersona | null | undefined): p is UserPersona =>
+  Boolean(p && (p.name.trim() || p.description.trim()));
+
 export const cardFieldsSchema = z.object({
   name: z.string().max(CARD_LIMITS.name),
   description: z.string().max(CARD_LIMITS.description),
@@ -35,6 +49,8 @@ export const storedFieldsSchema = cardFieldsSchema.extend({
   imagePrompt: z.string().max(CARD_LIMITS.imagePrompt).optional(),
   /** Znacznik sceny od modelu (brak = bez zmiany, null = usunięcie). */
   sceneHeaderModel: z.string().max(SCENE_HEADER_MAX).nullable().optional(),
+  /** Propozycja persony usera (brak = bez zmiany, null = usunięcie). Nie w eksporcie. */
+  userPersona: userPersonaSchema.nullable().optional(),
 });
 
 export const editableFields = [
@@ -95,7 +111,12 @@ export const cardDraftSchema = cardFieldsSchema.extend({
     firstMessage: z.boolean(),
     tags: z.boolean(),
     imagePrompt: z.boolean().default(false),
+    userPersona: z.boolean().default(false),
   }),
+  /** Persona usera od modelu (blok „User Persona”); starsze szkice nie mają tego pola. */
+  userPersona: userPersonaSchema.default(emptyPersona),
+  /** Wersja modelu, gdy persona była poprawiona ręcznie. */
+  pendingPersona: userPersonaSchema.nullable().default(null),
   /** Wersje modelu dla pól poprawionych ręcznie (do „Zastąp wersją modelu”). */
   pending: draftFieldsSchema.partial(),
   /**
@@ -138,7 +159,10 @@ export function emptyDraft(): CardDraft {
       firstMessage: false,
       tags: false,
       imagePrompt: false,
+      userPersona: false,
     },
+    userPersona: emptyPersona(),
+    pendingPersona: null,
     pending: {},
     descriptionModel: null,
     pendingSections: [],

@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   acceptPending,
+  acceptPendingPersona,
   applyNewMessages,
   editField,
+  editPersona,
   resolvePendingSection,
   setSceneVariant,
 } from "@/lib/cards/draft";
 import type { ParseOptions } from "@/lib/cards/parser";
 import type { SceneVariant } from "@/lib/cards/scene-header";
-import type { CardDraft, DraftFields, EditableField } from "@/lib/cards/schema";
+import type { CardDraft, DraftFields, EditableField, UserPersona } from "@/lib/cards/schema";
 import type { StoredMessage } from "@/lib/sessions/types";
 
 const SAVE_DELAY_MS = 800;
@@ -99,5 +101,24 @@ export function useCardDraft(
     setDraft((d) => setSceneVariant(d, variant));
   }, []);
 
-  return { draft, saveState, edit, accept, resolveSection, setImageKey, sceneVariant, flush };
+  const persona = useCallback((value: UserPersona) => {
+    setDraft((d) => editPersona(d, value));
+  }, []);
+
+  const acceptPersona = useCallback(() => {
+    setDraft((d) => acceptPendingPersona(d));
+  }, []);
+
+  return {
+    draft,
+    saveState,
+    edit,
+    accept,
+    resolveSection,
+    setImageKey,
+    sceneVariant,
+    persona,
+    acceptPersona,
+    flush,
+  };
 }

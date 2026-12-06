@@ -49,6 +49,7 @@ model User {
   comments        Comment[]
   connections     ProviderConnection[]
   creatorSessions CreatorSession[]
+  personas        Persona[]
   reports         Report[]
   authSessions    Session[]
   accounts        Account[]
@@ -122,6 +123,7 @@ model Card {
   firstMessage     String
   sceneHeaderModel String? // znacznik sceny od modelu (przełącznik model / stałe w First Message)
   imagePrompt      String? // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
+  userPersona      String? // JSON {name, description}: propozycja persony usera; nie w eksporcie ST
   rating           String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
   artStyle         String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
   cardSize         String    @default("BIG") // BIG | SMALL
@@ -142,6 +144,7 @@ model Card {
   favorites  Favorite[]
   comments   Comment[]
   sessions   CreatorSession[]
+  personas   Persona[]
 
   @@index([visibility, status, rating, createdAt])
   @@index([searchName])
@@ -219,6 +222,24 @@ model CreatorSession {
 
   @@index([userId])
   @@index([guestId])
+  @@index([cardId])
+}
+
+// Persona użytkownika do SillyTavern (Persona Creator albo propozycja z karty). Zawsze prywatna
+// (tylko właściciel). `cardId` = karta, do której pasuje; link pokazywany tylko przez visibility.ts.
+model Persona {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String
+  cardId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  card  Card? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
   @@index([cardId])
 }
 

@@ -9,6 +9,7 @@ import {
   type CardFields,
   type DraftFields,
   type EditableField,
+  type UserPersona,
 } from "./schema";
 
 // Łączenie wyników parsera ze szkicem karty. Czyste funkcje (klient i serwer).
@@ -65,6 +66,14 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
   if (parsed.tags !== undefined && !draft.edited.description) {
     next.description = syncTagsSection(next.description, next.tags);
   }
+  // Persona usera: poprawiona ręcznie czeka jako propozycja modelu (jak inne pola).
+  if (parsed.userPersona) {
+    if (draft.edited.userPersona) next.pendingPersona = parsed.userPersona;
+    else {
+      next.userPersona = parsed.userPersona;
+      next.pendingPersona = null;
+    }
+  }
   if (parsed.tokenEstimate !== undefined) next.tokenEstimate = parsed.tokenEstimate;
   if (parsed.phaseStatus) next.phaseStatus = parsed.phaseStatus;
   if (parsed.description !== undefined || parsed.firstMessage !== undefined) {
@@ -111,6 +120,22 @@ export function applyNewMessages(
     previousAssistant = m.content;
   }
   return { ...next, parsedThrough: Math.max(parsedThrough, messages.length - 1) };
+}
+
+/** Ręczna zmiana persony usera (model jej potem nie nadpisuje, tylko proponuje). */
+export function editPersona(draft: CardDraft, persona: UserPersona): CardDraft {
+  return { ...draft, userPersona: persona, edited: { ...draft.edited, userPersona: true } };
+}
+
+/** Przyjęcie wersji persony od modelu. */
+export function acceptPendingPersona(draft: CardDraft): CardDraft {
+  if (!draft.pendingPersona) return draft;
+  return {
+    ...draft,
+    userPersona: draft.pendingPersona,
+    pendingPersona: null,
+    edited: { ...draft.edited, userPersona: false },
+  };
 }
 
 export function editField<F extends EditableField>(

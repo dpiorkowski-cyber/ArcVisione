@@ -80,6 +80,7 @@ export async function POST(request: Request): Promise<Response> {
       imageKey: card.imageKey,
       imagePrompt: card.imagePrompt ?? "",
       sceneHeaderModel: card.sceneHeaderModel,
+      userPersona: card.userPersona,
     };
     // Kompresor dostaje tylko Description; First Message źródła trafia wprost do szkicu.
     // Modyfikator dostaje całą kartę (Description i First Message).
@@ -89,6 +90,10 @@ export async function POST(request: Request): Promise<Response> {
       // Modyfikator widzi całą kartę: także tagi i prompt obrazu.
       extra.tags = card.tags.join(", ") || undefined;
       extra.image_prompt = card.imagePrompt ?? undefined;
+      // Propozycja persony usera zapisana w karcie (blok „User Persona” w CURRENT CARD).
+      extra.user_persona = card.userPersona
+        ? `Name: ${card.userPersona.name}\n${card.userPersona.description}`
+        : undefined;
     }
   }
 

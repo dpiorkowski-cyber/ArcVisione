@@ -7,7 +7,14 @@ import {
   splitSections,
 } from "./description-sections";
 import { splitSceneHeader } from "./scene-header";
-import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
+import {
+  CARD_LIMITS,
+  PERSONA_LIMITS,
+  type ParseWarning,
+  type PhaseState,
+  type PhaseStatus,
+  type UserPersona,
+} from "./schema";
 import { splitTagInput } from "./tags";
 
 // Wyciąga strukturę karty z odpowiedzi modelu. Format wymuszony przez recipe:
@@ -24,6 +31,8 @@ export interface ParsedCard {
   relationshipsTrim?: string;
   /** Prompt do generatora obrazów (blok „Image Prompt”). Nie trafia do eksportu ST. */
   imagePrompt?: string;
+  /** Persona usera (blok „User Persona”). Nie trafia do eksportu ST. */
+  userPersona?: UserPersona;
   phaseStatus?: PhaseStatus;
   warnings: ParseWarning[];
 }
@@ -60,7 +69,13 @@ export interface ParseOptions {
 }
 
 type BlockKind =
-  "description" | "continuation" | "firstMessage" | "relationships" | "imagePrompt" | "unknown";
+  | "description"
+  | "continuation"
+  | "firstMessage"
+  | "relationships"
+  | "imagePrompt"
+  | "persona"
+  | "unknown";
 
 interface Block {
   label: string;
@@ -130,6 +145,8 @@ function classifyLabel(label: string): BlockKind {
   if (/image\s*prompt|prompt\s+(?:do\s+)?(?:generowania\s+)?(?:obrazu|grafiki)/.test(l)) {
     return "imagePrompt";
   }
+  // Przed „description”: „User Persona Description” to persona, nie Description karty.
+  if (/\bpersona\b/.test(l)) return "persona";
   if (/first\s*mes|pierwsza\s+wiadomo|wiadomość\s+otwieraj/.test(l)) return "firstMessage";
   if (/relationship|relacj/.test(l)) return "relationships";
   if (/description|opis/.test(l)) return "description";
@@ -797,6 +814,14 @@ export function parseAssistantMessage(
   const warnings = new Set<ParseWarning>();
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
+  // Persona usera: osobne pole, nigdy Description / First Message (wyjęta przed resztą logiki).
+  const personaBlock = blocks.find((b) => b.kind === "persona");
+  if (personaBlock) {
+    blocks.splice(blocks.indexOf(personaBlock), 1);
+    const persona = parsePersonaBlock(personaBlock.content);
+    if (persona) result.userPersona = persona;
+    if (!personaBlock.closed) warnings.add("truncated");
+  }
   // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
   const edited = applyEditBlocks(blocks, options.currentCard, warnings);
   if (options.currentCard) {
@@ -836,8 +861,9 @@ export function parseAssistantMessage(
   const labeledTags = extractLabeledTags(outside);
 
   if (blocks.length === 0 && !hadEdits) {
-    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
     if (labeledTags) result.tags = labeledTags;
+    if (result.userPersona) return finish(result, warnings);
+    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
     return result;
   }
   if (blocks.length === 0) {
@@ -917,6 +943,25 @@ export function parseAssistantMessage(
   return finish(result, warnings);
 }
 
+const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
+
+/**
+ * Blok „User Persona”: pierwsza linia „Name: …” (albo „Imię: …”) i opis persony. Bez linii
+ * z imieniem cały blok jest opisem (imię wpisze użytkownik).
+ */
+export function parsePersonaBlock(content: string): UserPersona | undefined {
+  const lines = content.trim().split("\n");
+  const name = PERSONA_NAME.exec(lines[0] ?? "")?.[1];
+  const description = (name ? lines.slice(1) : lines).join("\n").trim();
+  if (!name && !description) return undefined;
+  return {
+    name: stripMarkdown(name ?? "")
+      .replace(/^["„“]|["”]$/g, "")
+      .slice(0, PERSONA_LIMITS.name),
+    description: description.slice(0, PERSONA_LIMITS.description),
+  };
+}
+
 function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
   if (result.description) {
     result.description = splitLikesLine(result.description);
@@ -930,6 +975,13 @@ function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
     const fixed = fixMacros(value);
     if (fixed.changed) {
       result[key] = fixed.text;
+      warnings.add("macros_fixed");
+    }
+  }
+  if (result.userPersona) {
+    const fixed = fixMacros(result.userPersona.description);
+    if (fixed.changed) {
+      result.userPersona = { ...result.userPersona, description: fixed.text };
       warnings.add("macros_fixed");
     }
   }
