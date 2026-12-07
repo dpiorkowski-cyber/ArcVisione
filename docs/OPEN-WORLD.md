@@ -163,7 +163,7 @@ Autor zgodził się na zmiany recipe (nowe i istniejące w zakresie tej fazy) i 
   karcie i camelCase w pliku World Info; numer pozycji też w `extensions.position`; bez nadpisywania
   `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
 
-## Plan wdrożenia (do akceptacji autora)
+## Plan wdrożenia (zaakceptowany, wykonany 2026-12-07)
 Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko za zgodą autora.
 
 - **K1 Schemat**: `prisma/schema.prisma` + migracja: `Lorebook` (ownerId, name, description, rating,
@@ -209,5 +209,5 @@ Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko
   Import Card Lore, sticky, `match_whole_words`, polskie klucze; kreatory na Lemonade).
 
 ## Decyzje otwarte
-- Brak. Czeka akceptacja planu wdrożenia (K1-K13).
+- Brak. Plan K1-K13 wykonany (2026-12-07, gałąź phase-5.1); stan i lista testów ręcznych w HANDOFF.
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).

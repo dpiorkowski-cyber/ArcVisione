@@ -169,6 +169,17 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   ponowienie, potem błąd `repetition`). Zmiana progów = sprawdzenie na wszystkich fixture'ach
   (`tests/repetition.test.ts`). Fazy Big Card muszą iść w kolejności sekcji DESCRIPTION FORMAT.
 
+- Z Fazy 5.1 (Open World): lorebooki tylko przez `visibility.ts` (`visibleLorebooksWhere`, `canEditLorebook`,
+  `lorebookFitsCard`: kategoria karty >= lorebooka, inaczej 403). Tryby kreatora świata sprawdzaj
+  `isWorldMode` / `isWorldRecipe`, nie porównaniem z "world". Parametry recipe wypełniane przez aplikację
+  (`world_state`, `start_scene`, parametry generatora) nigdy nie przychodzą od klienta. `entryId` /
+  `baseLorebookId` w szkicu ustawia tylko serwer; zapis karty świata bierze wpisy ze szkicu NA SERWERZE
+  (klient robi `flush()` przed zapisem / eksportem). Generator wpisów (`lorebook-generator`) nie tworzy
+  sesji: trasa SSE `/api/lorebooks/[id]/generate`, mock przez `mockScenario`. Dopasowanie kluczy jak w ST
+  (`match.ts`): bez całych słów, polskie litery są granicą słowa - klucze z odmianą.
+- Skrypty jednorazowe z heredoc: template literal z `\n` / `\p` i zagnieżdżonymi backtickami psuje się -
+  kod z regexami i `\n` wstawiaj przez Edit / Write.
+
 ## Komendy
 - `pnpm dev` - tryb deweloperski
 - `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)
@@ -194,6 +205,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
+- [x] Faza 5.1 - Open World RPG: lorebooki, karty świata, kreatory, generatory (`docs/OPEN-WORLD.md`; do testów ręcznych autora)
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)
