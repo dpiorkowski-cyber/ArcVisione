@@ -60,6 +60,8 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   Zanim ruszysz dalej: porównaj HANDOFF z faktycznym stanem (`git log`, `git diff`, testy),
   napraw to, co zepsute, i uzupełnij HANDOFF.
 - Nigdy nie zmieniaj `autopilot.yml`. To przełącznik autora, edytowany tylko na `main`.
+- Testy ręczne autora: `docs/TESTS-TODO.md` jako `- [ ]` (nie w HANDOFF). Zaliczony (`[x]` albo
+  „ok” od autora) = przeniesienie do `docs/TESTS-DONE.md`.
 - Gdy faza jest skończona w zakresie możliwym bez sprzętu autora, ustaw w `HANDOFF.md`
   `status: phase-complete` i wypisz, co autor ma sprawdzić ręcznie.
 - Kroki wymagające sprzętu autora (Lemonade, firewall Windows, Tailscale, import do
