@@ -1,0 +1,148 @@
+import {
+  LOREBOOK_LIMITS,
+  defaultStickyFor,
+  emptyEntry,
+  type EntryCategory,
+  type EntryFields,
+} from "./schema";
+
+// Bloki kreatora świata (recipe `sillytavern-world-card-builder.yaml`, D9): wpisy lorebooka,
+// narrator (`system_prompt`, PHI) i warianty startu. Etykieta w linii nad blokiem ```text albo
+// (gdy model ją tam wpisze) w pierwszej linii bloku. Czyste funkcje (klient i serwer).
+
+export type WorldBlockKind = "entry" | "systemPrompt" | "postHistory" | "greeting";
+
+export interface WorldBlockLabel {
+  kind: WorldBlockKind;
+  /** Nazwa wpisu albo opis roli wariantu startu. */
+  title: string;
+}
+
+/** Wpis od modelu: pola wpisu + znacznik „do sprawdzenia” (tryb Fanowski). */
+export interface ParsedEntry {
+  fields: EntryFields;
+  uncertain: boolean;
+}
+
+/** Parametry nowych wpisów z kreatora: po opisie postaci, bez całych słów (D8d1). */
+export const WORLD_ENTRY_POSITION = 1;
+
+function plain(line: string): string {
+  return line
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^#+\s*/, "")
+    .replace(/^[-*>]\s+/, "")
+    .replace(/^\[(.+)\]$/, "$1")
+    .trim();
+}
+
+const ENTRY_LABEL =
+  /^(?:lorebook\s+entry|world\s+info\s+entry|entry|wpis(?:\s+lorebooka)?)\s*(?:\d+\s*)?[:\-–—]\s*(.+?)\s*:?$/i;
+const SYSTEM_LABEL = /^(?:system\s*prompt|narrator(?:\s+instructions)?|main\s+prompt)\s*:?$/i;
+const POST_HISTORY_LABEL = /^(?:post[-\s]?history(?:\s+instructions?)?|phi|jailbreak)\s*:?$/i;
+const GREETING_LABEL =
+  /^(?:alternate\s+greeting|alternative\s+greeting|alt\.?\s+greeting|wariant\s+startu|alternatywne\s+powitanie)\s*(?:\d+)?\s*(?:[:\-–—]\s*(.*?))?\s*:?$/i;
+
+/** Rodzaj bloku świata z etykiety; inny blok = null. */
+export function worldBlockLabel(label: string): WorldBlockLabel | null {
+  const text = plain(label);
+  if (!text || text.length > 160) return null;
+  const entry = ENTRY_LABEL.exec(text);
+  if (entry) return { kind: "entry", title: plain(entry[1]!).replace(/^["„“]|["”]$/g, "") };
+  if (SYSTEM_LABEL.test(text)) return { kind: "systemPrompt", title: "" };
+  if (POST_HISTORY_LABEL.test(text)) return { kind: "postHistory", title: "" };
+  const greeting = GREETING_LABEL.exec(text);
+  if (greeting) return { kind: "greeting", title: plain(greeting[1] ?? "") };
+  return null;
+}
+
+const CATEGORY_WORDS: [RegExp, EntryCategory][] = [
+  [/^(?:faction|frakcj|organi[sz]ation|organizacj|guild|gildi|power|ugrupowani)/i, "faction"],
+  [/^(?:location|place|miejsc|lokacj|region|city|miasto)/i, "location"],
+  [/^(?:npc|character|posta[cć]|person|bohater)/i, "npc"],
+  [/^(?:rule|zasad|law|prawo|magic|magia|mechanic)/i, "rule"],
+  [/^(?:rumou?r|plotk|hook|zaczepk|quest|legend)/i, "rumor"],
+];
+
+export function entryCategoryOf(text: string): EntryCategory {
+  const word = plain(text).toLowerCase();
+  return CATEGORY_WORDS.find(([re]) => re.test(word))?.[1] ?? "other";
+}
+
+const HEADER =
+  /^\W*(type|typ|kategoria|category|keys|key\s*words|klucze|słowa\s+kluczowe|uncertain|niepewn\w*|always|zawsze|name|nazwa)\s*:\s*(.*)$/i;
+const YES = /^(?:yes|true|tak|y)\b/i;
+
+/** Lista kluczy z linii „Keys:” (przecinki / średniki), bez duplikatów, w limitach. */
+export function parseEntryKeys(text: string): string[] {
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const raw of text.split(/[,;]/)) {
+    const key = raw
+      .trim()
+      .replace(/^["'„“”`]+|["'„“”`.]+$/g, "")
+      .trim()
+      .slice(0, LOREBOOK_LIMITS.key);
+    const lower = key.toLowerCase();
+    if (!key || seen.has(lower)) continue;
+    seen.add(lower);
+    keys.push(key);
+  }
+  return keys.slice(0, LOREBOOK_LIMITS.keys);
+}
+
+/**
+ * Treść bloku wpisu: linie nagłówka (`Type:`, `Keys:`, `Uncertain:`, `Always:`) i treść.
+ * Bez nazwy (ani w etykiecie, ani w bloku) i bez treści = null.
+ */
+export function parseEntryBlock(title: string, content: string): ParsedEntry | null {
+  const lines = content.split("\n");
+  let name = title;
+  let category: EntryCategory | null = null;
+  let keys: string[] = [];
+  let uncertain = false;
+  let constant = false;
+  let i = 0;
+  for (; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (!line.trim()) continue;
+    const m = HEADER.exec(plain(line));
+    if (!m) break;
+    const field = m[1]!.toLowerCase();
+    const value = m[2]!.trim();
+    if (/^(type|typ|kategoria|category)/.test(field)) category = entryCategoryOf(value);
+    else if (/^(keys|key|klucze|słowa)/.test(field)) keys = parseEntryKeys(value);
+    else if (/^(uncertain|niepewn)/.test(field)) uncertain = YES.test(value);
+    else if (/^(always|zawsze)/.test(field)) constant = YES.test(value);
+    else if (!name) name = plain(value);
+  }
+  const text = lines.slice(i).join("\n").trim().slice(0, LOREBOOK_LIMITS.content);
+  name = name.slice(0, LOREBOOK_LIMITS.entryName).trim();
+  if (!name && text)
+    name = text
+      .split(/[.!?\n]/)[0]!
+      .slice(0, 60)
+      .trim();
+  if (!name || !text) return null;
+  const cat = category ?? "other";
+  return {
+    uncertain,
+    fields: {
+      ...emptyEntry(cat),
+      name,
+      keys: keys.length ? keys : [name],
+      content: text,
+      constant,
+      position: WORLD_ENTRY_POSITION,
+      sticky: defaultStickyFor(cat),
+      matchWholeWords: false,
+    },
+  };
+}
+
+/** Narrator ST zaczyna się od `{{original}}` (D3); model czasem go pomija. */
+export function withOriginal(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  return /\{\{original\}\}/i.test(trimmed) ? trimmed : `{{original}}\n${trimmed}`;
+}

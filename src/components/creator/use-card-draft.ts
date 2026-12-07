@@ -4,12 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   acceptPending,
   acceptPendingPersona,
+  addEntry as addDraftEntry,
   applyNewMessages,
+  clearUncertain,
+  editEntry as editDraftEntry,
   editField,
   editPersona,
+  removeEntry as removeDraftEntry,
+  resolveEntryPending,
   resolvePendingSection,
   setSceneVariant,
 } from "@/lib/cards/draft";
+import type { EntryCategory, EntryFields } from "@/lib/lorebooks/schema";
 import type { ParseOptions } from "@/lib/cards/parser";
 import type { SceneVariant } from "@/lib/cards/scene-header";
 import type { CardDraft, DraftFields, EditableField, UserPersona } from "@/lib/cards/schema";
@@ -109,9 +115,31 @@ export function useCardDraft(
     setDraft((d) => acceptPendingPersona(d));
   }, []);
 
+  // Kreator świata: wpisy lorebooka w szkicu.
+  const editEntry = useCallback((key: string, fields: EntryFields) => {
+    setDraft((d) => editDraftEntry(d, key, fields));
+  }, []);
+  const resolveEntry = useCallback((key: string, action: "accept" | "reject") => {
+    setDraft((d) => resolveEntryPending(d, key, action));
+  }, []);
+  const removeEntry = useCallback((key: string) => {
+    setDraft((d) => removeDraftEntry(d, key));
+  }, []);
+  const addEntry = useCallback((category: EntryCategory) => {
+    setDraft((d) => addDraftEntry(d, category));
+  }, []);
+  const confirmEntry = useCallback((key: string) => {
+    setDraft((d) => clearUncertain(d, key));
+  }, []);
+
   return {
     draft,
     saveState,
+    editEntry,
+    resolveEntry,
+    removeEntry,
+    addEntry,
+    confirmEntry,
     edit,
     accept,
     resolveSection,

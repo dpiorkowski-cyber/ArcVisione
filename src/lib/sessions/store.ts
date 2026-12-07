@@ -14,6 +14,7 @@ import {
   emptyDraft,
   hasPersona,
   type CardDraft,
+  type DraftLorebook,
   type UserPersona,
 } from "@/lib/cards/schema";
 import { db } from "@/lib/db";
@@ -21,6 +22,8 @@ import { env } from "@/lib/env";
 import type { ChatMessage } from "@/lib/llm/gateway";
 import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { contextUsage, estimateConversationTokens } from "@/lib/llm/tokens";
+import type { EntryFields } from "@/lib/lorebooks/schema";
+import { worldStateText } from "@/lib/lorebooks/world-state";
 import { getConnection } from "@/lib/providers/store";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
@@ -51,6 +54,7 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   compressor: "compress",
   modifier: "modify",
   persona: "persona",
+  world: "world",
 };
 
 export interface LoadedSession {
@@ -129,11 +133,21 @@ export async function createSession(
     sceneVariant?: SceneVariant;
     /** "local" albo id własnego połączenia (sprawdzone przez wołającego). */
     providerRef?: string;
+    /** Kreator świata: lorebook startowy (własny, `canEdit` sprawdzone przez wołającego). */
+    startLorebook?: StartLorebook;
   } = {},
 ): Promise<string> {
   await ensureRuntimeConfig();
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
+  // Kreator świata: stan świata (parametr `world_state`) wypełnia wyłącznie aplikacja.
+  let worldLorebook: DraftLorebook | null = null;
+  if (recipeKey === "world") {
+    worldLorebook = startLorebookDraft(extra.startLorebook);
+    input = { ...input, world_state: worldStateText({ ...emptyDraft(), lorebook: worldLorebook }) };
+  } else {
+    input = { ...input, world_state: undefined };
+  }
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
   const providerRef = extra.providerRef ?? LOCAL_PROVIDER;
   const rendered = renderRecipe(recipe, input, {
@@ -152,6 +166,7 @@ export async function createSession(
   const modify = recipeKey === "modifier";
   const draft = emptyDraft();
   if (extra.sceneVariant) draft.scene.variant = extra.sceneVariant;
+  if (worldLorebook) draft.lorebook = worldLorebook;
   const pastedCard = rendered.params.card;
   if (pastedCard) {
     if (!compress) draft.description = pastedCard;
@@ -193,6 +208,37 @@ export async function createSession(
     select: { id: true },
   });
   return row.id;
+}
+
+/** Lorebook startowy kreatora świata (wpisy z bazy). */
+export interface StartLorebook {
+  id: string;
+  entries: {
+    id: string;
+    fields: EntryFields;
+    stExtra: Record<string, unknown>;
+    uncertain: boolean;
+  }[];
+}
+
+/**
+ * Wpisy lorebooka startowego w szkicu: oznaczone jako edytowane (model ich nie nadpisuje,
+ * jego wersja trafia do `pending`), z `entryId` do aktualizacji przy zapisie.
+ */
+function startLorebookDraft(start: StartLorebook | undefined): DraftLorebook {
+  if (!start) return { entries: [], baseLorebookId: null };
+  return {
+    baseLorebookId: start.id,
+    entries: start.entries.map((e, i) => ({
+      key: `s${i}-${e.id.slice(-8)}`,
+      entryId: e.id,
+      fields: e.fields,
+      stExtra: e.stExtra,
+      edited: true,
+      pending: null,
+      uncertain: e.uncertain,
+    })),
+  };
 }
 
 export async function loadSession(id: string, owner: Owner): Promise<LoadedSession | null> {
@@ -314,6 +360,8 @@ export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
  */
 export function toModelMessages(session: LoadedSession, messages: StoredMessage[]): ChatMessage[] {
   const chat = toChatMessages(messages);
+  if (session.recipeKey === "world" && chat[0]?.role === "user")
+    return worldModelMessages(session, chat);
   if (session.recipeKey !== "modifier" || chat[0]?.role !== "user") return chat;
   const recipe = getRecipe("modifier");
   const draft = session.draft;
@@ -329,6 +377,28 @@ export function toModelMessages(session: LoadedSession, messages: StoredMessage[
         ? `Name: ${draft.userPersona.name}\n${draft.userPersona.description}`
         : "",
     },
+    { maxRating: session.rating },
+  );
+  return chat.map((m, i) =>
+    i === 0
+      ? { role: "user", content: renderTemplate(recipe.prompt, params) }
+      : m.role === "assistant"
+        ? { ...m, content: compactReply(m.content) }
+        : m,
+  );
+}
+
+/**
+ * Kreator świata (K9): jak modyfikator - pierwsza wiadomość z BIEŻĄCYM stanem świata (szkic po
+ * ręcznych poprawkach; pełne wpisy tylko te, o których mowa w ostatniej wiadomości użytkownika),
+ * a bloki ze starych odpowiedzi zastąpione notką.
+ */
+function worldModelMessages(session: LoadedSession, chat: ChatMessage[]): ChatMessage[] {
+  const recipe = getRecipe("world");
+  const lastUser = chat.length > 1 ? (chat.findLast((m) => m.role === "user")?.content ?? "") : "";
+  const params = resolveParams(
+    recipe,
+    { ...session.params, world_state: worldStateText(session.draft, lastUser) },
     { maxRating: session.rating },
   );
   return chat.map((m, i) =>

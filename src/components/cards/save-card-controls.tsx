@@ -46,6 +46,10 @@ interface Props {
     requestedRating: CardRating;
     maxRating: CardRating;
   }) => void;
+  /** Przed zapisem: szkic na serwer (kreator świata zapisuje lorebook ze szkicu serwera). */
+  beforeSave?: () => Promise<void>;
+  /** Kreator świata: zapis tylko dla zalogowanego (D11a); gość może pobrać kartę. */
+  accountRequired?: boolean;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
@@ -130,6 +134,11 @@ export function SaveCardControls(props: Props) {
       : draft.edited.userPersona
         ? null
         : undefined,
+    ...(draft.alternateGreetings !== undefined
+      ? { alternateGreetings: draft.alternateGreetings.filter((g) => g.trim()) }
+      : {}),
+    ...(draft.systemPrompt !== undefined ? { systemPrompt: draft.systemPrompt } : {}),
+    ...(draft.postHistory !== undefined ? { postHistory: draft.postHistory } : {}),
   };
   const issues = lintCard(card);
   const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");
@@ -138,6 +147,7 @@ export function SaveCardControls(props: Props) {
     setSaving(true);
     setSaveError(null);
     try {
+      await props.beforeSave?.();
       const res = await fetch(`/api/sessions/${sessionId}/card`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,7 +241,10 @@ export function SaveCardControls(props: Props) {
             </select>
           </div>
         )}
-        <Button disabled={!canSave || saving} onClick={() => void saveCard(downgraded)}>
+        <Button
+          disabled={!canSave || saving || (props.accountRequired && ownerKind !== "user")}
+          onClick={() => void saveCard(downgraded)}
+        >
           {saving
             ? t("saving")
             : downgraded
@@ -241,7 +254,11 @@ export function SaveCardControls(props: Props) {
                 : t("saveCard")}
         </Button>
         <p className="text-xs text-muted-foreground">
-          {!canSave ? t("exportBlocked") : ownerKind === "guest" ? t("saveHintGuest") : null}
+          {!canSave
+            ? t("exportBlocked")
+            : ownerKind === "guest"
+              ? t(props.accountRequired ? "saveWorldGuest" : "saveHintGuest")
+              : null}
         </p>
       </div>
       {downgraded && (

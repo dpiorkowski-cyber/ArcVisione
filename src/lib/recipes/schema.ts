@@ -30,6 +30,8 @@ export const creatorModes = [
   "compress",
   "modify",
   "persona",
+  // Open World RPG (docs/OPEN-WORLD.md): karta świata z lorebookiem.
+  "world",
 ] as const;
 export const creatorModeSchema = z.enum(creatorModes);
 export type CreatorMode = z.infer<typeof creatorModeSchema>;
@@ -42,6 +44,7 @@ export const recipeKeySchema = z.enum([
   "compressor",
   "modifier",
   "persona",
+  "world",
 ]);
 export type RecipeKey = z.infer<typeof recipeKeySchema>;
 
@@ -53,6 +56,7 @@ export const modeToRecipeKey: Record<CreatorMode, RecipeKey> = {
   compress: "compressor",
   modify: "modifier",
   persona: "persona",
+  world: "world",
 };
 
 export const recipeFiles: Record<RecipeKey, string> = {
@@ -63,6 +67,7 @@ export const recipeFiles: Record<RecipeKey, string> = {
   compressor: "sillytavern-character-card-compressor.yaml",
   modifier: "sillytavern-character-card-modifier.yaml",
   persona: "sillytavern-persona-builder.yaml",
+  world: "sillytavern-world-card-builder.yaml",
 };
 
 /** Klucze tekstów trybu w słowniku `Modes` (wspólne dla /create i /create/[mode]). */
@@ -74,6 +79,7 @@ export const modeMessageKeys = {
   compress: "compress",
   modify: "modify",
   persona: "persona",
+  world: "world",
 } as const satisfies Record<CreatorMode, string>;
 
 /** Grupy trybów na stronie Pracowni (`/create`). Ręczny kreator / import jest w grupie `new`. */
@@ -81,6 +87,7 @@ export const modeGroups = {
   new: ["full", "quick", "small"],
   existing: ["modify", "first-message", "compress"],
   persona: ["persona"],
+  world: ["world"],
 } as const satisfies Record<string, readonly CreatorMode[]>;
 
 /** Tryby pracujące na istniejącej karcie (wklejonej albo wybranej z Moich kart / galerii). */
@@ -91,6 +98,10 @@ export const sourceCardModes: ReadonlySet<CreatorMode> = new Set([
   // Persona: karta opcjonalna (persona dopasowana do postaci), koncept wysyłany razem z nią.
   "persona",
 ]);
+
+/** Tryby kreatora świata (karta `WORLD` z lorebookiem, D9). */
+export const worldModes: ReadonlySet<CreatorMode> = new Set(["world"]);
+export const worldRecipeKeys: ReadonlySet<RecipeKey> = new Set(["world"]);
 
 /**
  * Rozmiar karty z recipe (Faza 4.1): minimal i compressor = SMALL, builder / quick = BIG.

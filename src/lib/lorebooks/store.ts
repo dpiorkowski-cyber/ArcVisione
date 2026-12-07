@@ -653,3 +653,138 @@ export async function cardRatingFitsLorebook(cardId: string, rating: CardRating)
   if (!book || book.status !== "ACTIVE") return true;
   return lorebookFitsCard(rating, ratingOf(book.rating));
 }
+
+// ---------------------------------------------------------------------------
+// Kreator świata (K9): lorebook zapisywany razem z kartą
+// ---------------------------------------------------------------------------
+
+export interface WorldLorebookEntry {
+  /** Wpis lorebooka startowego (serwer pilnuje, że pochodzi z bieżącego szkicu). */
+  entryId: string | null;
+  fields: EntryFields;
+  stExtra: Record<string, unknown>;
+  edited: boolean;
+  pending: EntryFields | null;
+  uncertain: boolean;
+}
+
+export type WorldLorebookPlan =
+  | { kind: "none" }
+  | { kind: "update"; lorebookId: string; entries: WorldLorebookEntry[] }
+  | {
+      kind: "create";
+      ownerId: string;
+      name: string;
+      visibility: LorebookVisibility;
+      rating: CardRating;
+      entries: WorldLorebookEntry[];
+    };
+
+/**
+ * Co zrobić z lorebookiem przy zapisie karty świata (sprawdzenia przed transakcją):
+ * lorebook startowy edytowalny przez oglądającego jest aktualizowany (kategoria karty >= jego
+ * kategorii, inaczej 403 - nigdy ciche obniżenie); bez niego powstaje nowy lorebook z kategorią
+ * i widocznością karty. Wpisy bez treści są pomijane.
+ */
+export async function planWorldLorebook(
+  viewer: Viewer,
+  input: {
+    baseLorebookId: string | null;
+    cardName: string;
+    cardRating: CardRating;
+    visibility: LorebookVisibility;
+    entries: WorldLorebookEntry[];
+  },
+): Promise<Result<WorldLorebookPlan>> {
+  if (viewer.kind !== "user") return { ok: false, error: "unauthorized" };
+  const entries = input.entries
+    .filter((e) => e.fields.content.trim())
+    .slice(0, LOREBOOK_LIMITS.entries);
+  if (input.baseLorebookId) {
+    const book = await editableBook(viewer, input.baseLorebookId);
+    if (book) {
+      if (!lorebookFitsCard(input.cardRating, ratingOf(book.rating))) {
+        return { ok: false, error: "rating_not_allowed" };
+      }
+      return { ok: true, value: { kind: "update", lorebookId: book.id, entries } };
+    }
+  }
+  if (entries.length === 0) return { ok: true, value: { kind: "none" } };
+  if (!lorebookRatingOptions(viewer).includes(input.cardRating)) {
+    return { ok: false, error: "rating_not_allowed" };
+  }
+  const count = await db.lorebook.count({ where: { ownerId: viewer.userId, status: "ACTIVE" } });
+  if (count >= LOREBOOKS_PER_USER) return { ok: false, error: "limit" };
+  return {
+    ok: true,
+    value: {
+      kind: "create",
+      ownerId: viewer.userId,
+      name: input.cardName.trim().slice(0, LOREBOOK_LIMITS.name) || "World",
+      visibility: input.visibility,
+      rating: input.cardRating,
+      // Lorebook startowy niedostępny: wpisy idą do nowego lorebooka.
+      entries: entries.map((e) => ({ ...e, entryId: null })),
+    },
+  };
+}
+
+function worldEntryData(entry: WorldLorebookEntry, displayIndex: number) {
+  return {
+    ...entryData(entry.fields),
+    displayIndex,
+    stExtra: JSON.stringify(entry.stExtra),
+    editedByUser: entry.edited,
+    pending: entry.pending ? JSON.stringify(entry.pending) : null,
+    uncertain: entry.uncertain,
+  };
+}
+
+/** Zapis lorebooka karty świata w transakcji zapisu karty i podpięcie go do karty. */
+export async function writeWorldLorebook(
+  tx: Prisma.TransactionClient,
+  cardId: string,
+  plan: WorldLorebookPlan,
+): Promise<void> {
+  if (plan.kind === "none") return;
+  let lorebookId: string;
+  if (plan.kind === "create") {
+    const row = await tx.lorebook.create({
+      data: {
+        ownerId: plan.ownerId,
+        name: plan.name,
+        searchName: plan.name.toLowerCase(),
+        description: "",
+        visibility: plan.visibility,
+        rating: plan.rating,
+        entries: { create: plan.entries.map((e, i) => worldEntryData(e, i)) },
+      },
+      select: { id: true },
+    });
+    lorebookId = row.id;
+  } else {
+    lorebookId = plan.lorebookId;
+    const existing = await tx.lorebookEntry.findMany({
+      where: { lorebookId },
+      select: { id: true },
+    });
+    const existingIds = new Set(existing.map((e) => e.id));
+    const kept = new Set<string>();
+    for (const [i, entry] of plan.entries.entries()) {
+      const data = worldEntryData(entry, i);
+      if (entry.entryId && existingIds.has(entry.entryId)) {
+        kept.add(entry.entryId);
+        await tx.lorebookEntry.update({ where: { id: entry.entryId }, data });
+      } else {
+        await tx.lorebookEntry.create({ data: { ...data, lorebookId } });
+      }
+    }
+    // Wpisy usunięte w kreatorze znikają z lorebooka startowego.
+    const removed = [...existingIds].filter((id) => !kept.has(id));
+    if (removed.length > 0) {
+      await tx.lorebookEntry.deleteMany({ where: { lorebookId, id: { in: removed } } });
+    }
+    await tx.lorebook.update({ where: { id: lorebookId }, data: { updatedAt: new Date() } });
+  }
+  await tx.card.update({ where: { id: cardId }, data: { lorebookId } });
+}

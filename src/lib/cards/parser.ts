@@ -16,6 +16,13 @@ import {
   type UserPersona,
 } from "./schema";
 import { splitTagInput } from "./tags";
+import {
+  parseEntryBlock,
+  withOriginal,
+  worldBlockLabel,
+  type ParsedEntry,
+  type WorldBlockLabel,
+} from "@/lib/lorebooks/world-blocks";
 
 // Wyciąga strukturę karty z odpowiedzi modelu. Format wymuszony przez recipe:
 // bloki ```text z etykietą w linii powyżej, linia z liczbą tokenów, linia z tagami.
@@ -34,6 +41,16 @@ export interface ParsedCard {
   /** Persona usera (blok „User Persona”). Nie trafia do eksportu ST. */
   userPersona?: UserPersona;
   phaseStatus?: PhaseStatus;
+  /** Kreator świata: wpisy lorebooka (`Lorebook entry: …`). */
+  lorebookEntries?: ParsedEntry[];
+  /** Kreator świata: `system_prompt` narratora (z `{{original}}`). */
+  systemPrompt?: string;
+  /** Kreator świata: `post_history_instructions` (z `{{original}}`). */
+  postHistory?: string;
+  /** Kreator świata: warianty startu (`alternate_greetings`). */
+  alternateGreetings?: string[];
+  /** Warianty startu zastępują całą listę (pełny etap startu), inaczej to poprawka jednego. */
+  greetingsReplaceAll?: boolean;
   warnings: ParseWarning[];
 }
 
@@ -66,6 +83,11 @@ export interface ParseOptions {
   sectionDraft?: string;
   /** Big Card: włącza `sectionDraft` w `applyNewMessages`. */
   collectSections?: boolean;
+  /**
+   * Kreator świata: bloki `Lorebook entry: …`, `System Prompt`, `Post-History Instructions` i
+   * `Alternate Greeting` wyjmowane przed resztą logiki (nigdy nie są Description / First Message).
+   */
+  world?: boolean;
 }
 
 type BlockKind =
@@ -848,6 +870,13 @@ export function parseAssistantMessage(
     if (persona) result.userPersona = persona;
     if (!personaBlock.closed) warnings.add("truncated");
   }
+  if (options.world) extractWorldBlocks(blocks, previous, result, warnings);
+  const hasWorld = Boolean(
+    result.lorebookEntries?.length ||
+    result.systemPrompt ||
+    result.postHistory ||
+    result.alternateGreetings?.length,
+  );
   // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
   const edited = applyEditBlocks(blocks, options.currentCard, warnings);
   if (options.currentCard) {
@@ -888,7 +917,7 @@ export function parseAssistantMessage(
 
   if (blocks.length === 0 && !hadEdits) {
     if (labeledTags) result.tags = labeledTags;
-    if (result.userPersona) return finish(result, warnings);
+    if (result.userPersona || hasWorld) return finish(result, warnings);
     result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
     return result;
   }
@@ -944,6 +973,7 @@ export function parseAssistantMessage(
     }
   }
 
+  if (result.alternateGreetings && firstMessage) result.greetingsReplaceAll = true;
   if (firstMessage) {
     result.firstMessage = firstMessage.content;
     if (!firstMessage.closed) warnings.add("truncated");
@@ -971,6 +1001,80 @@ export function parseAssistantMessage(
   if (tags) result.tags = tags;
 
   return finish(result, warnings);
+}
+
+/** Etykieta świata nad blokiem albo w jego pierwszej linii (wtedy wycięta z treści). */
+function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string } | null {
+  const byLabel = worldBlockLabel(block.label);
+  if (byLabel) return { label: byLabel, content: block.content };
+  const lines = block.content.split("\n");
+  const first = lines.findIndex((l) => l.trim());
+  const inner = first >= 0 ? worldBlockLabel(lines[first]!) : null;
+  return inner
+    ? {
+        label: inner,
+        content: lines
+          .slice(first + 1)
+          .join("\n")
+          .trim(),
+      }
+    : null;
+}
+
+/**
+ * Kreator świata: wyjmuje z `blocks` wpisy lorebooka, narratora i warianty startu. Blok bez
+ * etykiety na początku odpowiedzi po uciętym bloku świata („continue”) go kontynuuje.
+ */
+function extractWorldBlocks(
+  blocks: Block[],
+  previous: string | undefined,
+  result: ParsedCard,
+  warnings: Set<ParseWarning>,
+): void {
+  const found: { label: WorldBlockLabel; content: string; closed: boolean }[] = [];
+  const cutBlock = previous ? extractBlocks(previous).blocks.at(-1) : undefined;
+  const cut = cutBlock && !cutBlock.closed ? worldLabelOf(cutBlock) : null;
+  const head = blocks[0];
+  if (cut && head && !head.labeled && !worldLabelOf(head)) {
+    found.push({
+      label: cut.label,
+      content: joinContinuation(cut.content, head.content),
+      closed: head.closed,
+    });
+    blocks.splice(0, 1);
+    warnings.add("continuation_merged");
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    const world = worldLabelOf(blocks[i]!);
+    if (!world) continue;
+    found.push({ ...world, closed: blocks[i]!.closed });
+    blocks.splice(i, 1);
+    i--;
+  }
+  for (const item of found) {
+    if (!item.closed) warnings.add("truncated");
+    const text = item.content.trim();
+    if (!text) continue;
+    switch (item.label.kind) {
+      case "entry": {
+        const entry = parseEntryBlock(item.label.title, text);
+        if (entry) (result.lorebookEntries ??= []).push(entry);
+        break;
+      }
+      case "systemPrompt":
+        result.systemPrompt = withOriginal(text).slice(0, CARD_LIMITS.systemPrompt);
+        break;
+      case "postHistory":
+        result.postHistory = withOriginal(text).slice(0, CARD_LIMITS.postHistory);
+        break;
+      case "greeting":
+        if ((result.alternateGreetings ??= []).length < CARD_LIMITS.alternateGreetings) {
+          result.alternateGreetings.push(text.slice(0, CARD_LIMITS.firstMessage));
+        }
+        break;
+    }
+  }
+  if ((result.alternateGreetings?.length ?? 0) > 1) result.greetingsReplaceAll = true;
 }
 
 const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
@@ -1007,6 +1111,29 @@ function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
       result[key] = fixed.text;
       warnings.add("macros_fixed");
     }
+  }
+  for (const key of ["systemPrompt", "postHistory"] as const) {
+    const value = result[key];
+    if (value === undefined) continue;
+    const fixed = fixMacros(value);
+    if (fixed.changed) {
+      result[key] = fixed.text;
+      warnings.add("macros_fixed");
+    }
+  }
+  if (result.alternateGreetings) {
+    result.alternateGreetings = result.alternateGreetings.map((g) => {
+      const fixed = fixMacros(g);
+      if (fixed.changed) warnings.add("macros_fixed");
+      return fixed.text;
+    });
+  }
+  if (result.lorebookEntries) {
+    result.lorebookEntries = result.lorebookEntries.map((e) => {
+      const fixed = fixMacros(e.fields.content);
+      if (fixed.changed) warnings.add("macros_fixed");
+      return { ...e, fields: { ...e.fields, content: fixed.text } };
+    });
   }
   if (result.userPersona) {
     const fixed = fixMacros(result.userPersona.description);

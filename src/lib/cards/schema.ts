@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entryFieldsSchema, LOREBOOK_LIMITS } from "@/lib/lorebooks/schema";
 import { SCENE_HEADER_MAX, sceneVariantSchema } from "./scene-header";
 
 // Szkic karty w kreatorze (CreatorSession.draft). Bez importów serwerowych:
@@ -73,6 +74,10 @@ export const editableFields = [
   "firstMessage",
   "tags",
   "imagePrompt",
+  // Kreator świata (D3, D4): narrator i warianty startu.
+  "systemPrompt",
+  "postHistory",
+  "alternateGreetings",
 ] as const;
 export type EditableField = (typeof editableFields)[number];
 
@@ -85,6 +90,29 @@ export const parseWarningSchema = z.enum([
   "edit_not_found",
 ]);
 export type ParseWarning = z.infer<typeof parseWarningSchema>;
+
+/**
+ * Wpis lorebooka w szkicu kreatora świata (D5). `key` = stały klucz w UI, `entryId` = wpis
+ * lorebooka startowego (ustawia wyłącznie serwer), `edited` = poprawiony ręcznie (wersja modelu
+ * trafia do `pending`), `uncertain` = tryb Fanowski, kanon do sprawdzenia.
+ */
+export const draftEntrySchema = z.object({
+  key: z.string().min(1).max(40),
+  entryId: z.string().max(64).nullable().default(null),
+  fields: entryFieldsSchema,
+  stExtra: z.record(z.string(), z.unknown()).default({}),
+  edited: z.boolean().default(false),
+  pending: entryFieldsSchema.nullable().default(null),
+  uncertain: z.boolean().default(false),
+});
+export type DraftEntry = z.infer<typeof draftEntrySchema>;
+
+export const draftLorebookSchema = z.object({
+  entries: z.array(draftEntrySchema).max(LOREBOOK_LIMITS.entries),
+  /** Lorebook startowy (własny, sprawdzony przez serwer): zapis karty go aktualizuje. */
+  baseLorebookId: z.string().max(64).nullable(),
+});
+export type DraftLorebook = z.infer<typeof draftLorebookSchema>;
 
 export const phaseStateSchema = z.enum(["ok", "draft", "todo", "skipped", "other"]);
 export type PhaseState = z.infer<typeof phaseStateSchema>;
@@ -126,7 +154,12 @@ export const cardDraftSchema = cardFieldsSchema.extend({
     tags: z.boolean(),
     imagePrompt: z.boolean().default(false),
     userPersona: z.boolean().default(false),
+    systemPrompt: z.boolean().default(false),
+    postHistory: z.boolean().default(false),
+    alternateGreetings: z.boolean().default(false),
   }),
+  /** Kreator świata: wpisy lorebooka (starsze szkice nie mają tego pola). */
+  lorebook: draftLorebookSchema.default({ entries: [], baseLorebookId: null }),
   /** Persona usera od modelu (blok „User Persona”); starsze szkice nie mają tego pola. */
   userPersona: userPersonaSchema.default(emptyPersona),
   /** Wersja modelu, gdy persona była poprawiona ręcznie. */
@@ -174,7 +207,11 @@ export function emptyDraft(): CardDraft {
       tags: false,
       imagePrompt: false,
       userPersona: false,
+      systemPrompt: false,
+      postHistory: false,
+      alternateGreetings: false,
     },
+    lorebook: { entries: [], baseLorebookId: null },
     userPersona: emptyPersona(),
     pendingPersona: null,
     pending: {},

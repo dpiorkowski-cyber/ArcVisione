@@ -34,7 +34,8 @@
     "groups": {
       "new": "Nowa postać",
       "existing": "Istniejąca karta",
-      "persona": "Persona użytkownika"
+      "persona": "Persona użytkownika",
+      "world": "Świat (Open World RPG)"
     },
     "full": {
       "title": "Pełny kreator (Big Card)",
@@ -67,6 +68,10 @@
     "persona": {
       "title": "Persona Creator",
       "description": "Twoja postać do roleplayu (persona w SillyTavern): imię i opis. Opcjonalnie dopasowana do wybranej karty postaci. Zapis w „Moich personach”."
+    },
+    "world": {
+      "title": "Kreator świata (Open World)",
+      "description": "Karta świata do przygody RPG: model prowadzi przez opis świata, narratora, wpisy lorebooka (frakcje, miejsca, NPC, zasady, plotki) i warianty startu. Zapis karty i lorebooka wymaga konta."
     }
   },
   "StartForm": {
@@ -177,6 +182,22 @@
       "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18.",
       "localOffline": "Model lokalny jest teraz niedostępny.",
       "useConnection": "Użyj: {label}"
+    },
+    "worldConcept": {
+      "label": "Pomysł na świat",
+      "placeholder": "Gatunek, klimat, epoka, co się dzieje, kim jest '{{user}}' w tym świecie… Albo tytuł gry / książki / filmu w trybie fanowskim.",
+      "hint": "Wystarczy kilka zdań. Model zada pytania, a potem poprowadzi Cię przez opis świata, narratora, wpisy lorebooka i start przygody."
+    },
+    "world": {
+      "mode": "Tryb",
+      "modes": {
+        "inspired": "Inspirowany: własne nazwy i postacie w klimacie gatunku lub tytułu",
+        "fan": "Fanowski: kanon istniejącego świata (wpisy niepewne oznaczone do sprawdzenia)"
+      },
+      "lorebook": "Lorebook startowy",
+      "lorebookNone": "Brak - kreator zbuduje nowy",
+      "lorebookHint": "Wpisy wybranego lorebooka trafią do szkicu; zapis karty zaktualizuje ten lorebook. Model nie nadpisze wpisów, tylko zaproponuje zmiany.",
+      "guestHint": "Jako gość możesz przejść kreator i pobrać kartę z lorebookiem, ale zapis w galerii wymaga konta."
     }
   },
   "Session": {
@@ -271,7 +292,8 @@
       "evenShorter": "Jeszcze krócej",
       "applyChanges": "Wprowadź zmiany",
       "keepThinking": "Jeszcze myślimy",
-      "otherProposals": "Inne propozycje"
+      "otherProposals": "Inne propozycje",
+      "more": "Więcej"
     }
   },
   "LlmStatus": {
@@ -407,7 +429,8 @@
     "ratingSessionChanged": "Kategoria sesji: {rating}. Model dostanie nowy poziom Intimacy od następnej wiadomości (możesz poprosić o poprawienie sekcji Intimacy).",
     "ratingSessionLowered": "Wcześniej sesja działała jako {previous}: sprawdź, czy karta nie ma treści ponad nową kategorię.",
     "ratingSessionError": "Nie udało się zmienić kategorii sesji. Spróbuj ponownie.",
-    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
+    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta.",
+    "saveWorldGuest": "Zapis karty świata i lorebooka wymaga konta. Jako gość możesz pobrać kartę (PNG / JSON z lorebookiem)."
   },
   "Gallery": {
     "search": "Szukaj",
@@ -1081,6 +1104,31 @@
           ]
         }
       ]
+    }
+  },
+  "WorldPanel": {
+    "pending": "Wersja modelu (pole poprawione ręcznie):",
+    "usePending": "Użyj wersji modelu",
+    "narrator": {
+      "title": "Narrator (Game Master)",
+      "hint": "Pola karty świata: System Prompt i Post-History Instructions. '{{original}}' zachowuje globalny prompt z SillyTavern.",
+      "systemPrompt": "System Prompt",
+      "postHistory": "Post-History Instructions"
+    },
+    "greetings": {
+      "title": "Warianty startu ({count})",
+      "hint": "Alternate Greetings: inne sceny otwierające. W SillyTavern przełączasz je strzałkami przy pierwszej wiadomości.",
+      "item": "Wariant {n}",
+      "add": "Dodaj wariant",
+      "remove": "Usuń wariant"
+    },
+    "entries": {
+      "title": "Wpisy lorebooka ({count})",
+      "hint": "Przy zapisie karty wpisy trafią do nowego lorebooka podpiętego do karty (kategoria i widoczność jak karta).",
+      "hintBase": "Przy zapisie karty wpisy zaktualizują lorebook startowy (usunięte tu wpisy znikną także z niego).",
+      "empty": "Wpisy pojawią się, gdy model dojdzie do etapu frakcji, miejsc i postaci.",
+      "uncertain": "Model nie był pewny kanonu - sprawdź wpis.",
+      "confirm": "Sprawdzone"
     }
   }
 }

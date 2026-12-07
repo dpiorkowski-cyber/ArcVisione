@@ -1,0 +1,196 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  addEntry,
+  applyNewMessages,
+  editEntry,
+  mergeGreetings,
+  removeEntry,
+  resolveEntryPending,
+} from "@/lib/cards/draft";
+import { parseAssistantMessage } from "@/lib/cards/parser";
+import { emptyDraft, type CardDraft } from "@/lib/cards/schema";
+import { parseEntryBlock, worldBlockLabel } from "@/lib/lorebooks/world-blocks";
+
+// K9 Open World: bloki kreatora świata (wpisy lorebooka, narrator, warianty startu) i ich
+// scalanie ze szkicem. Fixture'y: tests/fixtures/world/happy (scenariusz mock).
+
+const reply = (n: number) =>
+  readFileSync(
+    path.join("tests", "fixtures", "world", "happy", `${String(n).padStart(2, "0")}.md`),
+    "utf8",
+  );
+
+function conversation(count: number) {
+  const messages: { role: "user" | "assistant"; content: string }[] = [
+    { role: "user", content: "Świat portowy" },
+  ];
+  for (let i = 1; i <= count; i++) {
+    messages.push({ role: "assistant", content: reply(i) });
+    messages.push({ role: "user", content: "next" });
+  }
+  return messages.slice(0, -1);
+}
+
+const run = (count: number, draft: CardDraft = emptyDraft()) =>
+  applyNewMessages(draft, conversation(count), { world: true });
+
+describe("etykiety bloków świata", () => {
+  it("rozpoznaje etykiety (także markdown i po polsku), inne bloki = null", () => {
+    expect(worldBlockLabel("### Lorebook entry: Gildia Popiołu")).toEqual({
+      kind: "entry",
+      title: "Gildia Popiołu",
+    });
+    expect(worldBlockLabel("**Wpis lorebooka: Doki**")?.title).toBe("Doki");
+    expect(worldBlockLabel("System Prompt")?.kind).toBe("systemPrompt");
+    expect(worldBlockLabel("Post-History Instructions:")?.kind).toBe("postHistory");
+    expect(worldBlockLabel("Alternate Greeting 2: Nowicjusz")).toEqual({
+      kind: "greeting",
+      title: "Nowicjusz",
+    });
+    expect(worldBlockLabel("Description")).toBeNull();
+    expect(worldBlockLabel("First Message")).toBeNull();
+  });
+
+  it("wpis: nagłówki, klucze bez duplikatów, domyślne pola kreatora", () => {
+    const entry = parseEntryBlock(
+      "Kessa",
+      'Type: NPC\nKeys: Kessa, Kessy, kessa, "Kessą"\nUncertain: yes\n\nKessa to tragarka.',
+    )!;
+    expect(entry.uncertain).toBe(true);
+    expect(entry.fields).toMatchObject({
+      name: "Kessa",
+      category: "npc",
+      keys: ["Kessa", "Kessy", "Kessą"],
+      content: "Kessa to tragarka.",
+      sticky: 3,
+      matchWholeWords: false,
+      position: 1,
+    });
+    // bez kluczy: nazwa jako klucz; bez treści: brak wpisu
+    expect(parseEntryBlock("Doki", "Type: location\n\nDoki są mokre.")!.fields.keys).toEqual([
+      "Doki",
+    ]);
+    expect(parseEntryBlock("Pusty", "Type: rule\nKeys: a, b")).toBeNull();
+  });
+});
+
+describe("parser (opcja world)", () => {
+  it("bez opcji world bloki świata nie są rozpoznawane", () => {
+    const parsed = parseAssistantMessage(reply(4));
+    expect(parsed.lorebookEntries).toBeUndefined();
+  });
+
+  it("narrator: {{original}} dopisany, gdy go brak; makra poprawione", () => {
+    const parsed = parseAssistantMessage(reply(3), undefined, { world: true });
+    expect(parsed.systemPrompt?.startsWith("{{original}}\n")).toBe(true);
+    expect(parsed.systemPrompt).toContain("{{user}}");
+    expect(parsed.systemPrompt).not.toContain("@user");
+    expect(parsed.postHistory).toBe(
+      "{{original}}\nTylko {{user}} decyduje, co {{user}} mówi, robi i myśli. Odpowiedź kończy się w chwili, gdy {{user}} może zareagować.",
+    );
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("wpisy: etykieta nad blokiem, w markdownie i w pierwszej linii bloku", () => {
+    const parsed = parseAssistantMessage(reply(4), undefined, { world: true });
+    expect(parsed.lorebookEntries?.map((e) => e.fields.name)).toEqual([
+      "Gildia Popiołu",
+      "Zakon Ciszy",
+      "Rada Kupiecka",
+    ]);
+    expect(parsed.lorebookEntries?.[1]?.fields.constant).toBe(true);
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+
+  it("First Message i warianty: warianty nie nadpisują First Message", () => {
+    const parsed = parseAssistantMessage(reply(6), undefined, { world: true });
+    expect(parsed.firstMessage).toContain("Kessa");
+    expect(parsed.alternateGreetings).toHaveLength(2);
+    expect(parsed.greetingsReplaceAll).toBe(true);
+  });
+
+  it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
+    const cut =
+      "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";
+    const rest = "```text\nklifie i świeci białym ogniem.\n```";
+    expect(parseAssistantMessage(cut, undefined, { world: true }).warnings).toContain("truncated");
+    const parsed = parseAssistantMessage(rest, cut, { world: true });
+    expect(parsed.lorebookEntries?.[0]?.fields.content).toBe(
+      "Latarnia stoi na klifie i świeci białym ogniem.",
+    );
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+});
+
+describe("szkic kreatora świata", () => {
+  it("cała rozmowa: opis, narrator, wpisy, start, tagi, persona", () => {
+    const draft = run(7);
+    expect(draft.name).toBe("Halcyon");
+    expect(draft.description).toContain("[Powers & Factions]");
+    expect(draft.systemPrompt).toContain("narratorem świata Halcyon");
+    expect(draft.postHistory?.startsWith("{{original}}")).toBe(true);
+    expect(draft.lorebook.entries.map((e) => e.fields.name)).toEqual([
+      "Gildia Popiołu",
+      "Zakon Ciszy",
+      "Rada Kupiecka",
+      "Dolne Doki",
+      "Mistrz Gildii Varro",
+    ]);
+    expect(draft.lorebook.entries.find((e) => e.fields.name.includes("Varro"))?.uncertain).toBe(
+      true,
+    );
+    expect(new Set(draft.lorebook.entries.map((e) => e.key)).size).toBe(5);
+    expect(draft.firstMessage).toContain("Kessa");
+    // 07: poprawiony jeden wariant zastępuje podobny, drugi zostaje
+    expect(draft.alternateGreetings).toHaveLength(2);
+    expect(draft.alternateGreetings?.[0]).toContain("strachem");
+    expect(draft.alternateGreetings?.[1]).toContain("Dzwon");
+    expect(draft.tags).toContain("dark fantasy");
+    expect(draft.userPersona.name).toBe("Ilan");
+    expect(draft.imagePrompt).toContain("512x768");
+  });
+
+  it("wpis poprawiony ręcznie: wersja modelu do pending, przyjęcie / odrzucenie", () => {
+    const base = run(4);
+    const key = base.lorebook.entries[0]!.key;
+    const edited = editEntry(base, key, { ...base.lorebook.entries[0]!.fields, content: "Moje." });
+    const again = applyNewMessages(
+      edited,
+      [
+        ...conversation(4),
+        { role: "user", content: "popraw" },
+        { role: "assistant", content: reply(4) },
+      ],
+      { world: true },
+    );
+    const entry = again.lorebook.entries[0]!;
+    expect(entry.fields.content).toBe("Moje.");
+    expect(entry.pending?.content).toContain("szare rękawiczki");
+    expect(resolveEntryPending(again, key, "accept").lorebook.entries[0]!.fields.content).toContain(
+      "szare rękawiczki",
+    );
+    const rejected = resolveEntryPending(again, key, "reject").lorebook.entries[0]!;
+    expect(rejected.pending).toBeNull();
+    expect(rejected.fields.content).toBe("Moje.");
+  });
+
+  it("dodanie i usunięcie wpisu ręcznie", () => {
+    const base = run(4);
+    const added = addEntry(base, "rumor");
+    const last = added.lorebook.entries.at(-1)!;
+    expect(last).toMatchObject({ edited: true, fields: { category: "rumor", position: 1 } });
+    expect(removeEntry(added, last.key).lorebook.entries).toHaveLength(3);
+  });
+
+  it("mergeGreetings: podobny wariant podmieniony, inny dopisany", () => {
+    const current = ["Dzwon bije trzy razy nad wieżą.", "Kantor pachnie atramentem."];
+    expect(mergeGreetings(current, ["Kantor pachnie atramentem i strachem."])).toEqual([
+      current[0],
+      "Kantor pachnie atramentem i strachem.",
+    ]);
+    expect(mergeGreetings(current, ["Zupełnie inna scena na statku."])).toHaveLength(3);
+  });
+});

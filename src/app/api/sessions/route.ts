@@ -11,7 +11,13 @@ import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { creatorModeSchema, modeToRecipeKey, sourceCardModes } from "@/lib/recipes/schema";
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
-import { createSession, ownerMaxRating, type SourceCard } from "@/lib/sessions/store";
+import {
+  createSession,
+  ownerMaxRating,
+  type SourceCard,
+  type StartLorebook,
+} from "@/lib/sessions/store";
+import { getVisibleLorebook } from "@/lib/lorebooks/store";
 import { getVisibleCard } from "@/lib/cards/store";
 import { getViewer } from "@/lib/viewer";
 
@@ -31,7 +37,11 @@ const bodySchema = z.object({
     interview: z.enum(["on", "off"]).optional(),
     /** Znacznik sceny na początku First Message: modern / fantasy / off. */
     scene_header: sceneHeaderStyleSchema.optional(),
+    /** Kreator świata: inspired (własne nazwy) albo fan (kanon cudzego świata). */
+    world_mode: z.enum(["inspired", "fan"]).optional(),
   }),
+  /** Kreator świata: lorebook startowy (tylko zalogowany, własny / edytowalny). */
+  startLorebookId: z.string().min(1).max(64).optional(),
   /** Wariant znacznika sceny w szkicu: wartości modelu albo stałe (nie idzie do modelu). */
   sceneVariant: sceneVariantSchema.optional(),
   /** FM Builder / kompresor / modyfikator: karta z "Moich kart" / galerii zamiast wklejonego opisu. */
@@ -61,6 +71,8 @@ export async function POST(request: Request): Promise<Response> {
     delete params.first_message;
     delete params.request;
   }
+  if (mode !== "world") delete params.world_mode;
+  if (parsed.data.startLorebookId && mode !== "world") return apiError("invalid_input", 400);
 
   // Karta źródłowa tylko przez visibility.ts: gość / bez 18+ nie wybierze karty NSFW,
   // nikt nie wybierze cudzej prywatnej. Niewidoczna = 404.
@@ -113,6 +125,38 @@ export async function POST(request: Request): Promise<Response> {
     if (!(await getConnection(owner.userId, providerRef))) return apiError("not_found", 404);
   }
 
+  // Lorebook startowy: tylko taki, który właściciel sesji może edytować (zapis karty go
+  // aktualizuje). Niewidoczny albo cudzy = 404.
+  let startLorebook: StartLorebook | undefined;
+  if (parsed.data.startLorebookId) {
+    if (owner.kind !== "user") return apiError("not_found", 404);
+    const book = await getVisibleLorebook(await getViewer(), parsed.data.startLorebookId);
+    if (!book || !book.canEdit) return apiError("not_found", 404);
+    startLorebook = {
+      id: book.id,
+      entries: book.entries.map((e) => ({
+        id: e.id,
+        fields: {
+          name: e.name,
+          category: e.category,
+          keys: e.keys,
+          secondaryKeys: e.secondaryKeys,
+          selective: e.selective,
+          selectiveLogic: e.selectiveLogic,
+          content: e.content,
+          constant: e.constant,
+          enabled: e.enabled,
+          position: e.position,
+          insertionOrder: e.insertionOrder,
+          sticky: e.sticky,
+          matchWholeWords: e.matchWholeWords,
+        },
+        stExtra: e.stExtra,
+        uncertain: e.uncertain,
+      })),
+    };
+  }
+
   // Kategoria ponad uprawnienia = 403 (formularz pokazuje ostrzeżenie i link do ustawień).
   // NSFW tylko na modelu lokalnym. Uprawnienia wyłączone w trakcie sesji obniża dalej
   // createSession / loadSession.
@@ -137,6 +181,7 @@ export async function POST(request: Request): Promise<Response> {
     firstMessage: mode === "compress" ? parsed.data.firstMessage : undefined,
     sceneVariant: parsed.data.sceneVariant,
     providerRef,
+    startLorebook,
   });
   return Response.json({ id }, { status: 201 });
 }

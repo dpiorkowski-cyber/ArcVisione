@@ -253,6 +253,8 @@ interface NewCardSource {
 export interface SaveSessionCard extends NewCardSource {
   sessionId: string;
   recipeVersion: string;
+  /** Dodatkowy zapis w tej samej transakcji (kreator świata: lorebook karty). */
+  onCreated?: (tx: Prisma.TransactionClient, cardId: string) => Promise<void>;
 }
 
 /**
@@ -321,6 +323,7 @@ export async function saveSessionCard(
       data: newCardData(source, fields, now),
       select: { id: true },
     });
+    if (source.onCreated) await source.onCreated(tx, card.id);
     await tx.creatorSession.update({
       where: { id: source.sessionId },
       data: { status: "FINISHED", cardId: card.id },

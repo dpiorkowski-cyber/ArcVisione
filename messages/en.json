@@ -34,7 +34,8 @@
     "groups": {
       "new": "New character",
       "existing": "Existing card",
-      "persona": "User persona"
+      "persona": "User persona",
+      "world": "World (Open World RPG)"
     },
     "full": {
       "title": "Full creator (Big Card)",
@@ -67,6 +68,10 @@
     "persona": {
       "title": "Persona Creator",
       "description": "Your own roleplay character (a SillyTavern persona): name and description. Optionally fitted to a chosen character card. Saved in \"My personas\"."
+    },
+    "world": {
+      "title": "World creator (Open World)",
+      "description": "A world card for an RPG adventure: the model guides you through the world description, the narrator, lorebook entries (factions, places, NPCs, rules, rumours) and start variants. Saving the card and lorebook needs an account."
     }
   },
   "StartForm": {
@@ -177,6 +182,22 @@
       "nsfwLocalOnly": "NSFW works only with the local model. Choose the local model or Safe / +18.",
       "localOffline": "The local model is unavailable right now.",
       "useConnection": "Use: {label}"
+    },
+    "worldConcept": {
+      "label": "World idea",
+      "placeholder": "Genre, mood, era, what is going on, who '{{user}}' is in this world… Or a game / book / film title in fan mode.",
+      "hint": "A few sentences are enough. The model asks questions, then guides you through the world description, the narrator, lorebook entries and the adventure start."
+    },
+    "world": {
+      "mode": "Mode",
+      "modes": {
+        "inspired": "Inspired: your own names and characters in the style of a genre or title",
+        "fan": "Fan: the canon of an existing world (uncertain entries flagged for checking)"
+      },
+      "lorebook": "Starting lorebook",
+      "lorebookNone": "None - the creator builds a new one",
+      "lorebookHint": "Entries of the chosen lorebook go into the draft; saving the card updates this lorebook. The model never overwrites entries, it only proposes changes.",
+      "guestHint": "As a guest you can go through the creator and download the card with its lorebook, but saving to the gallery needs an account."
     }
   },
   "Session": {
@@ -271,7 +292,8 @@
       "evenShorter": "Even shorter",
       "applyChanges": "Apply the changes",
       "keepThinking": "Keep thinking",
-      "otherProposals": "Other proposals"
+      "otherProposals": "Other proposals",
+      "more": "More"
     }
   },
   "LlmStatus": {
@@ -407,7 +429,8 @@
     "ratingSessionChanged": "Session category: {rating}. The model gets the new Intimacy level from the next message (you can ask it to revise the Intimacy section).",
     "ratingSessionLowered": "The session ran as {previous} before: check that the card has no content above the new category.",
     "ratingSessionError": "Could not change the session category. Please try again.",
-    "ratingLowered": "The session ran as {session}, but the card will be saved as {rating}. Make sure the content meets the {rating} requirements - understating the category may get the card removed and the account warned or banned."
+    "ratingLowered": "The session ran as {session}, but the card will be saved as {rating}. Make sure the content meets the {rating} requirements - understating the category may get the card removed and the account warned or banned.",
+    "saveWorldGuest": "Saving a world card and its lorebook needs an account. As a guest you can download the card (PNG / JSON with the lorebook)."
   },
   "Gallery": {
     "search": "Search",
@@ -1081,6 +1104,31 @@
           ]
         }
       ]
+    }
+  },
+  "WorldPanel": {
+    "pending": "Model version (field edited by hand):",
+    "usePending": "Use the model version",
+    "narrator": {
+      "title": "Narrator (Game Master)",
+      "hint": "World card fields: System Prompt and Post-History Instructions. '{{original}}' keeps the global prompt from SillyTavern.",
+      "systemPrompt": "System Prompt",
+      "postHistory": "Post-History Instructions"
+    },
+    "greetings": {
+      "title": "Start variants ({count})",
+      "hint": "Alternate Greetings: other opening scenes. In SillyTavern you switch them with the arrows on the first message.",
+      "item": "Variant {n}",
+      "add": "Add variant",
+      "remove": "Remove variant"
+    },
+    "entries": {
+      "title": "Lorebook entries ({count})",
+      "hint": "When you save the card, the entries go into a new lorebook linked to the card (same category and visibility as the card).",
+      "hintBase": "When you save the card, the entries update the starting lorebook (entries removed here are removed from it too).",
+      "empty": "Entries appear when the model reaches the factions, places and characters stage.",
+      "uncertain": "The model was not sure about the canon - check this entry.",
+      "confirm": "Checked"
     }
   }
 }

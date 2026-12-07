@@ -27,6 +27,8 @@ export const activityLabelKeys = {
   "apply the changes": "applyChanges",
   "keep thinking": "keepThinking",
   "other proposals": "otherProposals",
+  // Kreator świata
+  more: "more",
 } as const;
 
 /** Komendy prowadzące kreator dalej: wyróżnione wizualnie. */
