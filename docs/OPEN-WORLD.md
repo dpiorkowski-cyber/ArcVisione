@@ -1,0 +1,73 @@
+# Open World RPG - decyzje i plan
+
+Moduł do tworzenia kart świata (narrator / Game Master) z lorebookiem dla SillyTavern.
+Status: **zbieranie decyzji** (autor przechodzi je po kolei). Kod dopiero po zamknięciu wszystkich.
+Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World RPG.
+
+## Założenia (z analizy szkicu, 2026-12-07)
+- To nie jest „symulacja świata”: model nie ma stanu między turami. Pamięć świata = lorebook
+  (wpisy na słowa kluczowe) + rozszerzenia ST (podsumowania, wektory, trackery). UI mówi to uczciwie.
+- Karta = rdzeń (świat prozą + rola narratora), lorebook = frakcje, miejsca, NPC, wiedza na żądanie.
+- Instrukcje twierdzące zamiast list zakazów; wprost obsłużone: model nie gra za `{{user}}`,
+  czytelne wypowiedzi wielu NPC (kto mówi), tempo (limit nowych wątków na scenę),
+  sytuacja startowa z napięciem (First Message), nazwa karty jako `{{char}}` nie jest osobą.
+- Bez „World Recipe YAML” - formatem pośrednim jest szkic karty + wpisy lorebooka.
+- Bez automatycznej konwersji dzieł (książka -> karta). Wejście: pomysł / notatki użytkownika.
+- Poza zakresem: statystyki, trackery, system relacji, questy jako mechanika.
+- Generatory (NPC, miejsca, wydarzenia, plotki, zaczepki fabularne) = generatory **wpisów lorebooka**.
+
+## Decyzje zamknięte
+- **D1 zakładka** „Open World RPG” w menu (`/open-world`): krótki opis, rozwijany „Help”
+  (jak to działa, import do ST, ustawienia World Info, polecane rozszerzenia, czego się nie
+  spodziewać), wejścia: Nowy świat (kreator), Lorebooki (lista + edytor + generatory),
+  Persona do świata (istniejący kreator persony).
+- **D1a osobne galerie**: `Card.kind` = `CHARACTER` | `WORLD` (String + zod). Galeria główna tylko
+  `CHARACTER`; galeria Open World tylko `WORLD` z podpiętym lorebookiem (min. 1 włączony wpis,
+  widoczny dla oglądającego) - warunek w `galleryCardsWhere` (`visibility.ts`). Moje karty: oba typy
+  z oznaczeniem. Import ST: użytkownik wybiera typ (podpowiedź „świat?”, gdy jest `character_book`).
+- **D1b lorebook = osobny byt** (`Lorebook` + `LorebookEntry`), powiązany z kartą jako lorebook
+  główny (`Card.lorebookId`, onDelete SetNull); własny eksport jako plik World Info ST;
+  można go podpiąć też do zwykłej karty postaci.
+- **D1c Help** statyczny, w słownikach pl/en.
+- **D2a model**: `Lorebook` (właściciel, nazwa, opis, `rating`, prywatny/publiczny, `scanDepth`,
+  `tokenBudget`, `recursiveScanning`); `LorebookEntry` w osobnej tabeli (nazwa, `keys`,
+  `secondaryKeys` jako JSON String, `selective`, `content`, `constant`, `enabled`, `position`,
+  `insertionOrder`, `priority`, `caseSensitive`, `editedByUser`). Wpis edytowany ręcznie nie jest
+  nadpisywany przez model (wersja modelu -> `pending`).
+- **D2b**: jeden lorebook może być główny dla wielu kart; podpinanie także cudzych **publicznych**
+  lorebooków od razu (sposób - patrz otwarte).
+- **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
+  (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
+  lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
+  wbudowują lorebook tylko, gdy oglądający go widzi.
+- **D2d eksport**: karta -> `data.character_book` (pola standardowe V2); wpisy wyłączone jako
+  `enabled: false`. Lorebook osobno -> format World Info ST (fixture:
+  `tests/fixtures/Frost Marshal The General  of Ice and Affection's Lorebook.json`).
+- **D2e import**: `character_book` z karty ST -> `Lorebook` podpięty do karty; plik World Info ST ->
+  samodzielny `Lorebook`.
+- **D2f kolejność**: najpierw wszystkie decyzje, potem cały projekt w bieżącej fazie.
+- **D6 dwa tryby kreatora**: „Inspirowany” (domyślny: konwencje gatunku / IP, własne nazwy, postaci
+  i miejsca) i „Fanowski” (świat z cudzego IP na odpowiedzialność użytkownika, oznaczenie fan work
+  w tagach i `creator_notes`; dopuszczenie do publicznej galerii - decyzja w Fazie 8).
+- **D7 generatory** wpisów lorebooka jako osobny moduł w zakładce Lorebooki.
+- **Persona**: „Persona do świata” przez istniejący kreator persony z kontekstem karty świata.
+
+## Ustalenia z fixture'a World Info ST (2026-12-07)
+- Plik ST: `entries` = obiekt z kluczami `uid` (string); pola `key`, `keysecondary`, `comment`,
+  `content`, `constant`, `selective`, `selectiveLogic`, `order`, `position` (liczba), `disable`,
+  `depth`, `probability`, `useProbability`, `group*`, `sticky`/`cooldown`/`delay`, `uid`,
+  `displayIndex`, `extensions`; część pól bywa pominięta (`characterFilter`).
+- `originalData` = `character_book` V2, z którego ST zrobił plik (z `name` wpisów). W `entries` ST
+  `comment` jest pusty - **ST przy imporcie z karty gubi `name`** -> eksport V2 ustawia tytuł wpisu
+  także w `comment`.
+- Słabe klucze w przykładzie („General”, „Power”, „Order”) odpalają się ciągle - kreator i
+  generatory mają dawać klucze konkretne (nazwy własne, rzadkie słowa).
+
+## Decyzje otwarte
+- D2b: podpięcie cudzego publicznego lorebooka - referencja czy kopia (fork z atrybucją)?
+- D2 (dodatkowe): przechowywanie pól ST spoza specu (round-trip przy imporcie / eksporcie)?
+- D3: gdzie instrukcje narratora (`system_prompt` / `post_history_instructions` z `{{original}}`).
+- D4: role startowe gracza jako `alternate_greetings`.
+- D5: szkic kreatora rozszerzony o wpisy lorebooka.
+- D8: budżety tokenów (Description, liczba i długość wpisów, `constant`).
+- Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
