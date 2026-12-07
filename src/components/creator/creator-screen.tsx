@@ -13,6 +13,7 @@ import { PersonaEditor } from "@/components/personas/persona-editor";
 import { Link } from "@/i18n/navigation";
 import { hasPersona } from "@/lib/cards/schema";
 import type { SessionView } from "@/lib/sessions/types";
+import { isWorldMode } from "@/lib/recipes/schema";
 import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
 import { activityLabelKey, flowActivities, primaryActivities } from "./activity-labels";
@@ -44,7 +45,7 @@ export function CreatorScreen({
   const tp = useTranslations("Persona");
   const tc = useTranslations("Card");
   const personaMode = session.mode === "persona";
-  const worldMode = session.mode === "world";
+  const worldMode = isWorldMode(session.mode);
   const {
     messages,
     context,

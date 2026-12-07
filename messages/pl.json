@@ -72,6 +72,10 @@
     "world": {
       "title": "Kreator świata (Open World)",
       "description": "Karta świata do przygody RPG: model prowadzi przez opis świata, narratora, wpisy lorebooka (frakcje, miejsca, NPC, zasady, plotki) i warianty startu. Zapis karty i lorebooka wymaga konta."
+    },
+    "worldQuick": {
+      "title": "Szybki kreator świata (Open World)",
+      "description": "Jedna runda pytań, potem model sam pisze świat w częściach: opis i narrator, lorebook (8-12 wpisów), start z 2 wariantami, tagi z obrazem i personę. Wymyślone elementy możesz zawetować. Zapis wymaga konta."
     }
   },
   "StartForm": {

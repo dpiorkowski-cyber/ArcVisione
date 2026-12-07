@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { artStyleSchema, cardRatingSchema, maxRating, ratingAllowed } from "@/lib/cards/rating";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
-import { recipeCardSize } from "@/lib/recipes/schema";
+import { isWorldRecipe, recipeCardSize } from "@/lib/recipes/schema";
 import {
   sourceCardFacts,
   cardVisibilitySchema,
@@ -60,7 +60,7 @@ export async function POST(
   const { session, owner } = result;
   // Kreator persony nie tworzy kart (persona zapisuje się w „Moich personach”).
   if (session.recipeKey === "persona") return apiError("invalid_input", 400);
-  const world = session.recipeKey === "world";
+  const world = isWorldRecipe(session.recipeKey);
   if (world && owner.kind !== "user") return apiError("unauthorized", 401);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

@@ -9,7 +9,12 @@ import { getConnection } from "@/lib/providers/store";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
-import { creatorModeSchema, modeToRecipeKey, sourceCardModes } from "@/lib/recipes/schema";
+import {
+  creatorModeSchema,
+  isWorldMode,
+  modeToRecipeKey,
+  sourceCardModes,
+} from "@/lib/recipes/schema";
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
 import {
   createSession,
@@ -71,8 +76,8 @@ export async function POST(request: Request): Promise<Response> {
     delete params.first_message;
     delete params.request;
   }
-  if (mode !== "world") delete params.world_mode;
-  if (parsed.data.startLorebookId && mode !== "world") return apiError("invalid_input", 400);
+  if (!isWorldMode(mode)) delete params.world_mode;
+  if (parsed.data.startLorebookId && !isWorldMode(mode)) return apiError("invalid_input", 400);
 
   // Karta źródłowa tylko przez visibility.ts: gość / bez 18+ nie wybierze karty NSFW,
   // nikt nie wybierze cudzej prywatnej. Niewidoczna = 404.

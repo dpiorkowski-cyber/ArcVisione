@@ -21,7 +21,7 @@ import {
   type SceneVariant,
 } from "@/lib/cards/scene-header";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
-import type { CreatorMode } from "@/lib/recipes/schema";
+import { isWorldMode, type CreatorMode } from "@/lib/recipes/schema";
 
 type FormError =
   | "rating_not_allowed"
@@ -172,7 +172,7 @@ export function StartForm({
   const compress = mode === "compress";
   const modify = mode === "modify";
   const persona = mode === "persona";
-  const world = mode === "world";
+  const world = isWorldMode(mode);
   const [worldMode, setWorldMode] = useState<"inspired" | "fan">("inspired");
   const [startLorebookId, setStartLorebookId] = useState("");
   const [firstMessage, setFirstMessage] = useState("");

@@ -28,6 +28,7 @@ import { getConnection } from "@/lib/providers/store";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import {
+  isWorldRecipe,
   modeToRecipeKey,
   recipeKeySchema,
   type CreatorMode,
@@ -55,6 +56,7 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   modifier: "modify",
   persona: "persona",
   world: "world",
+  "world-quick": "world-quick",
 };
 
 export interface LoadedSession {
@@ -142,7 +144,7 @@ export async function createSession(
   const recipe = getRecipe(recipeKey);
   // Kreator świata: stan świata (parametr `world_state`) wypełnia wyłącznie aplikacja.
   let worldLorebook: DraftLorebook | null = null;
-  if (recipeKey === "world") {
+  if (isWorldRecipe(recipeKey)) {
     worldLorebook = startLorebookDraft(extra.startLorebook);
     input = { ...input, world_state: worldStateText({ ...emptyDraft(), lorebook: worldLorebook }) };
   } else {
@@ -360,7 +362,7 @@ export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
  */
 export function toModelMessages(session: LoadedSession, messages: StoredMessage[]): ChatMessage[] {
   const chat = toChatMessages(messages);
-  if (session.recipeKey === "world" && chat[0]?.role === "user")
+  if (isWorldRecipe(session.recipeKey) && chat[0]?.role === "user")
     return worldModelMessages(session, chat);
   if (session.recipeKey !== "modifier" || chat[0]?.role !== "user") return chat;
   const recipe = getRecipe("modifier");
@@ -394,7 +396,7 @@ export function toModelMessages(session: LoadedSession, messages: StoredMessage[
  * a bloki ze starych odpowiedzi zastąpione notką.
  */
 function worldModelMessages(session: LoadedSession, chat: ChatMessage[]): ChatMessage[] {
-  const recipe = getRecipe("world");
+  const recipe = getRecipe(session.recipeKey);
   const lastUser = chat.length > 1 ? (chat.findLast((m) => m.role === "user")?.content ?? "") : "";
   const params = resolveParams(
     recipe,

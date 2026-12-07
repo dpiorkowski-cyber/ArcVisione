@@ -72,6 +72,10 @@
     "world": {
       "title": "World creator (Open World)",
       "description": "A world card for an RPG adventure: the model guides you through the world description, the narrator, lorebook entries (factions, places, NPCs, rules, rumours) and start variants. Saving the card and lorebook needs an account."
+    },
+    "worldQuick": {
+      "title": "Quick world creator (Open World)",
+      "description": "One round of questions, then the model writes the world in parts: description and narrator, lorebook (8-12 entries), start with 2 variants, tags with an image prompt and a persona. You can veto anything it invented. Saving needs an account."
     }
   },
   "StartForm": {

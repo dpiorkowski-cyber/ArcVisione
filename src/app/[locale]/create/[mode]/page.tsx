@@ -10,6 +10,7 @@ import { getRecipe } from "@/lib/recipes/loader";
 import {
   creatorModes,
   creatorModeSchema,
+  isWorldMode,
   modeMessageKeys,
   modeToRecipeKey,
   sourceCardModes,
@@ -53,7 +54,7 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
         ? "modifyCard"
         : mode === "persona"
           ? "personaConcept"
-          : mode === "world"
+          : isWorldMode(mode)
             ? "worldConcept"
             : promptKey;
   // Przełączniki on/off z recipe (Small Card: najpierw pytania).
@@ -167,7 +168,7 @@ async function StartFormForViewer({
 
   // Kreator świata: własne lorebooki (lub edytowalne) jako lorebook startowy.
   const lorebookOptions =
-    props.mode === "world" && user
+    isWorldMode(props.mode) && user
       ? (await listMyLorebooks(await getViewer())).map(({ id, name, entryCount }) => ({
           id,
           name,

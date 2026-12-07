@@ -511,7 +511,11 @@ export function extractName(description: string): string | undefined {
   ).exec(description);
   const raw = named?.[1] ?? basic?.[1];
   if (!raw) return undefined;
-  const name = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]).replace(/[.,]$/, "");
+  let first = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]);
+  // Nazwa i opis w jednej linii (karta świata: „Name: Thornwall. A walled mining town…”).
+  // Tylko długa linia: krótkie „Dr. Smith” zostaje w całości.
+  if (first.length > 40) first = first.split(/[.!?]\s+(?=\p{Lu})/u)[0] ?? first;
+  const name = first.replace(/[.,]$/, "");
   if (!name || name.length > CARD_LIMITS.name || NOT_A_NAME.test(name) || /:/.test(name)) {
     return undefined;
   }

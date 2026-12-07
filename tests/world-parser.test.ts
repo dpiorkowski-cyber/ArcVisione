@@ -9,7 +9,7 @@ import {
   removeEntry,
   resolveEntryPending,
 } from "@/lib/cards/draft";
-import { parseAssistantMessage } from "@/lib/cards/parser";
+import { extractName, parseAssistantMessage } from "@/lib/cards/parser";
 import { emptyDraft, type CardDraft } from "@/lib/cards/schema";
 import { parseEntryBlock, worldBlockLabel } from "@/lib/lorebooks/world-blocks";
 
@@ -192,5 +192,16 @@ describe("szkic kreatora świata", () => {
       "Kantor pachnie atramentem i strachem.",
     ]);
     expect(mergeGreetings(current, ["Zupełnie inna scena na statku."])).toHaveLength(3);
+  });
+});
+
+describe("nazwa świata", () => {
+  it("nazwa i opis w jednej linii (world-quick/happy/02), krótkie „Dr. Smith” bez zmian", () => {
+    expect(
+      extractName(
+        "[World Overview] Name: Thornwall. A walled mining town at the edge of the Gloamwood, where silver keeps the town alive.",
+      ),
+    ).toBe("Thornwall");
+    expect(extractName("Name: Dr. Smith")).toBe("Dr. Smith");
   });
 });

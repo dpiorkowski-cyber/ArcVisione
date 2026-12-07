@@ -32,8 +32,9 @@ vi.mock("@/lib/sessions/access", async () => {
   };
 });
 
+let recipeDir = "world";
 const fixture = (n: number) =>
-  readFileSync(path.join(import.meta.dirname, "fixtures", "world", "happy", `0${n}.md`), "utf8");
+  readFileSync(path.join(import.meta.dirname, "fixtures", recipeDir, "happy", `0${n}.md`), "utf8");
 
 let userId = "";
 let otherId = "";
@@ -308,5 +309,49 @@ describe("kreator świata: rozmowa i zapis", () => {
     expect(v2.data.system_prompt).toContain("{{original}}");
     expect(v2.data.alternate_greetings).toHaveLength(2);
     expect(v2.data.character_book?.entries).toHaveLength(5);
+  });
+});
+
+describe("szybki kreator świata (world-quick)", () => {
+  it("ten sam parser i zapis: 7 wpisów w dwóch częściach, 2 warianty, persona", async () => {
+    asUser(userId);
+    recipeDir = "world-quick";
+    try {
+      const res = await startSession({
+        mode: "world-quick",
+        params: { concept: "Frontier mining town", nsfw: "off", world_mode: "inspired" },
+      });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: string };
+      const session = await reply(id, 1, 2, 3, 4, 5, 6, 7);
+      const { draft } = session;
+      expect(draft.name).toBe("Thornwall");
+      expect(draft.systemPrompt?.startsWith("{{original}}")).toBe(true);
+      expect(draft.lorebook.entries).toHaveLength(7);
+      expect(
+        draft.lorebook.entries.find((e) => e.fields.name === "Memory Price")?.fields.constant,
+      ).toBe(true);
+      expect(draft.alternateGreetings).toHaveLength(2);
+      expect(draft.userPersona.name).toBe("Oren Kask");
+
+      const { toModelMessages } = await import("@/lib/sessions/store");
+      expect(toModelMessages(session, session.messages)[0]!.content).toContain(
+        "Lorebook index (7 entries)",
+      );
+
+      const saved = await saveCard(id);
+      expect(saved.status).toBe(201);
+      const { id: cardId } = (await saved.json()) as { id: string };
+      const { db } = await import("@/lib/db");
+      const card = await db.card.findUniqueOrThrow({
+        where: { id: cardId },
+        include: { lorebook: { include: { entries: true } } },
+      });
+      expect(card.kind).toBe("WORLD");
+      expect(card.sourceRecipe).toBe("world-quick");
+      expect(card.lorebook?.entries).toHaveLength(7);
+    } finally {
+      recipeDir = "world";
+    }
   });
 });

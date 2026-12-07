@@ -4,6 +4,7 @@ import { GUEST_CREATOR } from "@/lib/cards/export";
 import { cardFieldsSchema } from "@/lib/cards/schema";
 import { apiError } from "@/lib/http/responses";
 import { toCharacterBook } from "@/lib/lorebooks/st-format";
+import { isWorldRecipe } from "@/lib/recipes/schema";
 import { sessionFromRequest } from "@/lib/sessions/access";
 import { getCurrentUser } from "@/lib/viewer";
 
@@ -31,18 +32,16 @@ export async function POST(
   const { format, card } = parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
+  const world = isWorldRecipe(session.recipeKey);
   const entries = session.draft.lorebook.entries.filter((e) => e.fields.content.trim());
   const book =
-    session.recipeKey === "world" && entries.length > 0
+    world && entries.length > 0
       ? toCharacterBook(
           { name: card.name.trim(), description: "" },
           entries.map((e) => ({ ...e.fields, stExtra: e.stExtra })),
         )
       : undefined;
-  const exported =
-    session.recipeKey === "world"
-      ? card
-      : { ...card, systemPrompt: undefined, postHistory: undefined };
+  const exported = world ? card : { ...card, systemPrompt: undefined, postHistory: undefined };
 
   return cardDownloadResponse(
     format,
