@@ -1,6 +1,6 @@
 import type { CardDraft } from "@/lib/cards/schema";
 import { keyMatches } from "./match";
-import type { EntryFields } from "./schema";
+import type { EntryCategory, EntryFields } from "./schema";
 
 // Kreator świata (K9): CURRENT WORLD STATE w pierwszej wiadomości do modelu. Zamiast całej
 // historii bloków model dostaje bieżący szkic: pełny Description i narratora, indeks lorebooka
@@ -87,5 +87,34 @@ export function worldStateText(draft: CardDraft, lastUserMessage = ""): string {
     parts.push(`Alternate Greeting ${i + 1}: ${firstSentence(g.replace(/^\[[^\]]*\]\s*/, ""))}`);
   });
   if (draft.tags.length > 0) parts.push(`Tags: ${draft.tags.join(", ")}`);
-  return parts.length > 0 ? parts.join("\n\n") : EMPTY;
+  if (parts.length === 0) return EMPTY;
+  const missing = missingParts(draft);
+  if (missing.length > 0) parts.push(`Still missing in the card: ${missing.join(", ")}.`);
+  return parts.join("\n\n");
+}
+
+const ENTRY_TYPES: [EntryCategory, string][] = [
+  ["faction", "faction entries"],
+  ["location", "place entries"],
+  ["npc", "NPC entries"],
+  ["rule", "rule entries"],
+  ["rumor", "rumor entries"],
+];
+
+/**
+ * Części karty, których jeszcze nie ma (test autora 2026-12-07: model pominął etap narratora,
+ * a na końcu udawał, że go napisał). Model widzi je w stanie świata przy każdej wiadomości.
+ */
+export function missingParts(draft: CardDraft): string[] {
+  const has = new Set(draft.lorebook.entries.map((e) => e.fields.category));
+  return [
+    !draft.description.trim() && "Description",
+    !draft.systemPrompt?.trim() && "System Prompt",
+    !draft.postHistory?.trim() && "Post-History Instructions",
+    ...ENTRY_TYPES.filter(([category]) => !has.has(category)).map(([, label]) => label),
+    !draft.firstMessage.trim() && "First Message",
+    draft.tags.length === 0 && "Tags",
+    !draft.imagePrompt.trim() && "Image Prompt",
+    !draft.userPersona.description.trim() && "User Persona",
+  ].filter((p): p is string => Boolean(p));
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { applyNewMessages } from "@/lib/cards/draft";
 import { parseAssistantMessage } from "@/lib/cards/parser";
 import { emptyDraft } from "@/lib/cards/schema";
+import { missingParts, worldStateText } from "@/lib/lorebooks/world-state";
 
 // Test autora 2026-12-07 na Lemonade (świat „Aetheron”, kreator świata 1.0.0): odpowiedzi modelu
 // łamały format bloków. Fixture'y: tests/fixtures/world-lemonade-aetheron/01-09.md
@@ -84,5 +85,16 @@ describe("kreator świata na Lemonade (Aetheron)", () => {
     expect(draft.alternateGreetings).toHaveLength(3);
     expect(draft.alternateGreetings?.[0]).toMatch(/Practice Ward/);
     expect(draft.warnings).toContain("blocks_omitted");
+    // Stan świata dla modelu wymienia, czego brakuje (model pominął etap narratora).
+    // (Tagi są: z sekcji [Tags] opisu świata.)
+    expect(missingParts(draft)).toEqual([
+      "System Prompt",
+      "Post-History Instructions",
+      "Image Prompt",
+      "User Persona",
+    ]);
+    expect(worldStateText(draft)).toMatch(
+      /Still missing in the card: System Prompt, Post-History Instructions, Image Prompt, User Persona\.$/,
+    );
   });
 });

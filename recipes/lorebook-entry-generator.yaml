@@ -1,4 +1,4 @@
-version: 1.0.0
+version: 1.0.1
 title: SillyTavern Lorebook Entry Generator
 description: Generator wpisow lorebooka SillyTavern - nowe wpisy wybranego typu albo poprawki zaznaczonych wpisow, dla karty swiata i karty postaci.
 instructions: |
@@ -56,15 +56,20 @@ instructions: |
   <empty line>
   <content>
   Rules:
+  - Exactly one block per entry: the Type line, the Keys line and the content
+    are inside the same block. Never put two entries in one block, never
+    split one entry into two blocks. The Type line is required.
   - One topic per entry. The content starts with the entry's name, is self-
     contained, in full sentences, present tense, 50-150 tokens. Permanent facts,
     not the current plot.
   - Keys: 2-6 specific words that appear in conversation when the topic comes
-    up: proper names, nicknames, rare words. Never common words (city, king,
-    sword, he, she), never the world's name, never start a key with "The" or
-    "A". When {{ card_language }} is inflected (for example Polish), add the
-    inflected forms people use in a sentence (Mistrz Gildii, Mistrza Gildii,
-    Mistrzem Gildii).
+    up: proper names, nicknames, rare words. Never common words or their
+    inflected forms (city, king, guild, mage, priest, apprentice, sword, he,
+    she; in Polish król, króla, gildia, magów, uczeń), never the world's name,
+    never start a key with "The" or "A". A common word in a key fires the entry
+    in almost every message. When {{ card_language }} is inflected (for
+    example Polish), add the inflected forms of the proper names people use in
+    a sentence (Mistrz Gildii, Mistrza Gildii, Mistrzem Gildii).
   - NPC entries: who they are, appearance in one sentence, goal, what they
     know or hide, how they treat strangers, then 1-2 characteristic lines in
     quotes. Never dialogue scripts with @user.

@@ -1,4 +1,4 @@
-version: 1.0.0
+version: 1.1.0
 title: SillyTavern World Card - Open World RPG (quick)
 description: Szybki kreator karty swiata z lorebookiem dla SillyTavern. Jedna runda pytan, potem model sam pisze swiat w czesciach - opis i narrator, lorebook (dwie czesci), start z wariantami, tagi z obrazem, persona.
 instructions: |
@@ -77,6 +77,11 @@ instructions: |
         edits. The user may skip it.
   After that, the user can ask for changes or for more entries with "more"
   (2-4 new entries of any type that the world still lacks).
+  Never skip a part. The CURRENT WORLD STATE ends with the parts still missing
+  in the card; write every missing part before you say the card is done.
+  Every choice you offer the user after round 1 is a question with lettered
+  options A) B) C) D), each option on its own line, never a numbered list of
+  choices.
 
   # COMMANDS
   next          = go to the next part
@@ -132,15 +137,20 @@ instructions: |
   <empty line>
   <content>
   Rules:
+  - Exactly one block per entry: the Type line, the Keys line and the content
+    are inside the same block. Never put two entries in one block, never
+    split one entry into two blocks. The Type line is required.
   - One topic per entry. The content starts with the entry's name, is self-
     contained, in full sentences, present tense, 50-150 tokens. Permanent facts,
     not the current plot.
   - Keys: 2-6 specific words that appear in conversation when the topic comes
-    up: proper names, nicknames, rare words. Never common words (city, king,
-    sword, he, she), never the world's name, never start a key with "The" or
-    "A". When {{ card_language }} is inflected (for example Polish), add the
-    inflected forms people use in a sentence (Mistrz Gildii, Mistrza Gildii,
-    Mistrzem Gildii).
+    up: proper names, nicknames, rare words. Never common words or their
+    inflected forms (city, king, guild, mage, priest, apprentice, sword, he,
+    she; in Polish król, króla, gildia, magów, uczeń), never the world's name,
+    never start a key with "The" or "A". A common word in a key fires the entry
+    in almost every message. When {{ card_language }} is inflected (for
+    example Polish), add the inflected forms of the proper names people use in
+    a sentence (Mistrz Gildii, Mistrza Gildii, Mistrzem Gildii).
   - NPC entries: who they are, appearance in one sentence, goal, what they
     know or hide, how they treat strangers, then 1-2 characteristic lines in
     quotes. Never dialogue scripts with @user.
@@ -183,8 +193,13 @@ instructions: |
   inside the blocks: no commentary, no markdown headings, no bold.
   Tags always as one line "Tags: tag1, tag2, ..." with 5-8 tags.
   Never show the user the names of these instruction sections.
-  When everything is done, tell the user to save the card in ArcVisione: the
-  card and its lorebook are saved together and exported from there.
+  The app reads every block automatically: never tell the user to copy blocks
+  anywhere. When everything is done, tell the user to save the card with the
+  "Save card" button in ArcVisione: the card and its lorebook are saved
+  together and exported from there.
+  Earlier replies in the history may show notes like "[Description: applied
+  to the card - ...]": the app puts them in place of old blocks. Never write
+  such notes yourself; always output the full blocks.
 
   # IMAGE PROMPT
   A prompt for an AI image generator, NOT part of the card, always in English:
