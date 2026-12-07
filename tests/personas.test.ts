@@ -152,6 +152,77 @@ describe("Moje persony: API", () => {
     await db.card.update({ where: { id: cards.public }, data: { visibility: "PUBLIC" } });
   });
 
+  it("eksport karty (JSON i PNG) nie zawiera propozycji persony", async () => {
+    const other = await db.user.findUniqueOrThrow({ where: { username: "other" } });
+    const row = await db.card.create({
+      data: {
+        ownerId: other.id,
+        visibility: "PUBLIC",
+        name: "with-persona",
+        searchName: "with-persona",
+        description: "d",
+        firstMessage: "hi",
+        userPersona: JSON.stringify({ name: "Zyta Persona", description: "Sekretny opis persony" }),
+      },
+    });
+    as("owner");
+    const { GET } = await import("@/app/api/cards/[id]/export/route");
+    for (const format of ["json", "png"]) {
+      const res = await GET(
+        new Request(`${ORIGIN}/api/cards/${row.id}/export?format=${format}`),
+        params(row.id),
+      );
+      expect(res.status).toBe(200);
+      const text = Buffer.from(await res.arrayBuffer()).toString("latin1");
+      const json =
+        format === "json"
+          ? text
+          : Buffer.from(/chara\0([A-Za-z0-9+/=]+)/.exec(text)![1]!, "base64").toString("utf8");
+      expect(json).toContain("with-persona");
+      expect(json).not.toContain("Zyta Persona");
+      expect(json).not.toContain("Sekretny opis");
+    }
+  });
+
+  it("kreator persony: start bez konceptu i z kartą; zapis karty z tej sesji = 400", async () => {
+    as("owner");
+    const sessions = await import("@/app/api/sessions/route");
+    const start = (body: unknown) =>
+      sessions.POST(
+        new Request(`${ORIGIN}/api/sessions`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...Object.fromEntries(current) },
+          body: JSON.stringify(body),
+        }),
+      );
+    expect((await start({ mode: "persona", params: { nsfw: "off" } })).status).toBe(201);
+    const res = await start({
+      mode: "persona",
+      params: { concept: "a paramedic", nsfw: "off" },
+      sourceCardId: cards.public,
+    });
+    expect(res.status).toBe(201);
+    const { id } = await res.json();
+    // Cudza prywatna karta jako źródło persony = 404 (visibility.ts).
+    expect(
+      (await start({ mode: "persona", params: { nsfw: "off" }, sourceCardId: cards.private }))
+        .status,
+    ).toBe(404);
+    const { POST } = await import("@/app/api/sessions/[id]/card/route");
+    const saved = await POST(
+      new Request(`${ORIGIN}/api/sessions/${id}/card`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...Object.fromEntries(current) },
+        body: JSON.stringify({
+          card: { name: "X", description: "Y", firstMessage: "", tags: [] },
+          visibility: "PRIVATE",
+        }),
+      }),
+      params(id),
+    );
+    expect(saved.status).toBe(400);
+  });
+
   it("PATCH / DELETE tylko właściciel; cudza = 404", async () => {
     as("owner");
     const { persona: saved } = await (await create(persona)).json();
