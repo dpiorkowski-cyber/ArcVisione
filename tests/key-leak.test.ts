@@ -15,7 +15,13 @@ const PROBE = "CROSSCUTLEAKPROBE";
 let owner: Owner;
 let user: CurrentUser | null = null;
 
-vi.mock("@/lib/viewer", () => ({ getCurrentUser: async () => user }));
+vi.mock("@/lib/viewer", () => ({
+  getCurrentUser: async () => user,
+  getViewer: async () =>
+    user
+      ? { kind: "user", userId: user.id, role: "USER", showAdult: false, showNsfw: false }
+      : { kind: "guest" },
+}));
 vi.mock("@/lib/sessions/access", async () => {
   const store = await import("@/lib/sessions/store");
   return {
@@ -161,6 +167,26 @@ describe("klucz nie wycieka (przekrojowo)", () => {
       }),
     );
     expect(sse).toContain('"code":"provider"');
+
+    // Generator wpisów lorebooka (K11) na tym połączeniu: ten sam błąd providera w SSE.
+    const book = await db.lorebook.create({
+      data: {
+        ownerId: owner.kind === "user" ? owner.userId : "",
+        name: "L",
+        searchName: "l",
+        description: "",
+        visibility: "PRIVATE",
+        rating: "SAFE",
+      },
+    });
+    const generate = await import("@/app/api/lorebooks/[id]/generate/route");
+    const generated = await text(
+      generate.POST(
+        req(`/api/lorebooks/${book.id}/generate`, "POST", { task: "new", providerRef: id }),
+        { params: Promise.resolve({ id: book.id }) },
+      ),
+    );
+    expect(generated).toContain('"code":"provider"');
 
     // Błędy tras providerów przy kluczu odrzuconym przez providera.
     await text(

@@ -1,5 +1,6 @@
 import type { CardDraft } from "@/lib/cards/schema";
 import { keyMatches } from "./match";
+import type { EntryFields } from "./schema";
 
 // Kreator świata (K9): CURRENT WORLD STATE w pierwszej wiadomości do modelu. Zamiast całej
 // historii bloków model dostaje bieżący szkic: pełny Description i narratora, indeks lorebooka
@@ -39,6 +40,31 @@ export function mentionedEntries(draft: CardDraft, message: string): number[] {
   return found.slice(0, FULL_ENTRIES_MAX);
 }
 
+/** Indeks lorebooka dla modelu: nazwa, typ, flagi, klucze i pierwsze zdanie każdego wpisu. */
+export function lorebookIndexText(
+  entries: readonly { fields: EntryFields; uncertain?: boolean }[],
+): string {
+  const lines = entries.map((e) => {
+    const f = e.fields;
+    const flags = [f.constant ? "always" : null, e.uncertain ? "uncertain" : null]
+      .filter(Boolean)
+      .join(", ");
+    return `- ${f.name || "(no name)"} [${f.category}${flags ? `, ${flags}` : ""}] keys: ${
+      f.keys.join(", ") || "-"
+    } :: ${firstSentence(f.content)}`;
+  });
+  return `Lorebook index (${entries.length} entries):\n${lines.join("\n")}`;
+}
+
+/** Pełny wpis w formacie bloku z recipe (`Lorebook entry: X` + Type / Keys). */
+export function entryBlockText(f: EntryFields): string {
+  const always = f.constant ? "\nAlways: yes" : "";
+  return block(
+    `Lorebook entry: ${f.name}`,
+    `Type: ${f.category}\nKeys: ${f.keys.join(", ")}${always}\n\n${f.content}`,
+  );
+}
+
 /** Tekst parametru `world_state` recipe świata (bieżący szkic). */
 export function worldStateText(draft: CardDraft, lastUserMessage = ""): string {
   const parts: string[] = [];
@@ -50,24 +76,9 @@ export function worldStateText(draft: CardDraft, lastUserMessage = ""): string {
 
   const entries = draft.lorebook.entries;
   if (entries.length > 0) {
-    const index = entries.map((e) => {
-      const f = e.fields;
-      const flags = [f.constant ? "always" : null, e.uncertain ? "uncertain" : null]
-        .filter(Boolean)
-        .join(", ");
-      return `- ${f.name || "(no name)"} [${f.category}${flags ? `, ${flags}` : ""}] keys: ${
-        f.keys.join(", ") || "-"
-      } :: ${firstSentence(f.content)}`;
-    });
-    parts.push(`Lorebook index (${entries.length} entries):\n${index.join("\n")}`);
+    parts.push(lorebookIndexText(entries));
     for (const i of mentionedEntries(draft, lastUserMessage)) {
-      const f = entries[i]!.fields;
-      parts.push(
-        block(
-          `Lorebook entry: ${f.name}`,
-          `Type: ${f.category}\nKeys: ${f.keys.join(", ")}\n\n${f.content}`,
-        ),
-      );
+      parts.push(entryBlockText(entries[i]!.fields));
     }
   }
 

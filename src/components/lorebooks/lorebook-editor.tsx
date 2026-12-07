@@ -26,6 +26,8 @@ import {
   toDraft,
   type EntryDraft,
 } from "./entry-form";
+import type { RecipeLanguage } from "@/lib/recipes/languages";
+import { EntryGenerator } from "./entry-generator";
 import { CostBar, KeyTester, LorebookReview } from "./lorebook-tools";
 
 // Edytor lorebooka (K7): dane, kopia / „Pobierz zmiany ze źródła”, koszt stały, przegląd, test
@@ -36,6 +38,9 @@ type Props = {
   ratingOptions: CardRating[];
   contextTokens: number;
   signedIn: boolean;
+  /** Generator (K11): domyślny język wpisów i własne połączenia API (bez kluczy). */
+  defaultLanguage: RecipeLanguage;
+  providerOptions: { id: string; label: string; model: string }[];
 };
 
 const FIELD_KEYS = [
@@ -71,7 +76,14 @@ async function errorCode(res: Response): Promise<string> {
   return json?.error ?? "generic";
 }
 
-export function LorebookEditor({ initial, ratingOptions, contextTokens, signedIn }: Props) {
+export function LorebookEditor({
+  initial,
+  ratingOptions,
+  contextTokens,
+  signedIn,
+  defaultLanguage,
+  providerOptions,
+}: Props) {
   const t = useTranslations("Lorebooks");
   const tc = useTranslations("Categories");
   const format = useFormatter();
@@ -96,6 +108,12 @@ export function LorebookEditor({ initial, ratingOptions, contextTokens, signedIn
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [exact, setExact] = useState(false);
+  // Wpisy zaznaczone dla generatora (kontekst nowych wpisów albo „Popraw zaznaczone”).
+  const [selected, setSelected] = useState<string[]>([]);
+  const toggleSelected = (id: string) =>
+    setSelected((list) =>
+      list.includes(id) ? list.filter((s) => s !== id) : list.length < 8 ? [...list, id] : list,
+    );
   const canEdit = book.canEdit;
 
   // Tokeny treści wpisów z serwera (tokenizer Lemonade albo przybliżenie), z opóźnieniem.
@@ -466,6 +484,20 @@ export function LorebookEditor({ initial, ratingOptions, contextTokens, signedIn
         />
       )}
 
+      {canEdit && signedIn && (
+        <EntryGenerator
+          lorebookId={book.id}
+          entries={entries}
+          selectedIds={selected.filter((id) => entries.some((e) => e.id === id))}
+          issues={issues}
+          defaultLanguage={defaultLanguage}
+          providerOptions={providerOptions}
+          onAdded={(entry) => setEntries((list) => [...list, entry])}
+          onRevised={() => run(reload)}
+          onClearSelection={() => setSelected([])}
+        />
+      )}
+
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold">
@@ -531,6 +563,14 @@ export function LorebookEditor({ initial, ratingOptions, contextTokens, signedIn
                 className={`scroll-mt-4 rounded-xl border p-3 ${entry.enabled ? "" : "opacity-60"}`}
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {canEdit && (
+                    <input
+                      type="checkbox"
+                      aria-label={t("generator.select", { name: entryName(index) })}
+                      checked={selected.includes(entry.id)}
+                      onChange={() => toggleSelected(entry.id)}
+                    />
+                  )}
                   <button
                     type="button"
                     className="min-w-0 flex-1 text-left"

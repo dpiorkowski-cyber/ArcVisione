@@ -1036,6 +1036,42 @@
       "label": "Lorebook karty",
       "none": "brak",
       "hint": "Tylko Twoje lorebooki. Cudzy publiczny lorebook najpierw skopiuj do swoich. Kategoria karty musi być co najmniej taka jak lorebooka."
+    },
+    "generator": {
+      "title": "Generuj wpisy",
+      "hint": "Model dopisze nowe wpisy pasujące do świata (opis karty świata albo opis lorebooka i lista wpisów) albo poprawi zaznaczone wpisy. Nowe wpisy to propozycje: dodajesz je sam. Poprawki trafiają do wpisu jako „propozycja zmiany” do przyjęcia.",
+      "type": "Typ wpisów",
+      "any": "Dowolne (czego brakuje)",
+      "count": "Liczba",
+      "language": "Język wpisów",
+      "provider": "Model",
+      "providerLocal": "Model lokalny",
+      "request": "Polecenie (opcjonalnie)",
+      "requestPlaceholder": "Np. „trzy gildie kupieckie z portu”, „NPC z Dolnych Doków”…",
+      "selected": "Zaznaczone wpisy ({count}): kontekst dla nowych wpisów albo do poprawy przyciskami obok.",
+      "selectHint": "Zaznacz wpisy na liście (maks. 8), żeby dać je modelowi jako kontekst albo poprawić.",
+      "select": "Zaznacz wpis {name}",
+      "generate": "Generuj nowe",
+      "revise": {
+        "keys": "Dopisz odmiany kluczy",
+        "shorter": "Skróć",
+        "translate": "Przepisz w języku wpisów",
+        "fix": "Popraw wg przeglądu"
+      },
+      "sendsCommand": "Wysyła do modelu: {command}",
+      "stop": "Zatrzymaj",
+      "continue": "Kontynuuj",
+      "truncated": "Odpowiedź została ucięta. Kliknij „Kontynuuj”.",
+      "queue": "W kolejce do modelu: pozycja {position}",
+      "streamError": "Model nie odpowiedział poprawnie. Spróbuj ponownie.",
+      "busy": "Generator już pracuje dla tego lorebooka.",
+      "noEntries": "Model nie oddał żadnego wpisu w oczekiwanym formacie. Spróbuj ponownie.",
+      "revised": "{count, plural, =0 {Model nie poprawił żadnego zaznaczonego wpisu.} one {# wpis ma propozycję zmiany - przyjmij ją albo odrzuć przy wpisie.} few {# wpisy mają propozycję zmiany - przyjmij albo odrzuć przy wpisach.} other {# wpisów ma propozycję zmiany - przyjmij albo odrzuć przy wpisach.}}",
+      "proposals": "Propozycje ({count})",
+      "addAll": "Dodaj wszystkie",
+      "add": "Dodaj",
+      "edit": "Popraw i dodaj",
+      "reject": "Odrzuć"
     }
   },
   "OpenWorld": {

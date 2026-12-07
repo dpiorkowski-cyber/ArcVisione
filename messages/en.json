@@ -1036,6 +1036,42 @@
       "label": "Card lorebook",
       "none": "none",
       "hint": "Only your lorebooks. Copy someone else’s public lorebook to yours first. The card category must be at least the lorebook’s."
+    },
+    "generator": {
+      "title": "Generate entries",
+      "hint": "The model writes new entries that fit the world (the world card description or the lorebook description and its entry list), or revises the selected entries. New entries are proposals: you add them yourself. Revisions go to the entry as a \"proposed change\" to accept.",
+      "type": "Entry type",
+      "any": "Any (whatever is missing)",
+      "count": "Number",
+      "language": "Entry language",
+      "provider": "Model",
+      "providerLocal": "Local model",
+      "request": "Request (optional)",
+      "requestPlaceholder": "E.g. \"three merchant guilds of the port\", \"an NPC from the Lower Docks\"…",
+      "selected": "Selected entries ({count}): context for new entries, or revise them with the buttons below.",
+      "selectHint": "Select entries in the list (up to 8) to give them to the model as context or to revise them.",
+      "select": "Select entry {name}",
+      "generate": "Generate new",
+      "revise": {
+        "keys": "Add inflected keys",
+        "shorter": "Shorten",
+        "translate": "Rewrite in the entry language",
+        "fix": "Fix review issues"
+      },
+      "sendsCommand": "Sends to the model: {command}",
+      "stop": "Stop",
+      "continue": "Continue",
+      "truncated": "The reply was cut off. Click \"Continue\".",
+      "queue": "Waiting for the model: position {position}",
+      "streamError": "The model did not reply correctly. Try again.",
+      "busy": "The generator is already working on this lorebook.",
+      "noEntries": "The model returned no entries in the expected format. Try again.",
+      "revised": "{count, plural, =0 {The model revised none of the selected entries.} one {# entry has a proposed change - accept or dismiss it on the entry.} other {# entries have a proposed change - accept or dismiss it on the entries.}}",
+      "proposals": "Proposals ({count})",
+      "addAll": "Add all",
+      "add": "Add",
+      "edit": "Edit and add",
+      "reject": "Reject"
     }
   },
   "OpenWorld": {

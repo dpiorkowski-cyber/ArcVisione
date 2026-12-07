@@ -387,6 +387,7 @@ export async function createEntry(
   lorebookId: string,
   fields: EntryFields,
   origin: "user" | "model" = "user",
+  uncertain = false,
 ): Promise<Result<EntryView>> {
   const book = await editableBook(viewer, lorebookId);
   if (!book) return { ok: false, error: "not_found" };
@@ -403,6 +404,7 @@ export async function createEntry(
       lorebookId,
       displayIndex: (last?.displayIndex ?? -1) + 1,
       editedByUser: origin === "user",
+      uncertain,
     },
   });
   await touch(lorebookId);
@@ -452,14 +454,17 @@ export async function proposeEntryVersion(
   lorebookId: string,
   entryId: string,
   fields: EntryFields,
+  /** Generator „popraw zaznaczone” (D10g): wynik zawsze do `pending`, decyduje użytkownik. */
+  options: { alwaysPending?: boolean } = {},
 ): Promise<Result<EntryView>> {
   const book = await editableBook(viewer, lorebookId);
   if (!book) return { ok: false, error: "not_found" };
   const row = await db.lorebookEntry.findFirst({ where: { id: entryId, lorebookId } });
   if (!row) return { ok: false, error: "not_found" };
-  const data = row.editedByUser
-    ? { pending: JSON.stringify(fields) }
-    : { ...entryData(fields), pending: null };
+  const data =
+    row.editedByUser || options.alwaysPending
+      ? { pending: JSON.stringify(fields) }
+      : { ...entryData(fields), pending: null };
   const updated = await db.lorebookEntry.update({ where: { id: entryId }, data });
   await touch(lorebookId);
   return { ok: true, value: toEntryView(updated) };

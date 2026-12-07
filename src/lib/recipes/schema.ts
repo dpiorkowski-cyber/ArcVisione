@@ -47,6 +47,8 @@ export const recipeKeySchema = z.enum([
   "persona",
   "world",
   "world-quick",
+  // Generator wpisów lorebooka (K11): bez sesji kreatora, wołany z edytora lorebooka.
+  "lorebook-generator",
 ]);
 export type RecipeKey = z.infer<typeof recipeKeySchema>;
 
@@ -72,6 +74,7 @@ export const recipeFiles: Record<RecipeKey, string> = {
   persona: "sillytavern-persona-builder.yaml",
   world: "sillytavern-world-card-builder.yaml",
   "world-quick": "sillytavern-world-card-quick.yaml",
+  "lorebook-generator": "lorebook-entry-generator.yaml",
 };
 
 /** Klucze tekstów trybu w słowniku `Modes` (wspólne dla /create i /create/[mode]). */

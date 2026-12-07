@@ -57,6 +57,8 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   persona: "persona",
   world: "world",
   "world-quick": "world-quick",
+  // Generator nie tworzy sesji kreatora; wpis tylko dla kompletności typu.
+  "lorebook-generator": "world",
 };
 
 export interface LoadedSession {

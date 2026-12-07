@@ -10,6 +10,7 @@ import type { Locale } from "@/i18n/routing";
 import { lorebookRatingOptions } from "@/lib/cards/visibility";
 import { env } from "@/lib/env";
 import { getVisibleLorebook } from "@/lib/lorebooks/store";
+import { listConnections } from "@/lib/providers/store";
 import { ensureRuntimeConfig } from "@/lib/recipes/loader";
 import { getViewer } from "@/lib/viewer";
 
@@ -40,6 +41,11 @@ async function LorebookContent({
   await ensureRuntimeConfig();
   const t = await getTranslations("Lorebooks");
   const hidden = book.rating === "NSFW" && reveal !== "1";
+  // Generator (K11): własne połączenia właściciela (bez kluczy), język wpisów = język UI.
+  const providerOptions =
+    viewer.kind === "user" && book.canEdit
+      ? (await listConnections(viewer.userId)).map(({ id, label, model }) => ({ id, label, model }))
+      : [];
 
   return (
     <article className="flex flex-col gap-6">
@@ -65,6 +71,8 @@ async function LorebookContent({
           ratingOptions={lorebookRatingOptions(viewer)}
           contextTokens={env().LOCAL_LLM_CONTEXT}
           signedIn={viewer.kind === "user"}
+          defaultLanguage={locale === "pl" ? "Polish" : "English"}
+          providerOptions={providerOptions}
         />
       )}
     </article>
