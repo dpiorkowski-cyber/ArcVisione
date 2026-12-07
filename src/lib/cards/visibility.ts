@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { CardRating } from "./rating";
+import type { CardKind } from "./kind";
+import { ratingAllowed, type CardRating } from "./rating";
 
 // JEDYNE miejsce reguł widoczności kart. Używane w galerii, na stronie karty,
 // w eksporcie, przy obrazach i w First Message Builderze.
@@ -13,6 +14,8 @@ import type { CardRating } from "./rating";
 // - gość widzi wyłącznie SAFE,
 // - autor zawsze widzi własne karty (każdej kategorii i prywatne),
 // - admin widzi wszystko.
+// Lorebooki (Faza 5.1): te same zasady, funkcje `*Lorebook*` niżej; galeria Open World tylko
+// z kartami WORLD, których lorebook oglądający widzi.
 
 export type Viewer =
   | { kind: "guest"; guestId: string | null }
@@ -60,13 +63,91 @@ export function visibleCardsWhere(viewer: Viewer): Prisma.CardWhereInput {
   return { status: "ACTIVE", OR: own ? [publicCards, own] : [publicCards] };
 }
 
-/** Karty w galerii publicznej: bez prywatnych, także własnych (te są w „Moje karty”). */
-export function galleryCardsWhere(viewer: Viewer): Prisma.CardWhereInput {
-  return {
+/**
+ * Karty w galerii publicznej: bez prywatnych, także własnych (te są w „Moje karty”).
+ * Osobne galerie wg typu (D1a): główna = CHARACTER; Open World = WORLD z podpiętym lorebookiem,
+ * który oglądający widzi i który ma co najmniej jeden włączony wpis (karta świata bez lorebooka
+ * jest bezwartościowa).
+ */
+export function galleryCardsWhere(
+  viewer: Viewer,
+  kind: CardKind = "CHARACTER",
+): Prisma.CardWhereInput {
+  const base: Prisma.CardWhereInput = {
     status: "ACTIVE",
     visibility: "PUBLIC",
     rating: { in: allowedRatings(viewer) },
+    kind,
   };
+  if (kind === "CHARACTER") return base;
+  return {
+    ...base,
+    lorebook: {
+      is: { AND: [visibleLorebooksWhere(viewer), { entries: { some: { enabled: true } } }] },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Lorebooki (docs/OPEN-WORLD.md, D2c). Te same zasady co karty: ACTIVE, PUBLIC w granicach
+// kategorii oglądającego, PRIVATE tylko właściciel, admin wszystko. Lorebook zawsze ma konto
+// właściciela (gość nie zapisuje lorebooków), więc gość widzi wyłącznie publiczne SAFE.
+// ---------------------------------------------------------------------------
+
+/** Warunek Prisma: lorebooki, które oglądający może zobaczyć (i pobrać). */
+export function visibleLorebooksWhere(viewer: Viewer): Prisma.LorebookWhereInput {
+  if (viewer.kind === "user" && viewer.role === "ADMIN") return { status: "ACTIVE" };
+  const publicBooks: Prisma.LorebookWhereInput = {
+    visibility: "PUBLIC",
+    rating: { in: allowedRatings(viewer) },
+  };
+  if (viewer.kind !== "user") return { status: "ACTIVE", ...publicBooks };
+  return { status: "ACTIVE", OR: [publicBooks, { ownerId: viewer.userId }] };
+}
+
+/** Publiczne lorebooki do przeglądania i kopiowania (bez własnych prywatnych). */
+export function publicLorebooksWhere(viewer: Viewer): Prisma.LorebookWhereInput {
+  return { status: "ACTIVE", visibility: "PUBLIC", rating: { in: allowedRatings(viewer) } };
+}
+
+export interface LorebookFacts {
+  ownerId: string;
+  status: string;
+  visibility: string;
+  rating: CardRating;
+}
+
+/** To samo co `visibleLorebooksWhere`, dla jednego rekordu już pobranego z bazy. */
+export function lorebookVisibleTo(viewer: Viewer, book: LorebookFacts): boolean {
+  if (book.status !== "ACTIVE") return false;
+  if (viewer.kind === "user" && (viewer.role === "ADMIN" || book.ownerId === viewer.userId)) {
+    return true;
+  }
+  return book.visibility === "PUBLIC" && allowedRatings(viewer).includes(book.rating);
+}
+
+/**
+ * Edycja lorebooka i jego wpisów (także generatory i „Pobierz zmiany ze źródła”): właściciel albo
+ * admin. Cudzy publiczny lorebook najpierw się kopiuje (D2b).
+ */
+export function canEditLorebook(viewer: Viewer, book: Pick<LorebookFacts, "ownerId" | "status">) {
+  if (book.status !== "ACTIVE" || viewer.kind !== "user") return false;
+  return viewer.role === "ADMIN" || book.ownerId === viewer.userId;
+}
+
+/** Kategorie, które właściciel może nadać lorebookowi (jak `cardSettingsPermissions`). */
+export function lorebookRatingOptions(viewer: Viewer): CardRating[] {
+  if (viewer.kind !== "user") return [];
+  return viewer.role === "ADMIN" ? ["SAFE", "ADULT", "NSFW"] : allowedRatings(viewer);
+}
+
+/**
+ * Niezmiennik D2c: kategoria karty >= kategoria jej lorebooka (karta SAFE nie wbuduje lorebooka
+ * NSFW). Złamanie = 403 `rating_not_allowed` przy podpinaniu i zmianie kategorii, nigdy ciche
+ * obniżenie.
+ */
+export function lorebookFitsCard(cardRating: CardRating, lorebookRating: CardRating): boolean {
+  return ratingAllowed(lorebookRating, cardRating);
 }
 
 export interface EditableCardFacts {
