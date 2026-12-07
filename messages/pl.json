@@ -127,7 +127,9 @@
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
       "imageImported": "Obraz z wczytanego pliku PNG zostanie dodany do karty.",
       "hintModify": "Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa.",
-      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia."
+      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia.",
+      "startFirst": "Persona do startu: First Message tej karty.",
+      "startVariant": "Persona do startu: wariant {n} tej karty."
     },
     "personaConcept": {
       "label": "Pomysł na personę (opcjonalnie)",
@@ -536,7 +538,8 @@
     "lorebookLink": "{name} (wpisy: {count})",
     "lorebookDownload": "Pobierz lorebook (World Info)",
     "lorebookHint": "Lorebook jest też w pliku PNG karty: w SillyTavern włączysz go przez More... -> Import Card Lore.",
-    "lorebookNone": "Karta nie ma lorebooka."
+    "lorebookNone": "Karta nie ma lorebooka.",
+    "personaForStart": "Utwórz personę do tego startu"
   },
   "Auth": {
     "loginTitle": "Logowanie",

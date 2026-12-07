@@ -127,7 +127,9 @@
       "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
       "imageImported": "The image from the loaded PNG file will be added to the card.",
       "hintModify": "Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one.",
-      "hintPersona": "Optional: the model fits the persona to the character of the selected card. The card itself does not change."
+      "hintPersona": "Optional: the model fits the persona to the character of the selected card. The card itself does not change.",
+      "startFirst": "Persona for the start: this card's First Message.",
+      "startVariant": "Persona for the start: variant {n} of this card."
     },
     "personaConcept": {
       "label": "Persona idea (optional)",
@@ -536,7 +538,8 @@
     "lorebookLink": "{name} (entries: {count})",
     "lorebookDownload": "Download lorebook (World Info)",
     "lorebookHint": "The lorebook is also inside the PNG card: in SillyTavern enable it with More... -> Import Card Lore.",
-    "lorebookNone": "This card has no lorebook."
+    "lorebookNone": "This card has no lorebook.",
+    "personaForStart": "Create a persona for this start"
   },
   "Auth": {
     "loginTitle": "Log in",

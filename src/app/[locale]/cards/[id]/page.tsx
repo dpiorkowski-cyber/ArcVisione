@@ -212,6 +212,11 @@ async function CardContent({
                   expandLabel={t("expand")}
                   collapseLabel={t("collapse")}
                 />
+                {/* K12: persona dopasowana do tego startu (karta świata / karta z wariantami). */}
+                {card.firstMessage &&
+                  (card.kind === "WORLD" || card.alternateGreetings.length > 0) && (
+                    <PersonaForStart cardId={card.id} start={0} label={t("personaForStart")} />
+                  )}
               </section>
 
               {card.alternateGreetings.length > 0 && (
@@ -230,6 +235,11 @@ async function CardContent({
                         className="text-sm"
                         expandLabel={t("expand")}
                         collapseLabel={t("collapse")}
+                      />
+                      <PersonaForStart
+                        cardId={card.id}
+                        start={i + 1}
+                        label={t("personaForStart")}
                       />
                     </div>
                   ))}
@@ -316,5 +326,25 @@ async function CardContent({
         </div>
       </div>
     </article>
+  );
+}
+
+/** Link do kreatora persony z kartą i wybranym startem (0 = First Message, n = wariant n). */
+function PersonaForStart({
+  cardId,
+  start,
+  label,
+}: {
+  cardId: string;
+  start: number;
+  label: string;
+}) {
+  return (
+    <Link
+      href={{ pathname: "/create/persona", query: { card: cardId, start: String(start) } }}
+      className="self-start text-xs underline underline-offset-4"
+    >
+      {label}
+    </Link>
   );
 }

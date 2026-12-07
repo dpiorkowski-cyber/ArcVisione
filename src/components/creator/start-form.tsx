@@ -93,6 +93,8 @@ interface Props {
   providerOptions?: ProviderOption[];
   /** Kreator świata: własne lorebooki do wyboru jako lorebook startowy (tylko zalogowany). */
   lorebookOptions?: { id: string; name: string; entryCount: number }[];
+  /** Persona do startu (K12): 0 = First Message, n = wariant n karty z linku. */
+  initialStartScene?: number | null;
 }
 
 export function StartForm({
@@ -109,6 +111,7 @@ export function StartForm({
   initialSource = null,
   providerOptions = [],
   lorebookOptions = [],
+  initialStartScene = null,
 }: Props) {
   const t = useTranslations("StartForm");
   const tc = useTranslations("Categories");
@@ -175,6 +178,9 @@ export function StartForm({
   const world = isWorldMode(mode);
   const [worldMode, setWorldMode] = useState<"inspired" | "fan">("inspired");
   const [startLorebookId, setStartLorebookId] = useState("");
+  const [startScene, setStartScene] = useState<number | null>(initialStartScene);
+  // Start dotyczy karty z linku; inna karta = bez sceny startu.
+  const sceneActive = startScene !== null && source?.id === initialSource?.id;
   const [firstMessage, setFirstMessage] = useState("");
   // Modyfikator: co zmienić - model od razu proponuje zmiany zamiast najpierw pytać.
   const [request, setRequest] = useState("");
@@ -214,6 +220,7 @@ export function StartForm({
             ...(world ? { world_mode: worldMode } : {}),
           },
           ...(world && startLorebookId ? { startLorebookId } : {}),
+          ...(sceneActive ? { startScene } : {}),
           ...(hasSceneHeader ? { sceneVariant } : {}),
           ...(publicProvider ? { providerRef } : {}),
         }),
@@ -345,6 +352,16 @@ export function StartForm({
               <p className="text-xs text-muted-foreground">{t("source.imageImported")}</p>
             )}
           </div>
+          {sceneActive && (
+            <p className="rounded-lg border border-dashed p-2 text-sm">
+              {startScene === 0
+                ? t("source.startFirst")
+                : t("source.startVariant", { n: startScene ?? 0 })}{" "}
+              <button type="button" className="underline" onClick={() => setStartScene(null)}>
+                {t("source.clear")}
+              </button>
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             {t(modify ? "source.hintModify" : persona ? "source.hintPersona" : "source.hint")}
           </p>

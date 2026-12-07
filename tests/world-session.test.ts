@@ -355,3 +355,43 @@ describe("szybki kreator świata (world-quick)", () => {
     }
   });
 });
+
+describe("persona do startu (K12)", () => {
+  it("scena startu z karty: First Message albo wariant; inny tryb / brak sceny = 400", async () => {
+    asUser(userId);
+    const { db } = await import("@/lib/db");
+    const card = await db.card.create({
+      data: {
+        ownerId: userId,
+        visibility: "PUBLIC",
+        rating: "SAFE",
+        kind: "WORLD",
+        name: "Halcyon",
+        searchName: "halcyon",
+        description: "[World Overview] Name: Halcyon",
+        firstMessage: "Mgła nad Dolnymi Dokami.",
+        alternateGreetings: JSON.stringify(["Dzwon bije trzy razy."]),
+      },
+    });
+    const { POST } = await import("@/app/api/sessions/route");
+    const start = (mode: string, startScene: number) =>
+      POST(
+        json("POST", "/api/sessions", {
+          mode,
+          params: { nsfw: "off", concept: "x" },
+          sourceCardId: card.id,
+          startScene,
+        }),
+      );
+    const res = await start("persona", 1);
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const { loadSession } = await import("@/lib/sessions/store");
+    const session = (await loadSession(id, owner))!;
+    expect(session.params.start_scene).toBe("Dzwon bije trzy razy.");
+    expect(session.messages[0]!.content).toContain("START SCENE");
+    expect(session.messages[0]!.content).toContain("Dzwon bije trzy razy.");
+    expect((await start("persona", 5)).status).toBe(400);
+    expect((await start("modify", 0)).status).toBe(400);
+  });
+});

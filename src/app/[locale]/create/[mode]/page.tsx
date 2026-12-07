@@ -110,7 +110,12 @@ async function StartFormForViewer({
   ...props
 }: Omit<
   FormProps,
-  "ratingAccess" | "sourceOptions" | "initialSource" | "providerOptions" | "lorebookOptions"
+  | "ratingAccess"
+  | "sourceOptions"
+  | "initialSource"
+  | "providerOptions"
+  | "lorebookOptions"
+  | "initialStartScene"
 > &
   Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
@@ -133,6 +138,8 @@ async function StartFormForViewer({
   // Kompresor: tylko karty Big (Small Card już jest odchudzona).
   let sourceOptions: SourceOption[] = [];
   let initialSource: SourceOption | null = null;
+  // Persona do startu (K12): `?start=0` = First Message, `?start=n` = wariant n karty z linku.
+  let initialStartScene: number | null = null;
   if (sourceCardModes.has(props.mode)) {
     const viewer = await getViewer();
     const onlyBig = props.mode === "compress";
@@ -157,6 +164,15 @@ async function StartFormForViewer({
           own: card.isAuthor && card.canEdit,
           sceneStyle: sourceSceneStyle(props.mode, sceneStyleOf(card.firstMessage)),
         };
+        const startParam = (await searchParams).start;
+        const start = Number.parseInt(
+          Array.isArray(startParam) ? startParam[0]! : (startParam ?? ""),
+          10,
+        );
+        const scenes = [card.firstMessage, ...card.alternateGreetings];
+        if (props.mode === "persona" && Number.isInteger(start) && scenes[start]?.trim()) {
+          initialStartScene = start;
+        }
       }
     }
   }
@@ -180,13 +196,14 @@ async function StartFormForViewer({
     <StartForm
       // Strona zostaje w pamięci (Activity): inna karta z linku (albo brak) = świeży formularz,
       // inaczej zostaje źródło z poprzedniej modyfikacji.
-      key={initialSource?.id ?? "none"}
+      key={`${initialSource?.id ?? "none"}-${initialStartScene ?? ""}`}
       {...props}
       ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}
       initialSource={initialSource}
       providerOptions={providerOptions}
       lorebookOptions={lorebookOptions}
+      initialStartScene={initialStartScene}
     />
   );
 }

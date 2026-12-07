@@ -45,6 +45,11 @@ const bodySchema = z.object({
     /** Kreator świata: inspired (własne nazwy) albo fan (kanon cudzego świata). */
     world_mode: z.enum(["inspired", "fan"]).optional(),
   }),
+  /**
+   * Persona do startu (K12): scena karty źródłowej, do której persona ma pasować - 0 = First
+   * Message, n = n-ty wariant startu (`alternate_greetings`). Tekst sceny bierze serwer z karty.
+   */
+  startScene: z.number().int().min(0).max(CARD_LIMITS.alternateGreetings).optional(),
   /** Kreator świata: lorebook startowy (tylko zalogowany, własny / edytowalny). */
   startLorebookId: z.string().min(1).max(64).optional(),
   /** Wariant znacznika sceny w szkicu: wartości modelu albo stałe (nie idzie do modelu). */
@@ -103,6 +108,13 @@ export async function POST(request: Request): Promise<Response> {
     // Modyfikator dostaje całą kartę (Description i First Message).
     params.card = card.description.slice(0, 30000);
     params.first_message = mode === "modify" ? card.firstMessage : undefined;
+    if (parsed.data.startScene !== undefined) {
+      if (mode !== "persona") return apiError("invalid_input", 400);
+      const scenes = [card.firstMessage, ...card.alternateGreetings];
+      const scene = scenes[parsed.data.startScene];
+      if (!scene?.trim()) return apiError("invalid_input", 400);
+      extra.start_scene = scene.slice(0, CARD_LIMITS.firstMessage);
+    }
     if (mode === "modify") {
       // Modyfikator widzi całą kartę: także tagi i prompt obrazu.
       extra.tags = card.tags.join(", ") || undefined;
