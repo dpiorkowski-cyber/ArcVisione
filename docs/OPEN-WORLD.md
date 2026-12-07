@@ -36,6 +36,21 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   nadpisywany przez model (wersja modelu -> `pending`).
 - **D2b**: jeden lorebook może być główny dla wielu kart; podpinanie także cudzych **publicznych**
   lorebooków od razu (sposób - patrz otwarte).
+- **D2b sposób**: podpięcie cudzego publicznego lorebooka = **kopia z atrybucją**
+  (`sourceLorebookId`, wpisy z `sourceEntryId`), od razu z przyciskiem „Pobierz zmiany ze źródła”:
+  nowe wpisy źródła dochodzą, zmienione nadpisują wpisy nieedytowane lokalnie, a przy edytowanych
+  (`editedByUser`) wersja źródła trafia do `pending`; wpis usunięty w źródle - oznaczony, nie
+  kasowany. Źródło z kategorią ponad kategorię kart = 403 `rating_not_allowed` (bez cichego
+  obniżenia); źródło prywatne / usunięte = przycisk nieaktywny z informacją.
+- **D2g pola ST spoza specu**: przechowywane w `LorebookEntry.stExtra` (JSON String, bez edycji w
+  UI) i oddawane przy eksporcie (plik World Info ST i `extensions` wpisu w `character_book`).
+- **D3 instrukcje narratora (wariant A)**: Description = świat prozą, bez reguł.
+  `system_prompt` = `{{original}}` + 5-8 zdań roli narratora (twierdząco: konsekwencje, cele NPC,
+  najwyżej jeden nowy wątek na scenę, wypowiedź NPC zaczyna się od imienia).
+  `post_history_instructions` = `{{original}}` + 1-2 zdania (działania / słowa / myśli `{{user}}`
+  tylko od `{{user}}`; odpowiedź kończy się, gdy `{{user}}` może zareagować). Nazwa karty = nazwa
+  świata; `{{char}}` nigdy jako osoba. Wyjątek od reguły „karta bez instrukcji” tylko dla `kind =
+  WORLD`. Help: ustawienia „Prefer Char. Prompt / Instructions” w ST.
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -64,9 +79,6 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   generatory mają dawać klucze konkretne (nazwy własne, rzadkie słowa).
 
 ## Decyzje otwarte
-- D2b: podpięcie cudzego publicznego lorebooka - referencja czy kopia (fork z atrybucją)?
-- D2 (dodatkowe): przechowywanie pól ST spoza specu (round-trip przy imporcie / eksporcie)?
-- D3: gdzie instrukcje narratora (`system_prompt` / `post_history_instructions` z `{{original}}`).
 - D4: role startowe gracza jako `alternate_greetings`.
 - D5: szkic kreatora rozszerzony o wpisy lorebooka.
 - D8: budżety tokenów (Description, liczba i długość wpisów, `constant`).
