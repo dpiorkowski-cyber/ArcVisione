@@ -10,6 +10,7 @@
     "register": "Załóż konto",
     "logout": "Wyloguj",
     "myCards": "Moje karty",
+    "myPersonas": "Moje persony",
     "admin": "Admin"
   },
   "LocaleSwitcher": {
@@ -280,6 +281,28 @@
     "modelMissing": "Skonfigurowany model nie jest dostępny na serwerze",
     "checking": "Sprawdzanie…",
     "mock": "mock"
+  },
+  "Persona": {
+    "title": "Persona użytkownika",
+    "titleProposal": "Propozycja persony użytkownika",
+    "name": "Imię persony",
+    "description": "Opis persony",
+    "hint": "Postać, którą grasz w SillyTavern (Persona Management: imię i opis). Nie jest częścią karty i nie trafia do eksportu.",
+    "emptyCreator": "Persona pojawi się tutaj, gdy model ją napisze. Możesz też wpisać ją sam.",
+    "emptyCard": "Model proponuje personę na końcu kreatora.",
+    "pending": "Model zaproponował nową wersję ({name}).",
+    "acceptPending": "Użyj wersji modelu",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano",
+    "save": "Zapisz w Moich personach",
+    "saving": "Zapisywanie…",
+    "saved": "Zapisano.",
+    "myPersonas": "Moje persony",
+    "guestHint": "Zaloguj się, żeby zapisywać persony w „Moich personach”.",
+    "errors": {
+      "generic": "Nie udało się zapisać persony. Spróbuj ponownie.",
+      "limit": "Osiągnięto limit person. Usuń stare w „Moich personach”."
+    }
   },
   "Card": {
     "title": "Karta",
@@ -685,6 +708,21 @@
     "openLogin": "Zaloguj się",
     "keepProgress": "Otworzy się w nowej karcie przeglądarki. Po zmianie wróć tutaj - wpisane dane zostaną, a uprawnienia odświeżą się same.",
     "mislabelWarning": "Uwaga: karta z treściami NSFW zapisana jako +18 albo Safe może zostać usunięta, a konto otrzymać ostrzeżenie lub blokadę."
+  },
+  "MyPersonas": {
+    "title": "Moje persony",
+    "subtitle": "Persony, którymi grasz w SillyTavern. Skopiuj i wklej w Persona Management (imię i opis).",
+    "create": "Nowa persona",
+    "empty": "Nie masz jeszcze person. Utwórz personę w kreatorze persony albo zapisz propozycję przy karcie.",
+    "loginRequired": "Persony są dostępne po zalogowaniu.",
+    "loginLink": "Zaloguj się",
+    "forCard": "Do karty: {name}",
+    "edit": "Edytuj",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "confirmDelete": "Usunąć tę personę?",
+    "error": "Coś poszło nie tak. Spróbuj ponownie."
   },
   "MyCards": {
     "title": "Moje karty",

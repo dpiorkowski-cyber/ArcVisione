@@ -9,7 +9,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollTopButton } from "@/components/layout/scroll-top-button";
+import { PersonaEditor } from "@/components/personas/persona-editor";
 import { Link } from "@/i18n/navigation";
+import { hasPersona } from "@/lib/cards/schema";
 import type { SessionView } from "@/lib/sessions/types";
 import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
@@ -38,6 +40,9 @@ export function CreatorScreen({
 }) {
   const t = useTranslations("Session");
   const ta = useTranslations("Actions");
+  const tp = useTranslations("Persona");
+  const tc = useTranslations("Card");
+  const personaMode = session.mode === "persona";
   const {
     messages,
     context,
@@ -187,15 +192,18 @@ export function CreatorScreen({
         </div>
       </div>
 
-      <SaveCardControls
-        sessionId={session.id}
-        draft={card.draft}
-        ownerKind={session.ownerKind}
-        rating={ratings.rating}
-        requestedRating={ratings.requestedRating}
-        maxRating={ratings.maxRating}
-        onSessionRating={setRatings}
-      />
+      {/* Kreator persony nie tworzy karty: persona zapisuje się w „Moich personach”. */}
+      {!personaMode && (
+        <SaveCardControls
+          sessionId={session.id}
+          draft={card.draft}
+          ownerKind={session.ownerKind}
+          rating={ratings.rating}
+          requestedRating={ratings.requestedRating}
+          maxRating={ratings.maxRating}
+          onSessionRating={setRatings}
+        />
+      )}
 
       <div role="tablist" className="flex gap-1 lg:hidden">
         {(["chat", "card"] as const).map((id) => (
@@ -207,7 +215,7 @@ export function CreatorScreen({
             variant={tab === id ? "secondary" : "ghost"}
             onClick={() => setTab(id)}
           >
-            {t(`tabs.${id}`)}
+            {id === "card" && personaMode ? tp("title") : t(`tabs.${id}`)}
           </Button>
         ))}
       </div>
@@ -363,25 +371,59 @@ export function CreatorScreen({
             tab === "card" ? "block" : "hidden",
           )}
         >
-          <CardPanel
-            sessionId={session.id}
-            draft={card.draft}
-            saveState={card.saveState}
-            onEdit={card.edit}
-            onAccept={card.accept}
-            onResolveSection={card.resolveSection}
-            onImage={card.setImageKey}
-            onSceneVariant={card.sceneVariant}
-            commands={session.activities}
-            expectedSections={session.descriptionSections.filter(
-              (s) => !s.intimacyOnly || ratings.rating !== "SAFE",
-            )}
-            commandsDisabled={busy || awaitingReply}
-            onCommand={(command) => {
-              setTab("chat");
-              void submit(command);
-            }}
-          />
+          {personaMode ? (
+            <PersonaEditor
+              persona={card.draft.userPersona}
+              pending={card.draft.pendingPersona}
+              onChange={card.persona}
+              onAccept={card.acceptPersona}
+              signedIn={session.ownerKind === "user"}
+              cardId={card.draft.sourceCardId}
+              title={<h2 className="font-heading text-lg font-semibold">{tp("title")}</h2>}
+              emptyHint={tp("emptyCreator")}
+              saveState={
+                <span className="text-xs text-muted-foreground" role="status">
+                  {tc(`save.${card.saveState}`)}
+                </span>
+              }
+            />
+          ) : (
+            <>
+              <CardPanel
+                sessionId={session.id}
+                draft={card.draft}
+                saveState={card.saveState}
+                onEdit={card.edit}
+                onAccept={card.accept}
+                onResolveSection={card.resolveSection}
+                onImage={card.setImageKey}
+                onSceneVariant={card.sceneVariant}
+                commands={session.activities}
+                expectedSections={session.descriptionSections.filter(
+                  (s) => !s.intimacyOnly || ratings.rating !== "SAFE",
+                )}
+                commandsDisabled={busy || awaitingReply}
+                onCommand={(command) => {
+                  setTab("chat");
+                  void submit(command);
+                }}
+              />
+              {/* Propozycja persony z końca kreatora (nie trafia do eksportu karty). */}
+              {(hasPersona(card.draft.userPersona) || card.draft.pendingPersona) && (
+                <div className="mt-6 border-t pt-4">
+                  <PersonaEditor
+                    persona={card.draft.userPersona}
+                    pending={card.draft.pendingPersona}
+                    onChange={card.persona}
+                    onAccept={card.acceptPersona}
+                    signedIn={session.ownerKind === "user"}
+                    title={<h3 className="font-heading font-semibold">{tp("titleProposal")}</h3>}
+                    emptyHint={tp("emptyCard")}
+                  />
+                </div>
+              )}
+            </>
+          )}
           <ScrollTopButton className="mt-2" onScrollTop={stopFollowing} />
         </aside>
       </div>

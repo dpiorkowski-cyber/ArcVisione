@@ -10,6 +10,7 @@
     "register": "Sign up",
     "logout": "Log out",
     "myCards": "My cards",
+    "myPersonas": "My personas",
     "admin": "Admin"
   },
   "LocaleSwitcher": {
@@ -280,6 +281,28 @@
     "modelMissing": "The configured model is not available on the server",
     "checking": "Checking…",
     "mock": "mock"
+  },
+  "Persona": {
+    "title": "User persona",
+    "titleProposal": "User persona proposal",
+    "name": "Persona name",
+    "description": "Persona description",
+    "hint": "The character you play in SillyTavern (Persona Management: name and description). Not part of the card and not exported with it.",
+    "emptyCreator": "The persona appears here when the model writes it. You can also fill it in yourself.",
+    "emptyCard": "The model proposes a persona at the end of the creator.",
+    "pending": "The model proposed a new version ({name}).",
+    "acceptPending": "Use the model's version",
+    "copy": "Copy",
+    "copied": "Copied",
+    "save": "Save to My personas",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "myPersonas": "My personas",
+    "guestHint": "Log in to save personas in \"My personas\".",
+    "errors": {
+      "generic": "Could not save the persona. Try again.",
+      "limit": "Persona limit reached. Delete old personas in \"My personas\"."
+    }
   },
   "Card": {
     "title": "Card",
@@ -685,6 +708,21 @@
     "openLogin": "Sign in",
     "keepProgress": "Opens in a new browser tab. Come back here afterwards - your input stays and permissions refresh automatically.",
     "mislabelWarning": "Warning: a card with NSFW content saved as +18 or Safe may be removed, and the account may get a warning or a ban."
+  },
+  "MyPersonas": {
+    "title": "My personas",
+    "subtitle": "Personas you play in SillyTavern. Copy one and paste it into Persona Management (name and description).",
+    "create": "New persona",
+    "empty": "No personas yet. Create one in the Persona Creator or save a proposal from a card.",
+    "loginRequired": "Personas are available after logging in.",
+    "loginLink": "Log in",
+    "forCard": "For the card: {name}",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete this persona?",
+    "error": "Something went wrong. Try again."
   },
   "MyCards": {
     "title": "My cards",
