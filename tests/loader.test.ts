@@ -6,7 +6,8 @@ describe("loader recipe", () => {
   it.each(recipeKeySchema.options)("wczytuje i waliduje recipe %s", (key) => {
     const recipe = getRecipe(key);
     expect(recipe.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(recipe.parameters.some((p) => p.requirement === "user_prompt")).toBe(true);
+    // Persona: koncept opcjonalny (bez niego model zaczyna od pytań).
+    expect(recipe.parameters.some((p) => p.requirement === "user_prompt")).toBe(key !== "persona");
     expect(recipe.activities.length).toBeGreaterThan(0);
   });
 

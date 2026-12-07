@@ -75,7 +75,7 @@ interface Props {
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
   /** Klucz tekstów pola w słowniku (kompresor: `compressCard`, modyfikator: `modifyCard`). */
-  promptTextKey: "concept" | "card" | "compressCard" | "modifyCard";
+  promptTextKey: "concept" | "card" | "compressCard" | "modifyCard" | "personaConcept";
   /** Przełączniki on/off z recipe (domyślnie off). */
   toggles?: readonly "interview"[];
   hasNsfw: boolean;
@@ -167,6 +167,7 @@ export function StartForm({
   // Modyfikator z wklejoną kartą: First Message osobno, idzie do modelu razem z Description.
   const compress = mode === "compress";
   const modify = mode === "modify";
+  const persona = mode === "persona";
   const [firstMessage, setFirstMessage] = useState("");
   // Modyfikator: co zmienić - model od razu proponuje zmiany zamiast najpierw pytać.
   const [request, setRequest] = useState("");
@@ -176,7 +177,8 @@ export function StartForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if ((!source && !prompt.trim()) || pending) return;
+    // Persona: koncept i karta opcjonalne (bez nich model zaczyna od pytań).
+    if ((!source && !prompt.trim() && !persona) || pending) return;
     setPending(true);
     setError(null);
     try {
@@ -188,7 +190,13 @@ export function StartForm({
           ...(source ? { sourceCardId: source.id } : {}),
           ...(compress && !source && firstMessage.trim() ? { firstMessage } : {}),
           params: {
-            ...(source ? {} : { [promptKey]: prompt }),
+            ...(persona
+              ? prompt.trim()
+                ? { concept: prompt }
+                : {}
+              : source
+                ? {}
+                : { [promptKey]: prompt }),
             ...(modify && !source && firstMessage.trim() ? { first_message: firstMessage } : {}),
             ...(modify && request.trim() ? { request } : {}),
             chat_language: chatLanguage,
@@ -276,7 +284,7 @@ export function StartForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      {isCardPrompt && (
+      {(isCardPrompt || persona) && (
         <div className="flex flex-col gap-3 rounded-xl border p-3">
           <span className="text-sm font-medium">{t("source.title")}</span>
           {/* Karta innego użytkownika (z galerii): osobno, nigdy na liście „Moje karty”. */}
@@ -310,7 +318,7 @@ export function StartForm({
               </select>
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
+          <div className={persona ? "hidden" : "flex flex-col gap-1.5"}>
             <Label htmlFor={`${ids}-import`}>{t("source.import")}</Label>
             <input
               id={`${ids}-import`}
@@ -329,12 +337,12 @@ export function StartForm({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {t(modify ? "source.hintModify" : "source.hint")}
+            {t(modify ? "source.hintModify" : persona ? "source.hintPersona" : "source.hint")}
           </p>
         </div>
       )}
 
-      <div className={source ? "hidden" : "flex flex-col gap-2"}>
+      <div className={source && !persona ? "hidden" : "flex flex-col gap-2"}>
         <Label htmlFor={`${ids}-prompt`}>{t(`${promptTextKey}.label`)}</Label>
         <Textarea
           id={`${ids}-prompt`}
@@ -343,7 +351,7 @@ export function StartForm({
           placeholder={t(`${promptTextKey}.placeholder`)}
           rows={promptKey === "card" ? 14 : 6}
           maxLength={promptKey === "card" ? 30000 : 6000}
-          required={!source}
+          required={!source && !persona}
         />
         <p className="text-xs text-muted-foreground">{t(`${promptTextKey}.hint`)}</p>
       </div>
@@ -553,7 +561,7 @@ export function StartForm({
 
       <Button
         type="submit"
-        disabled={pending || importing || !allowed || (!source && !prompt.trim())}
+        disabled={pending || importing || !allowed || (!source && !prompt.trim() && !persona)}
         className="self-start"
       >
         {pending ? t("submitting") : t("submit")}

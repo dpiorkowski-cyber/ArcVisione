@@ -61,6 +61,10 @@
     "modify": {
       "title": "Zmodyfikuj kartę z AI",
       "description": "Wczytaj istniejącą kartę i powiedz, co zmienić. Model przeanalizuje kartę, zaproponuje zmiany i wprowadzi je dopiero po Twojej zgodzie."
+    },
+    "persona": {
+      "title": "Persona Creator",
+      "description": "Twoja postać do roleplayu (persona w SillyTavern): imię i opis. Opcjonalnie dopasowana do wybranej karty postaci. Zapis w „Moich personach”."
     }
   },
   "StartForm": {
@@ -111,7 +115,13 @@
       "import": "Import pliku PNG / JSON (SillyTavern)",
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
       "imageImported": "Obraz z wczytanego pliku PNG zostanie dodany do karty.",
-      "hintModify": "Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa."
+      "hintModify": "Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa.",
+      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia."
+    },
+    "personaConcept": {
+      "label": "Pomysł na personę (opcjonalnie)",
+      "placeholder": "np. zmęczona ratowniczka z nocnej zmiany, która przypadkiem spotyka postać. Puste pole = model zapyta.",
+      "hint": "Persona to Ty (użytkownik) w roleplayu. Zapisuje się w „Moich personach”, nie w karcie."
     },
     "compressCard": {
       "label": "Description karty do odchudzenia",

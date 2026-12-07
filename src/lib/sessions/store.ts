@@ -50,6 +50,7 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   "first-message": "first-message",
   compressor: "compress",
   modifier: "modify",
+  persona: "persona",
 };
 
 export interface LoadedSession {

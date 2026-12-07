@@ -61,6 +61,10 @@
     "modify": {
       "title": "Modify a card with AI",
       "description": "Load an existing card and say what to change. The model analyses the card, proposes changes and applies them only after you agree."
+    },
+    "persona": {
+      "title": "Persona Creator",
+      "description": "Your own roleplay character (a SillyTavern persona): name and description. Optionally fitted to a chosen character card. Saved in \"My personas\"."
     }
   },
   "StartForm": {
@@ -111,7 +115,13 @@
       "import": "Import a PNG / JSON file (SillyTavern)",
       "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
       "imageImported": "The image from the loaded PNG file will be added to the card.",
-      "hintModify": "Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one."
+      "hintModify": "Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one.",
+      "hintPersona": "Optional: the model fits the persona to the character of the selected card. The card itself does not change."
+    },
+    "personaConcept": {
+      "label": "Persona idea (optional)",
+      "placeholder": "e.g. a tired night-shift paramedic who meets the character by chance. Leave empty and the model will ask.",
+      "hint": "A persona is you (the user) in the roleplay. It is saved in \"My personas\", not in a card."
     },
     "compressCard": {
       "label": "Card Description to slim down",

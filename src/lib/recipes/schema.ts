@@ -29,6 +29,7 @@ export const creatorModes = [
   "first-message",
   "compress",
   "modify",
+  "persona",
 ] as const;
 export const creatorModeSchema = z.enum(creatorModes);
 export type CreatorMode = z.infer<typeof creatorModeSchema>;
@@ -40,6 +41,7 @@ export const recipeKeySchema = z.enum([
   "first-message",
   "compressor",
   "modifier",
+  "persona",
 ]);
 export type RecipeKey = z.infer<typeof recipeKeySchema>;
 
@@ -50,6 +52,7 @@ export const modeToRecipeKey: Record<CreatorMode, RecipeKey> = {
   "first-message": "first-message",
   compress: "compressor",
   modify: "modifier",
+  persona: "persona",
 };
 
 export const recipeFiles: Record<RecipeKey, string> = {
@@ -59,6 +62,7 @@ export const recipeFiles: Record<RecipeKey, string> = {
   "first-message": "sillytavern-first-message-builder.yaml",
   compressor: "sillytavern-character-card-compressor.yaml",
   modifier: "sillytavern-character-card-modifier.yaml",
+  persona: "sillytavern-persona-builder.yaml",
 };
 
 /** Klucze tekstów trybu w słowniku `Modes` (wspólne dla /create i /create/[mode]). */
@@ -69,12 +73,14 @@ export const modeMessageKeys = {
   "first-message": "firstMessage",
   compress: "compress",
   modify: "modify",
+  persona: "persona",
 } as const satisfies Record<CreatorMode, string>;
 
 /** Grupy trybów na stronie Pracowni (`/create`). Ręczny kreator / import jest w grupie `new`. */
 export const modeGroups = {
   new: ["full", "quick", "small"],
   existing: ["modify", "first-message", "compress"],
+  persona: ["persona"],
 } as const satisfies Record<string, readonly CreatorMode[]>;
 
 /** Tryby pracujące na istniejącej karcie (wklejonej albo wybranej z Moich kart / galerii). */
@@ -82,6 +88,8 @@ export const sourceCardModes: ReadonlySet<CreatorMode> = new Set([
   "first-message",
   "compress",
   "modify",
+  // Persona: karta opcjonalna (persona dopasowana do postaci), koncept wysyłany razem z nią.
+  "persona",
 ]);
 
 /**
@@ -91,5 +99,6 @@ export const sourceCardModes: ReadonlySet<CreatorMode> = new Set([
  */
 export function recipeCardSize(key: RecipeKey): "BIG" | "SMALL" | null {
   if (key === "minimal" || key === "compressor") return "SMALL";
-  return key === "first-message" || key === "modifier" ? null : "BIG";
+  // Persona Creator nie tworzy karty (zapis w „Moich personach”).
+  return key === "first-message" || key === "modifier" || key === "persona" ? null : "BIG";
 }

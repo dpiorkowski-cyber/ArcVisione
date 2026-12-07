@@ -49,6 +49,8 @@ export async function POST(
   const result = await sessionFromRequest(request, id);
   if ("error" in result) return result.error;
   const { session, owner } = result;
+  // Kreator persony nie tworzy kart (persona zapisuje się w „Moich personach”).
+  if (session.recipeKey === "persona") return apiError("invalid_input", 400);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
