@@ -16,8 +16,12 @@ import {
   type UserPersona,
 } from "./schema";
 import { splitTagInput } from "./tags";
+import type { EntryCategory } from "@/lib/lorebooks/schema";
 import {
+  entryCategoryOf,
+  entryHeaderOnly,
   parseEntryBlock,
+  splitEntryBlock,
   withOriginal,
   worldBlockLabel,
   type ParsedEntry,
@@ -874,7 +878,18 @@ export function parseAssistantMessage(
     if (persona) result.userPersona = persona;
     if (!personaBlock.closed) warnings.add("truncated");
   }
-  if (options.world) extractWorldBlocks(blocks, previous, result, warnings);
+  if (options.world) {
+    extractWorldBlocks(
+      blocks,
+      previous,
+      result,
+      warnings,
+      worldStageCategory(extractPhaseStatus(content)),
+    );
+    // Model naśladuje notki z historii („[Block: applied to the card …]”) zamiast pisać bloki
+    // (test autora 2026-12-07: narrator, tagi, prompt obrazu i persona nie powstały).
+    if (FAKE_APPLIED_NOTE.test(outside.join("\n"))) warnings.add("blocks_omitted");
+  }
   const hasWorld = Boolean(
     result.lorebookEntries?.length ||
     result.systemPrompt ||
@@ -922,7 +937,11 @@ export function parseAssistantMessage(
   if (blocks.length === 0 && !hadEdits) {
     if (labeledTags) result.tags = labeledTags;
     if (result.userPersona || hasWorld) return finish(result, warnings);
-    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
+    result.warnings = warnings.has("edit_not_found")
+      ? ["edit_not_found"]
+      : warnings.has("blocks_omitted")
+        ? ["blocks_omitted"]
+        : ["no_blocks"];
     return result;
   }
   if (blocks.length === 0) {
@@ -1007,6 +1026,26 @@ export function parseAssistantMessage(
   return finish(result, warnings);
 }
 
+/** Notka z historii dla modelu (`compactReply`), przepisana przez model do odpowiedzi. */
+const FAKE_APPLIED_NOTE = /\[[^\]\n]{0,80}applied to the card[^\]\n]{0,80}\]/i;
+
+/**
+ * Etap wpisów z linii Status: ostatni etap lorebooka oznaczony OK albo draft (etapy idą po
+ * kolei). Kategoria dla wpisów bez linii `Type:`.
+ */
+function worldStageCategory(status: PhaseStatus | undefined): EntryCategory | undefined {
+  const stages = (status?.items ?? []).filter(
+    (item) => item.state === "ok" || item.state === "draft",
+  );
+  for (const item of [...stages].reverse()) {
+    // „Questions” zaczyna się jak „quest” (plotki), a to etap pytań.
+    if (/^(?:questions?|pytani)/i.test(item.label)) continue;
+    const category = entryCategoryOf(item.label);
+    if (category !== "other") return category;
+  }
+  return undefined;
+}
+
 /** Etykieta świata nad blokiem albo w jego pierwszej linii (wtedy wycięta z treści). */
 function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string } | null {
   const byLabel = worldBlockLabel(block.label);
@@ -1034,6 +1073,7 @@ function extractWorldBlocks(
   previous: string | undefined,
   result: ParsedCard,
   warnings: Set<ParseWarning>,
+  fallbackCategory: EntryCategory | undefined,
 ): void {
   const found: { label: WorldBlockLabel; content: string; closed: boolean }[] = [];
   const cutBlock = previous ? extractBlocks(previous).blocks.at(-1) : undefined;
@@ -1051,6 +1091,25 @@ function extractWorldBlocks(
   for (let i = 0; i < blocks.length; i++) {
     const world = worldLabelOf(blocks[i]!);
     if (!world) continue;
+    // Nagłówek wpisu (Keys / Type) w jednym bloku, treść w następnym bloku bez etykiety (test
+    // autora 2026-12-07 na Lemonade, frakcje świata „Aetheron”).
+    const next = blocks[i + 1];
+    if (
+      world.label.kind === "entry" &&
+      entryHeaderOnly(world.content) &&
+      next &&
+      !next.labeled &&
+      !worldLabelOf(next)
+    ) {
+      found.push({
+        label: world.label,
+        content: `${world.content.trim()}\n\n${next.content.trim()}`,
+        closed: next.closed,
+      });
+      blocks.splice(i, 2);
+      i--;
+      continue;
+    }
     found.push({ ...world, closed: blocks[i]!.closed });
     blocks.splice(i, 1);
     i--;
@@ -1061,8 +1120,10 @@ function extractWorldBlocks(
     if (!text) continue;
     switch (item.label.kind) {
       case "entry": {
-        const entry = parseEntryBlock(item.label.title, text);
-        if (entry) (result.lorebookEntries ??= []).push(entry);
+        for (const part of splitEntryBlock(item.label.title, text)) {
+          const entry = parseEntryBlock(part.title, part.content, fallbackCategory);
+          if (entry) (result.lorebookEntries ??= []).push(entry);
+        }
         break;
       }
       case "systemPrompt":

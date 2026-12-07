@@ -91,11 +91,47 @@ export function parseEntryKeys(text: string): string[] {
   return keys.slice(0, LOREBOOK_LIMITS.keys);
 }
 
+/** Blok z samym nagłówkiem wpisu (`Type:` / `Keys:` …), bez treści - treść w następnym bloku. */
+export function entryHeaderOnly(content: string): boolean {
+  const lines = content.split("\n").filter((l) => l.trim());
+  return lines.length > 0 && lines.every((l) => HEADER.test(plain(l)));
+}
+
+/**
+ * Kilka wpisów w jednym bloku („Lorebook entry: X” w środku bloku, test autora 2026-12-07 na
+ * Lemonade: 7 miejsc w jednym bloku). Zwraca wpisy po kolei: pierwszy z tytułem z etykiety.
+ */
+export function splitEntryBlock(
+  title: string,
+  content: string,
+): { title: string; content: string }[] {
+  const parts: { title: string; content: string }[] = [];
+  let current = { title, lines: [] as string[] };
+  for (const line of content.split("\n")) {
+    const label = line.trim() ? worldBlockLabel(line) : null;
+    if (label?.kind === "entry") {
+      if (current.title || current.lines.some((l) => l.trim())) {
+        parts.push({ title: current.title, content: current.lines.join("\n").trim() });
+      }
+      current = { title: label.title, lines: [] };
+      continue;
+    }
+    current.lines.push(line);
+  }
+  parts.push({ title: current.title, content: current.lines.join("\n").trim() });
+  return parts;
+}
+
 /**
  * Treść bloku wpisu: linie nagłówka (`Type:`, `Keys:`, `Uncertain:`, `Always:`) i treść.
- * Bez nazwy (ani w etykiecie, ani w bloku) i bez treści = null.
+ * Bez nazwy (ani w etykiecie, ani w bloku) i bez treści = null. Bez linii `Type:` kategoria
+ * z `fallback` (etap kreatora z linii Status), inaczej „other”.
  */
-export function parseEntryBlock(title: string, content: string): ParsedEntry | null {
+export function parseEntryBlock(
+  title: string,
+  content: string,
+  fallback?: EntryCategory,
+): ParsedEntry | null {
   const lines = content.split("\n");
   let name = title;
   let category: EntryCategory | null = null;
@@ -124,7 +160,7 @@ export function parseEntryBlock(title: string, content: string): ParsedEntry | n
       .slice(0, 60)
       .trim();
   if (!name || !text) return null;
-  const cat = category ?? "other";
+  const cat = category ?? fallback ?? "other";
   return {
     uncertain,
     fields: {

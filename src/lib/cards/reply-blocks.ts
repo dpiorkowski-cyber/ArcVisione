@@ -77,7 +77,8 @@ export function compactReply(content: string): string {
     .map((p) =>
       p.kind === "text"
         ? p.text
-        : `[${p.label || "Block"}: applied to the card - see the current card]`,
+        : // Model kopiował tę notkę do odpowiedzi zamiast bloków (test autora 2026-12-07).
+          `[${p.label || "Block"}: applied to the card - see the current card. App note in the history only: never write it yourself, always write full blocks]`,
     )
     .join("\n\n");
 }

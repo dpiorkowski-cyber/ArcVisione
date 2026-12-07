@@ -25,6 +25,19 @@ import {
 
 export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAssistantMessage>) {
   const next: CardDraft = { ...draft, pending: { ...draft.pending } };
+  // Kreator świata: cały etap startu bez bloku „First Message” (same „Alternate Greeting”, test
+  // autora 2026-12-07) - karta bez First Message dostaje pierwszy wariant, reszta zostaje
+  // wariantami. Karta ST bez First Message nie ma czym zacząć rozmowy.
+  if (
+    parsed.firstMessage === undefined &&
+    parsed.greetingsReplaceAll &&
+    (parsed.alternateGreetings?.length ?? 0) > 1 &&
+    !draft.firstMessage.trim() &&
+    !draft.edited.firstMessage
+  ) {
+    const [first, ...rest] = parsed.alternateGreetings!;
+    parsed = { ...parsed, firstMessage: first, alternateGreetings: rest };
+  }
   // Kreator świata: jeden wariant startu bez pełnego etapu = poprawka tego, który jest najbardziej
   // podobny (albo nowy wariant), a nie zastąpienie całej listy.
   if (parsed.alternateGreetings && !parsed.greetingsReplaceAll) {
@@ -108,7 +121,8 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
     next.warnings = parsed.warnings;
   } else if (
     parsed.warnings.includes("partial_description") ||
-    parsed.warnings.includes("edit_not_found")
+    parsed.warnings.includes("edit_not_found") ||
+    parsed.warnings.includes("blocks_omitted")
   ) {
     next.warnings = parsed.warnings;
   }

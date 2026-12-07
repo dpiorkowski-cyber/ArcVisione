@@ -391,7 +391,8 @@
       "continuation_merged": "Description sklejony z dwóch odpowiedzi (po „continue”). Sprawdź miejsce łączenia i powtórzone sekcje.",
       "partial_description": "Model dokończył tylko część Description. Uzupełnij pole ręcznie przyciskiem „→ Description” przy odpowiedziach.",
       "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'.",
-      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz."
+      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz.",
+      "blocks_omitted": "Model zamiast bloków napisał notki w rodzaju „[Block: applied to the card]” – z tych miejsc nic nie trafiło do karty. Poproś o brakujące bloki jeszcze raz (np. „napisz blok System Prompt”)."
     },
     "issues": {
       "name_missing": "Brak imienia postaci.",

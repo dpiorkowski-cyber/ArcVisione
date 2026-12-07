@@ -88,6 +88,7 @@ export const parseWarningSchema = z.enum([
   "partial_description",
   "macros_fixed",
   "edit_not_found",
+  "blocks_omitted",
 ]);
 export type ParseWarning = z.infer<typeof parseWarningSchema>;
 
