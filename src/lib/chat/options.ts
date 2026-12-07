@@ -1,4 +1,4 @@
-import { inlineText, type MdBlock } from "./markdown";
+import { inlineText, type MdBlock, type MdLine } from "./markdown";
 
 // Klikane opcje w odpowiedzi modelu (prośba autora 2026-11-22): pytanie z opcjami A) B) C) D)
 // rozpoznane w blokach `parseMarkdown`, złożenie odpowiedzi w formacie, którego użytkownicy już
@@ -31,28 +31,50 @@ const QUESTION_NUMBER = /^\s*(?:question|pytanie)?\s*(\d{1,2})\s*[.):—–-]/i;
 /** Pogrubiony tytuł propozycji „**3. The Charming Rebel**” (nie pytanie: bez „?”). */
 const PROPOSAL_TITLE = /^(\d)\.\s+(.+)$/;
 
+/** Numer pytania z linii tytułu: znacznik listy „2.” albo tekst („**2. Residence**”, „Question 2”). */
+function questionNumber(line: MdLine): string | undefined {
+  const marker = line.marker ? /^(\d{1,2})[).]$/.exec(line.marker)?.[1] : undefined;
+  return marker ?? QUESTION_NUMBER.exec(inlineText(line.inline))?.[1];
+}
+
 export function findQuestions(blocks: readonly MdBlock[]): ChoiceQuestion[] {
   const questions: ChoiceQuestion[] = [];
   blocks.forEach((block, index) => {
     if (block.type !== "lines") return;
-    const first = block.lines[0];
-    if (!first || first.marker !== null) return;
-    const at: ChoiceQuestion["at"] = [];
-    const options: ChoiceOption[] = [];
+    // Blok może mieć kilka pytań (lista „1. **Tytuł:** …?” z opcjami A) B) C) pod spodem, test
+    // autora 2026-12-07): linia, która nie jest opcją, po opcjach zaczyna następne pytanie.
+    // Pierwsza linia pytania (tytuł) daje numer; opcje przed jakimkolwiek tytułem są pomijane.
+    let title: MdLine | undefined;
+    let at: ChoiceQuestion["at"] = [];
+    let options: ChoiceOption[] = [];
+    const close = () => {
+      if (title && options.length >= 2) {
+        const numbered = questionNumber(title);
+        questions.push({
+          number: numbered ? Number(numbered) : questions.length + 1,
+          numbered: false,
+          at,
+          options,
+        });
+      }
+      at = [];
+      options = [];
+    };
     block.lines.forEach((line, i) => {
       const letter = line.marker ? LETTER.exec(line.marker)?.[1] : undefined;
-      if (!letter) return;
+      if (!letter) {
+        // Wstęp nad listą („Oto moje pytania:”) ustępuje linii z numerem pytania.
+        if (options.length > 0 || !title || questionNumber(line)) {
+          close();
+          title = line;
+        }
+        return;
+      }
+      if (!title) return;
       at.push({ block: index, line: i });
       options.push({ letter, ownIdea: OWN_IDEA.test(inlineText(line.inline)) });
     });
-    if (options.length < 2) return;
-    const numbered = QUESTION_NUMBER.exec(inlineText(first.inline))?.[1];
-    questions.push({
-      number: numbered ? Number(numbered) : questions.length + 1,
-      numbered: false,
-      at,
-      options,
-    });
+    close();
   });
   if (questions.length === 0) return findProposals(blocks);
   // Numery z tekstu muszą być jednoznaczne; inaczej kolejne (1, 2, 3).

@@ -151,6 +151,9 @@ async function getBook(who: Who, id: string) {
 }
 
 beforeAll(async () => {
+  // Jawnie mock (przed pierwszym env()): przy działającym Lemonade test tokenów pytał prawdziwy
+  // tokenizer (exact: true).
+  vi.stubEnv("LOCAL_LLM_MODE", "mock");
   ({ db } = await import("@/lib/db"));
   await signUpAndIn("root", false); // pierwsze konto = ADMIN
   cookies.author = await signUpAndIn("author", false);

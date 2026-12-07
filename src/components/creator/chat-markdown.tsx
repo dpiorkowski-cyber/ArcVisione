@@ -167,13 +167,13 @@ export function ChatMarkdown({
               </pre>
             );
           case "lines": {
-            const question = choices?.questions.find((q) => q.at.some((p) => p.block === i));
             return (
               <div key={i} className="flex flex-col gap-0.5">
                 {block.lines.map((line, j) => {
-                  const at = question
-                    ? question.at.findIndex((p) => p.block === i && p.line === j)
-                    : -1;
+                  // Blok może mieć kilka pytań: pytanie szukane po bloku i linii opcji.
+                  const own = (p: { block: number; line: number }) => p.block === i && p.line === j;
+                  const question = choices?.questions.find((q) => q.at.some(own));
+                  const at = question ? question.at.findIndex(own) : -1;
                   return question && choices && at >= 0 ? (
                     <OptionLine
                       key={j}
