@@ -45,7 +45,7 @@ export async function listSettings(): Promise<SettingView[]> {
   const base = baseEnv();
   return runtimeSettingKeys.map((key) => ({
     key,
-    envValue: String(base[key]),
+    envValue: String(base[key] ?? ""),
     value: rows.find((r) => r.key === key)?.value ?? null,
   }));
 }

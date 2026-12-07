@@ -69,7 +69,14 @@ export function ModelSettingsForm() {
     <form onSubmit={save} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         {settings.map((s) => (
-          <div key={s.key} className="flex flex-col gap-1.5">
+          <div
+            key={s.key}
+            className={
+              s.key === "LOCAL_LLM_LLAMACPP_ARGS"
+                ? "flex flex-col gap-1.5 sm:col-span-2"
+                : "flex flex-col gap-1.5"
+            }
+          >
             <Label htmlFor={`${ids}-${s.key}`}>{t(`fields.${s.key}`)}</Label>
             {s.key === "LOCAL_LLM_THINKING" ? (
               <select
@@ -96,6 +103,7 @@ export function ModelSettingsForm() {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">{t("hint")}</p>
+      <p className="text-xs text-muted-foreground">{t("llamacppHint")}</p>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || settings.length === 0}>
           {t("save")}

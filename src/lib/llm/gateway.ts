@@ -2,6 +2,7 @@ import { streamText } from "ai";
 import { env } from "@/lib/env";
 import type { RecipeKey } from "@/lib/recipes/schema";
 import { assertMockAllowed, isMockMode, mockReply, streamMockReply } from "./mock";
+import { ensureLocalModelOptions } from "./model-load";
 import { redactSecret } from "@/lib/providers/check";
 import { localModel, localProviderOptions, publicModel, type ResolvedProvider } from "./providers";
 import { AsyncQueue } from "./queue";
@@ -133,6 +134,9 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
   try {
     onEvent({ type: "start" });
     if (isMockMode()) return await streamMock(options, idle.reset);
+    // Argumenty llama.cpp z panelu admina: inne niż w załadowanym modelu = przeładowanie
+    // (w kolejce GPU, przed pierwszym tokenem). Błąd = odpowiedź na obecnych ustawieniach.
+    if (local) await ensureLocalModelOptions();
 
     // Pętla powtórzeń (decyzja autora 2026-11-22): żądanie przerwane od razu (Lemonade przestaje
     // liczyć), tekst odrzucony, jedno automatyczne ponowienie; druga pętla = błąd `repetition`.

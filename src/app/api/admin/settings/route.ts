@@ -9,7 +9,8 @@ import { listSettings, saveSettings } from "@/lib/settings";
 
 const bodySchema = z.object({
   // partialRecord: w zod 4 `record` z kluczem enum wymaga wszystkich kluczy.
-  values: z.partialRecord(z.enum(runtimeSettingKeys), z.string().trim().max(200).nullable()),
+  // 1000 znaków: argumenty llama.cpp; pozostałe ustawienia mają własne limity w schemacie.
+  values: z.partialRecord(z.enum(runtimeSettingKeys), z.string().trim().max(1000).nullable()),
 });
 
 export async function GET(request: Request): Promise<Response> {

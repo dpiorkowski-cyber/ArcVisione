@@ -13,6 +13,35 @@ const csv = z
       .filter(Boolean),
   );
 
+/**
+ * Argumenty llama-server dla Lemonade: tylko flagi i proste wartości (bez cudzysłowów i znaków
+ * powłoki). Flagi, które Lemonade ustawia sam (model, port, kontekst, szablon), są odrzucane.
+ */
+export const FORBIDDEN_LLAMACPP_FLAGS = [
+  "-m",
+  "--model",
+  "--port",
+  "--host",
+  "-c",
+  "--ctx-size",
+  "--jinja",
+  "--device",
+  "--mmproj",
+  "--model-draft",
+  "--embeddings",
+  "--reranking",
+  "--metrics",
+];
+export const llamacppArgsSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .regex(/^[\w\s.,:=/+-]*$/, "llama.cpp args: tylko flagi i proste wartości")
+  .refine(
+    (s) => !s.split(/\s+/).some((t) => FORBIDDEN_LLAMACPP_FLAGS.includes(t.split("=")[0]!)),
+    "llama.cpp args: flaga ustawiana przez Lemonade",
+  );
+
 const schema = z
   .object({
     APP_ORIGINS: csv,
@@ -38,6 +67,14 @@ const schema = z
     // Czas do pierwszego tokenu (ładowanie modelu + przetwarzanie długiego promptu).
     LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().int().positive().default(600000),
     LOCAL_LLM_THINKING: z.enum(["on", "off"]).default("off"),
+    // Argumenty llama.cpp dla ArcVisione (`lib/llm/model-load.ts`): puste = model jak w Lemonade.
+    // Inne niż załadowane = przeładowanie modelu przed odpowiedzią (POST /load w Lemonade).
+    LOCAL_LLM_LLAMACPP_ARGS: llamacppArgsSchema.default(""),
+    // Okno kontekstu przy przeładowaniu (ctx_size); brak = jak w załadowanym modelu.
+    LOCAL_LLM_LOAD_CONTEXT: z.coerce.number().int().min(1024).max(2_000_000).optional(),
+    // Klucz admina Lemonade (`LEMONADE_ADMIN_API_KEY` Lemonade), tylko gdy Lemonade ma klucze.
+    // Wyłącznie po stronie serwera: nigdy w odpowiedziach API, logach ani panelu admina.
+    LEMONADE_ADMIN_API_KEY: z.string().min(1).optional(),
 
     // Providerzy publiczni (Faza 5): limit odpowiedzi, timeout bezczynności, domyślne okno
     // kontekstu, gdy provider nie podaje go dla modelu.
@@ -84,6 +121,8 @@ export const runtimeSettingsSchema = z
     LOCAL_LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
     LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
     LOCAL_LLM_THINKING: z.enum(["on", "off"]),
+    LOCAL_LLM_LLAMACPP_ARGS: llamacppArgsSchema,
+    LOCAL_LLM_LOAD_CONTEXT: z.coerce.number().int().min(1024).max(2_000_000),
     PUBLIC_LLM_MAX_TOKENS: z.coerce.number().int().min(64).max(200_000),
     PUBLIC_LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(3_600_000),
     PUBLIC_LLM_CONTEXT: z.coerce.number().int().min(1024).max(10_000_000),

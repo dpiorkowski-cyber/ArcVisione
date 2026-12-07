@@ -524,10 +524,13 @@
     "subtitle": "Model settings that override the values from the .env file. They apply from the next model reply, without restarting the server. The model server address (Lemonade) can only be changed in .env.",
     "fromEnv": "from .env: {value}",
     "hint": "Empty field = value from .env. Times in milliseconds.",
+    "llamacppHint": "llama.cpp arguments: empty = the model as loaded in Lemonade. Different from the loaded ones = the model is reloaded before the next reply (this also affects SillyTavern on the same model). No -m, --port, --ctx-size, --jinja - the context has its own field. If Lemonade uses API keys, set LEMONADE_ADMIN_API_KEY in .env.",
     "save": "Save",
     "saved": "Saved.",
     "error": "Not saved: check the marked fields.",
     "fields": {
+      "LOCAL_LLM_LLAMACPP_ARGS": "llama.cpp arguments for ArcVisione (e.g. -ctk q8_0 -ctv q8_0)",
+      "LOCAL_LLM_LOAD_CONTEXT": "Context when reloading the model (ctx_size; empty = as in Lemonade)",
       "LOCAL_LLM_MODEL": "Local model (name in Lemonade)",
       "LOCAL_LLM_CONTEXT": "Local model context window (tokens)",
       "LOCAL_LLM_MAX_TOKENS": "Max reply length - local (tokens)",
