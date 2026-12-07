@@ -1,8 +1,9 @@
 # Open World RPG - decyzje i plan
 
 Moduł do tworzenia kart świata (narrator / Game Master) z lorebookiem dla SillyTavern.
-Status: **decyzje zamknięte (2026-12-07)**, plan wdrożenia K1-K13 czeka na akceptację autora.
-Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World RPG.
+Status: **decyzje zamknięte, plan K1-K13 zaakceptowany (2026-12-07)**; postęp w `docs/HANDOFF.md`.
+Realizacja: Faza 5.1 - Open World RPG na gałęzi `phase-5.1` (odbitej od `phase-5`).
+Autor zgodził się na zmiany recipe (nowe i istniejące w zakresie tej fazy) i testy na Lemonade.
 
 ## Założenia (z analizy szkicu, 2026-12-07)
 - To nie jest „symulacja świata”: model nie ma stanu między turami. Pamięć świata = lorebook
