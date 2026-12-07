@@ -51,6 +51,15 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   tylko od `{{user}}`; odpowiedź kończy się, gdy `{{user}}` może zareagować). Nazwa karty = nazwa
   świata; `{{char}}` nigdy jako osoba. Wyjątek od reguły „karta bez instrukcji” tylko dla `kind =
   WORLD`. Help: ustawienia „Prefer Char. Prompt / Instructions” w ST.
+- **D4 role startowe**: kreator świata generuje First Message + 2-4 `alternate_greetings` (inna rola
+  gracza i sytuacja, scena z napięciem, koniec gdy `{{user}}` może reagować; znacznik sceny w każdym;
+  warianty nigdy nie skracane). Przy wariancie „Utwórz personę do tego startu” (kreator persony z kartą
+  i rolą). **a)** pole w szkicu, edytor i eksport `alternate_greetings` dla WSZYSTKICH kart (z backlogu
+  Fazy 9), generowanie tylko w kreatorze świata. **b)** import ST zachowuje `alternate_greetings`.
+- **D5 szkic kreatora**: wpisy w `draft.lorebook.entries` (edycja ręczna / `pending` jak pola karty).
+  **c)** „Zapisz kartę” = jedna transakcja: karta `WORLD` + nowy `Lorebook` (kategoria = karty) +
+  powiązanie; ponowny zapis z tej sesji aktualizuje ten sam lorebook. **d)** od razu: start kreatora
+  od istniejącego lorebooka (własnego albo kopii publicznego wg D2b), wpisy wczytane do szkicu.
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -79,7 +88,5 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   generatory mają dawać klucze konkretne (nazwy własne, rzadkie słowa).
 
 ## Decyzje otwarte
-- D4: role startowe gracza jako `alternate_greetings`.
-- D5: szkic kreatora rozszerzony o wpisy lorebooka.
 - D8: budżety tokenów (Description, liczba i długość wpisów, `constant`).
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
