@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { EntryView, LorebookView } from "@/lib/lorebooks/store";
 import { createIsolatedDatabase } from "./setup/isolated-db";
 
@@ -377,5 +379,131 @@ describe("API lorebooków", () => {
       params({ id: book }),
     );
     expect(res.status).toBe(403);
+  });
+});
+
+describe("K5: import / eksport lorebooków i character_book w karcie", () => {
+  async function importBook(who: Who, file: Blob, name: string, rating = "SAFE") {
+    const { POST } = await import("@/app/api/lorebooks/import/route");
+    as(who);
+    const form = new FormData();
+    form.set("file", new File([file], name));
+    form.set("rating", rating);
+    const res = await POST(
+      new Request(`${ORIGIN}/api/lorebooks/import`, {
+        method: "POST",
+        headers: headersOf(current),
+        body: form,
+      }),
+    );
+    return { status: res.status, body: (await res.json()) as { id?: string; entries?: number } };
+  }
+
+  const marshal = () =>
+    new Blob([
+      readFileSync(path.join("tests", "fixtures", "lorebooks", "frost-marshal-world-info.json")),
+    ]);
+
+  it("import pliku World Info: zalogowany tak (prywatny), gość 401", async () => {
+    expect((await importBook("guest", marshal(), "e.json")).status).toBe(401);
+    const res = await importBook("author", marshal(), "e.json");
+    expect(res.status).toBe(201);
+    expect(res.body.entries).toBe(9);
+    const book = (await getBook("author", res.body.id!)).body!.lorebook;
+    expect(book.visibility).toBe("PRIVATE");
+    expect(book.entries[0]!.name).toBe("Marshal Ilsa Varn: The Iron Marshal");
+    expect((await importBook("author", new Blob(["nie json"]), "x.json")).status).toBe(422);
+  });
+
+  it("eksport World Info i character_book w karcie tylko dla tych, którzy widzą lorebook", async () => {
+    const { id: bookId } = await importBook("author", marshal(), "e.json").then((r) => ({
+      id: r.body.id!,
+    }));
+    const exportRoute = await import("@/app/api/lorebooks/[id]/export/route");
+    as("author");
+    const own = await exportRoute.GET(
+      req(`/api/lorebooks/${bookId}/export`, "GET"),
+      params({ id: bookId }),
+    );
+    expect(own.status).toBe(200);
+    const wi = (await own.json()) as { entries: Record<string, { comment: string }> };
+    expect(Object.keys(wi.entries)).toHaveLength(9);
+    as("other");
+    const foreign = await exportRoute.GET(
+      req(`/api/lorebooks/${bookId}/export`, "GET"),
+      params({ id: bookId }),
+    );
+    expect(foreign.status).toBe(404);
+
+    // publiczna karta świata autora z prywatnym lorebookiem
+    const author = await db.user.findUniqueOrThrow({ where: { username: "author" } });
+    const card = await db.card.create({
+      data: {
+        ownerId: author.id,
+        visibility: "PUBLIC",
+        kind: "WORLD",
+        name: "Świat eksportu",
+        searchName: "świat eksportu",
+        description: "d",
+        firstMessage: "f",
+        lorebookId: bookId,
+        systemPrompt: "{{original}}\n\nNarrator.",
+      },
+    });
+    const cardExport = await import("@/app/api/cards/[id]/export/route");
+    const download = async (who: Who) => {
+      as(who);
+      const res = await cardExport.GET(
+        req(`/api/cards/${card.id}/export?format=json`, "GET"),
+        params({ id: card.id }),
+      );
+      return (await res.json()) as {
+        data: { character_book?: { entries: unknown[] }; system_prompt: string };
+      };
+    };
+    const mine = await download("author");
+    expect(mine.data.character_book?.entries).toHaveLength(9);
+    expect(mine.data.system_prompt).toBe("{{original}}\n\nNarrator.");
+    expect((await download("other")).data.character_book).toBeUndefined();
+  });
+
+  it("import karty z lorebookiem: POST /api/cards tworzy i podpina lorebook (gość 401)", async () => {
+    const { POST } = await import("@/app/api/cards/route");
+    const payload = (who: Who) => {
+      as(who);
+      const form = new FormData();
+      form.set(
+        "card",
+        JSON.stringify({
+          card: { name: "Halcyon", description: "Miasto.", firstMessage: "Start.", tags: [] },
+          source: "import",
+          kind: "WORLD",
+          visibility: "PUBLIC",
+          lorebook: {
+            name: "Halcyon lore",
+            entries: [{ fields: entry("Gildia Popiołu"), stExtra: { probability: 50 } }],
+          },
+        }),
+      );
+      return POST(
+        new Request(`${ORIGIN}/api/cards`, {
+          method: "POST",
+          headers: headersOf(current),
+          body: form,
+        }),
+      );
+    };
+    expect((await payload("guest")).status).toBe(401);
+    const res = await payload("author");
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const card = await db.card.findUniqueOrThrow({
+      where: { id },
+      include: { lorebook: { include: { entries: true } } },
+    });
+    expect(card.kind).toBe("WORLD");
+    expect(card.lorebook?.name).toBe("Halcyon lore");
+    expect(card.lorebook?.visibility).toBe("PUBLIC");
+    expect(JSON.parse(card.lorebook!.entries[0]!.stExtra)).toEqual({ probability: 50 });
   });
 });

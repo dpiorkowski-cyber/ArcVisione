@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { imageStorage } from "@/lib/images/storage";
-import { buildCardV2, exportFileName, type ExportMeta } from "./export";
+import { buildCardV2, exportFileName, type CharacterBookV2, type ExportMeta } from "./export";
 import { embedCharaJson } from "./png";
 import type { CardFields } from "./schema";
 
@@ -15,8 +15,9 @@ export async function cardDownloadResponse(
   card: CardFields,
   imageKey: string | null,
   meta: ExportMeta,
+  characterBook?: CharacterBookV2,
 ): Promise<Response> {
-  const v2 = buildCardV2(card, meta);
+  const v2 = buildCardV2(card, meta, characterBook);
   const fileName = exportFileName(card.name, format);
   const asciiName = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
   const headers = {

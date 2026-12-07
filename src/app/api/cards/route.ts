@@ -6,6 +6,9 @@ import {
   ratingAllowed,
 } from "@/lib/cards/rating";
 import { cardKindSchema } from "@/lib/cards/kind";
+import { entryFieldsSchema, LOREBOOK_LIMITS } from "@/lib/lorebooks/schema";
+import { createLorebook, setCardLorebook } from "@/lib/lorebooks/store";
+import { getViewer } from "@/lib/viewer";
 import { storedFieldsSchema } from "@/lib/cards/schema";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { cardVisibilitySchema, createCard } from "@/lib/cards/store";
@@ -32,6 +35,22 @@ const bodySchema = z.object({
   cardSize: cardSizeSchema.default("BIG"),
   language: recipeLanguageSchema.nullable().default(null),
   kind: cardKindSchema.default("CHARACTER"),
+  /** Lorebook z importowanej karty (`character_book`): nowy lorebook podpięty do karty. */
+  lorebook: z
+    .object({
+      name: z.string().max(LOREBOOK_LIMITS.name).default(""),
+      description: z.string().max(LOREBOOK_LIMITS.description).default(""),
+      entries: z
+        .array(
+          z.object({
+            fields: entryFieldsSchema,
+            stExtra: z.record(z.string(), z.unknown()).default({}),
+          }),
+        )
+        .min(1)
+        .max(LOREBOOK_LIMITS.entries),
+    })
+    .optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -52,7 +71,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, source, visibility, rating, artStyle, cardSize, language, kind } = parsed.data;
+  const { card, source, visibility, rating, artStyle, cardSize, language, kind, lorebook } =
+    parsed.data;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
 
   const image = form.get("image");
@@ -61,6 +81,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const owner = await ensureOwner();
   if (!ratingAllowed(rating, ownerMaxRating(owner))) return apiError("rating_not_allowed", 403);
+  // Lorebook zawsze ma konto właściciela (D11a).
+  if (lorebook && owner.kind !== "user") return apiError("unauthorized", 401);
   const config = env();
   if (owner.kind === "guest") {
     const allowed = await consumeRateLimit(
@@ -105,6 +127,21 @@ export async function POST(request: Request): Promise<Response> {
     },
     card,
   );
+  if (lorebook) {
+    // Ta sama widoczność i kategoria co karta: karta świata w galerii wymaga widocznego lorebooka.
+    const viewer = await getViewer();
+    const book = await createLorebook(
+      viewer,
+      {
+        name: lorebook.name.trim() || card.name.trim(),
+        description: lorebook.description,
+        visibility,
+        rating,
+      },
+      lorebook.entries,
+    );
+    if (book.ok) await setCardLorebook(viewer, id, book.value.id);
+  }
   return Response.json({ id }, { status: 201 });
 }
 

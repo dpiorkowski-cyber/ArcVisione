@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCharacterBook, type ImportedLorebook } from "@/lib/lorebooks/st-format";
 import { extractCharaJson } from "./png";
 import { CARD_LIMITS, type CardFields } from "./schema";
 
@@ -49,14 +50,35 @@ export function cardJsonFromFile(data: Buffer): string {
   return data.toString("utf8");
 }
 
-export function parseImportedCard(data: Buffer): CardFields {
-  let raw: unknown;
+function cardJson(data: Buffer): unknown {
   try {
-    raw = JSON.parse(cardJsonFromFile(data).replace(/^﻿/, ""));
+    return JSON.parse(cardJsonFromFile(data).replace(/^﻿/, ""));
   } catch (error) {
     if (error instanceof ImportError) throw error;
     throw new ImportError("invalid");
   }
+}
+
+/**
+ * Karta + jej lorebook (`character_book`, Open World K5). Lorebook null, gdy karta go nie ma
+ * albo nie ma w nim użytecznych wpisów.
+ */
+export function parseImportedCardWithLorebook(data: Buffer): {
+  card: CardFields;
+  lorebook: ImportedLorebook | null;
+} {
+  const raw = cardJson(data);
+  const card = cardFromJson(raw);
+  const container = z.object({ data: z.object({ character_book: z.unknown() }) }).safeParse(raw);
+  const book = container.success ? parseCharacterBook(container.data.data.character_book) : null;
+  return { card, lorebook: book && book.entries.length ? book : null };
+}
+
+export function parseImportedCard(data: Buffer): CardFields {
+  return cardFromJson(cardJson(data));
+}
+
+function cardFromJson(raw: unknown): CardFields {
   const parsed = cardJsonSchema.safeParse(raw);
   if (!parsed.success) throw new ImportError("invalid");
   const card = parsed.data;

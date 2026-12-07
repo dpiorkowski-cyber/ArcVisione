@@ -23,6 +23,7 @@ import {
   type LorebookMeta,
   type LorebookVisibility,
 } from "./schema";
+import type { ExportableEntry } from "./st-format";
 
 // Lorebooki (docs/OPEN-WORLD.md). Uprawnienia wyłącznie z visibility.ts; ten moduł niczego
 // nie decyduje sam. Zapis tylko dla zalogowanych (lorebook zawsze ma właściciela).
@@ -230,6 +231,29 @@ export async function getVisibleLorebook(viewer: Viewer, id: string): Promise<Lo
     canEdit: canEditLorebook(viewer, row),
     entries: entries.map(toEntryView),
     cards,
+  };
+}
+
+/**
+ * Lorebook do eksportu (plik World Info albo `character_book` w karcie): tylko widoczny dla
+ * oglądającego (visibility.ts), inaczej null.
+ */
+export async function getExportableLorebook(
+  viewer: Viewer,
+  id: string,
+): Promise<{ name: string; description: string; entries: ExportableEntry[] } | null> {
+  const row = await db.lorebook.findFirst({
+    where: { AND: [{ id }, visibleLorebooksWhere(viewer)] },
+    include: { entries: { orderBy: [{ displayIndex: "asc" }, { createdAt: "asc" }] } },
+  });
+  if (!row) return null;
+  return {
+    name: row.name,
+    description: row.description,
+    entries: row.entries.map((e) => ({
+      ...entryFieldsOf(e),
+      stExtra: parseJsonObject(e.stExtra) ?? {},
+    })),
   };
 }
 
