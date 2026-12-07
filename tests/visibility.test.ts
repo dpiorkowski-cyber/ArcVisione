@@ -342,7 +342,12 @@ describe("lorebooki: visibility.ts", () => {
   let boss: Viewer;
   const marker = `world-${run}`;
 
-  async function book(name: string, ownerId: string, data: Record<string, unknown>, enabled = true) {
+  async function book(
+    name: string,
+    ownerId: string,
+    data: Record<string, unknown>,
+    enabled = true,
+  ) {
     const row = await db.lorebook.create({
       data: {
         name,
