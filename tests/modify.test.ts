@@ -138,6 +138,7 @@ describe("Zmodyfikuj kartę z AI", () => {
       "first_message",
       "tags",
       "image_prompt",
+      "user_persona",
       "request",
       "chat_language",
       "card_language",
