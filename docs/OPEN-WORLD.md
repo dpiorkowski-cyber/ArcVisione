@@ -79,6 +79,20 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   teraźniejszym; lorebook = fakty stałe, nie bieżąca fabuła (ta -> Summarize w ST).
   Help na górze: lorebook z pobranej karty działa dopiero po More... -> Import Card Lore;
   obok „Pobierz PNG” od razu „Pobierz lorebook (World Info)”.
+- **D9 kreator świata (pełny)**: 0 formularz (tryb, pomysł / notatki, lorebook startowy, język,
+  nsfw, znacznik sceny) -> 1 pytania A/B/C (skala, technologia / magia, ton, brutalność, typowa rola
+  gracza) -> 2 Description -> 3 narrator (`system_prompt` + PHI: szkielet z recipe + 1-2 zdania pod
+  świat) -> 4a frakcje 3-6 -> 4b miejsca 4-8 -> 4c NPC 4-8 -> 4d zasady 1-3 (tu max 2 `constant`)
+  -> 4e plotki / zaczepki 3-6 -> 5 First Message + 2-4 warianty -> 6 tagi + prompt obrazu + persona.
+  Rundy 4: „Więcej” / „Dalej” / edycja ręczna. Blok wpisu: `### Lorebook entry: <nazwa>`, `Type:`
+  (faction / location / npc / rule / rumor / other -> `LorebookEntry.category`), `Keys:`, treść;
+  parser po fixture'ach. Kontekst: od 4b model dostaje indeks lorebooka (nazwa, typ, jedno zdanie),
+  pełne wpisy tylko na żądanie (jak `toModelMessages` z Modyfikatora 2.0). Tryb Fanowski: kanoniczne
+  nazwy z IP, niepewny kanon oznaczany przez model -> znacznik „do sprawdzenia” w panelu (tylko
+  ArcVisione, nie w eksporcie).
+- **D9d kreator świata szybki - od razu** (osobne recipe, wzór: szybki kreator kart): runda 1
+  pytania (z obrazem) -> „Dalej”: A Description + narrator, B lorebook 8-12 wpisów różnych typów,
+  C First Message + 2 warianty, D tagi + prompt obrazu, E persona. Ten sam format bloków i parser.
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -125,5 +139,5 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
 
 ## Decyzje otwarte
-- D9: przebieg kreatora świata. D10: generatory wpisów. D11: dostęp (gość, NSFW, provider) i Help.
+- D10: generatory wpisów. D11: dostęp (gość, NSFW, provider) i Help.
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
