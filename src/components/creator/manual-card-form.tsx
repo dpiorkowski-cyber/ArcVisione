@@ -26,7 +26,9 @@ import {
   type CardRating,
   type CardSize,
 } from "@/lib/cards/rating";
+import type { CardKind } from "@/lib/cards/kind";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import type { EntryFields } from "@/lib/lorebooks/schema";
 import { parseTagField } from "@/lib/cards/tags";
 import {
   recipeLanguages,
@@ -77,6 +79,21 @@ const ratingText: Record<CardRating, string> = {
 /** Tagi po przecinku albo jako #hashtagi rozdzielone spacją. */
 const splitTags = parseTagField;
 
+/** Lorebook z importowanej karty (`character_book`), odsyłany przy zapisie (tylko konto). */
+interface ImportedLorebook {
+  name: string;
+  description: string;
+  entries: { fields: EntryFields; stExtra: Record<string, unknown> }[];
+  skipped: number;
+}
+
+/** Pola karty V2 spoza formularza, zachowywane z importu (warianty startu, narrator). */
+interface ImportedExtra {
+  alternateGreetings?: string[];
+  systemPrompt?: string;
+  postHistory?: string;
+}
+
 interface Props {
   ownerKind: "guest" | "user";
   /** Najostrzejsza kategoria, jaką może ustawić oglądający (gość: SAFE). */
@@ -108,6 +125,10 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const [busy, setBusy] = useState<"import" | "save" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
   const [imported, setImported] = useState<string | null>(null);
+  const [kind, setKind] = useState<CardKind>("CHARACTER");
+  const [lorebook, setLorebook] = useState<ImportedLorebook | null>(null);
+  const [withLorebook, setWithLorebook] = useState(true);
+  const [extra, setExtra] = useState<ImportedExtra>({});
 
   // Wszystkie kategorie do wyboru; niedozwolona = ostrzeżenie + link do ustawień, zapis zablokowany.
   const allowed = ratingAllowed(rating, maxRating);
@@ -149,7 +170,13 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
       const res = await fetch("/api/cards/import", { method: "POST", body: form });
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
-        card?: { name: string; description: string; firstMessage: string; tags: string[] };
+        card?: {
+          name: string;
+          description: string;
+          firstMessage: string;
+          tags: string[];
+        } & ImportedExtra;
+        lorebook?: ImportedLorebook | null;
       };
       if (!res.ok || !body.card) {
         setError(body.error && knownErrors.has(body.error) ? (body.error as FormError) : "generic");
@@ -159,6 +186,15 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
       setDescription(body.card.description);
       setFirstMessage(body.card.firstMessage);
       setTags(body.card.tags.join(", "));
+      setExtra({
+        alternateGreetings: body.card.alternateGreetings,
+        systemPrompt: body.card.systemPrompt,
+        postHistory: body.card.postHistory,
+      });
+      setLorebook(body.lorebook ?? null);
+      setWithLorebook(true);
+      // Pola narratora = karta świata z dużym prawdopodobieństwem; typ można zmienić.
+      setKind(body.card.systemPrompt || body.card.postHistory ? "WORLD" : "CHARACTER");
       setSource("import");
       setImported(file.name);
       // PNG karty ST to jednocześnie jej obraz (serwer usunie z niego chunk `chara`).
@@ -184,6 +220,9 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
     setVisibility("PUBLIC");
     setLanguage(defaultLanguage);
     setImported(null);
+    setKind("CHARACTER");
+    setLorebook(null);
+    setExtra({});
     setError(null);
     setBusy(null);
   }
@@ -200,8 +239,25 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
       form.set(
         "card",
         JSON.stringify({
-          card: { name, description, firstMessage, tags: splitTags(tags), imagePrompt },
+          card: {
+            name,
+            description,
+            firstMessage,
+            tags: splitTags(tags),
+            imagePrompt,
+            ...extra,
+          },
           source,
+          kind,
+          ...(lorebook && withLorebook && ownerKind === "user"
+            ? {
+                lorebook: {
+                  name: lorebook.name,
+                  description: lorebook.description,
+                  entries: lorebook.entries,
+                },
+              }
+            : {}),
           visibility,
           rating,
           artStyle,
@@ -345,6 +401,43 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
         <p className="text-xs text-muted-foreground">
           {imported ? t("imported", { file: imported }) : t("importHint")}
         </p>
+        <div className="flex flex-col gap-1.5 sm:max-w-xs">
+          <Label htmlFor={`${ids}-kind`}>{t("kind")}</Label>
+          <select
+            id={`${ids}-kind`}
+            value={kind}
+            onChange={(e) => setKind(e.target.value === "WORLD" ? "WORLD" : "CHARACTER")}
+            className={selectClass}
+          >
+            <option value="CHARACTER">{t("kindCharacter")}</option>
+            <option value="WORLD">{t("kindWorld")}</option>
+          </select>
+        </div>
+        {lorebook && kind === "CHARACTER" && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">{t("kindWorldHint")}</p>
+        )}
+        {lorebook && (
+          <div className="flex flex-col gap-1 rounded-lg border p-2 text-sm">
+            <p>{t("lorebookFound", { name: lorebook.name, count: lorebook.entries.length })}</p>
+            {ownerKind === "user" ? (
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={withLorebook}
+                  onChange={(e) => setWithLorebook(e.target.checked)}
+                />
+                {t("lorebookImport")}
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("lorebookGuest")}</p>
+            )}
+          </div>
+        )}
+        {(extra.alternateGreetings?.length ?? 0) > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("greetingsKept", { count: extra.alternateGreetings!.length })}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-5 md:grid-cols-[12rem_minmax(0,1fr)]">

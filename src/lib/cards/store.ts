@@ -491,6 +491,8 @@ export interface GalleryQuery {
   page?: number;
   /** Panel filtrów: tylko zawęża warunek z galleryCardsWhere. */
   filters?: CardFilters;
+  /** Galeria główna = CHARACTER, galeria Open World = WORLD (D1a). */
+  kind?: CardKind;
 }
 
 /** Tag z linku i tagi z pola „Tagi” razem: małe litery, bez duplikatów, maks. 10. */
@@ -518,6 +520,7 @@ export interface GalleryItem {
   ownerName: string | null;
   /** Styl znacznika sceny w First Message (domyślny styl w modyfikatorze / FM Builderze). */
   sceneStyle: SceneHeaderStyle;
+  kind: CardKind;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
@@ -532,6 +535,7 @@ function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
     ...cardCategories(row),
     ownerName: row.owner?.username ?? null,
+    kind: parseCardKind(row.kind),
   };
 }
 
@@ -539,7 +543,7 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
   const q = query.q?.trim().toLowerCase().slice(0, 100);
   const where: Prisma.CardWhereInput = {
     AND: [
-      galleryCardsWhere(viewer),
+      galleryCardsWhere(viewer, query.kind ?? "CHARACTER"),
       ...(q ? [{ searchName: { contains: q } }] : []),
       ...queryTags(query).map((name) => ({ tags: { some: { tag: { name } } } })),
       ...(query.filters ? filtersWhere(query.filters) : []),
@@ -581,7 +585,6 @@ export async function listMyCards(
   return rows.map((row) => toGalleryItem(row, viewer));
 }
 
-/** Najczęstsze tagi wśród kart widocznych w galerii. */
 /**
  * Najczęstsze tagi wśród kart widocznych w galerii I pasujących do filtrów panelu
  * (np. przy filtrze tylko Safe nie pokazujemy tagów, które mają wyłącznie karty NSFW).
@@ -590,9 +593,10 @@ export async function popularTags(
   viewer: Viewer,
   filters?: CardFilters,
   take = 20,
+  kind: CardKind = "CHARACTER",
 ): Promise<string[]> {
   const card: Prisma.CardWhereInput = {
-    AND: [galleryCardsWhere(viewer), ...(filters ? filtersWhere(filters) : [])],
+    AND: [galleryCardsWhere(viewer, kind), ...(filters ? filtersWhere(filters) : [])],
   };
   const tags = await db.tag.findMany({
     where: { cards: { some: { card } } },

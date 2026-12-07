@@ -21,6 +21,9 @@ export function SiteHeader() {
           <Link href="/create" className="hover:underline">
             {t("create")}
           </Link>
+          <Link href="/open-world" className="hover:underline">
+            {t("openWorld")}
+          </Link>
           <Suspense fallback={null}>
             <AccountMenu />
           </Suspense>

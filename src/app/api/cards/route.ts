@@ -5,6 +5,7 @@ import {
   cardSizeSchema,
   ratingAllowed,
 } from "@/lib/cards/rating";
+import { MAX_IMPORT_BYTES } from "@/lib/cards/import";
 import { cardKindSchema } from "@/lib/cards/kind";
 import { entryFieldsSchema, LOREBOOK_LIMITS } from "@/lib/lorebooks/schema";
 import { createLorebook, setCardLorebook } from "@/lib/lorebooks/store";
@@ -58,7 +59,8 @@ export async function POST(request: Request): Promise<Response> {
   if (forbidden) return forbidden;
 
   const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_UPLOAD_BYTES + 256 * 1024) return imageError("too_large");
+  // Obraz + karta (z lorebookiem z importu najwyżej rozmiaru pliku importu).
+  if (declared > MAX_UPLOAD_BYTES + MAX_IMPORT_BYTES + 256 * 1024) return imageError("too_large");
   const form = await request.formData().catch(() => null);
   if (!form) return apiError("invalid_input", 400);
 

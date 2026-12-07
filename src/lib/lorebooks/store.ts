@@ -234,6 +234,24 @@ export async function getVisibleLorebook(viewer: Viewer, id: string): Promise<Lo
   };
 }
 
+/** Nazwa i liczba wpisów lorebooka widocznego dla oglądającego (strona karty), inaczej null. */
+export async function visibleLorebookRef(
+  viewer: Viewer,
+  id: string,
+): Promise<{ id: string; name: string; entryCount: number; rating: CardRating } | null> {
+  const row = await db.lorebook.findFirst({
+    where: { AND: [{ id }, visibleLorebooksWhere(viewer)] },
+    select: { id: true, name: true, rating: true, _count: { select: { entries: true } } },
+  });
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    entryCount: row._count.entries,
+    rating: ratingOf(row.rating),
+  };
+}
+
 /**
  * Lorebook do eksportu (plik World Info albo `character_book` w karcie): tylko widoczny dla
  * oglądającego (visibility.ts), inaczej null.

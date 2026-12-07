@@ -11,7 +11,8 @@
     "logout": "Log out",
     "myCards": "My cards",
     "myPersonas": "My personas",
-    "admin": "Admin"
+    "admin": "Admin",
+    "openWorld": "Open World RPG"
   },
   "LocaleSwitcher": {
     "label": "Language",
@@ -503,7 +504,12 @@
     "languageNone": "not set",
     "modify": "Modify with AI",
     "modifyHint": "Chat with the model: say what to change. Changes are saved to this card as a new version.",
-    "modifyHintFork": "Chat with the model: say what to change. The modified card is saved as your new card (fork); the original stays unchanged."
+    "modifyHintFork": "Chat with the model: say what to change. The modified card is saved as your new card (fork); the original stays unchanged.",
+    "lorebook": "Lorebook",
+    "lorebookLink": "{name} (entries: {count})",
+    "lorebookDownload": "Download lorebook (World Info)",
+    "lorebookHint": "The lorebook is also inside the PNG card: in SillyTavern enable it with More... -> Import Card Lore.",
+    "lorebookNone": "This card has no lorebook."
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -694,7 +700,8 @@
   },
   "CardBadges": {
     "private": "private",
-    "small": "Small"
+    "small": "Small",
+    "world": "world"
   },
   "Categories": {
     "ratings": {
@@ -789,7 +796,15 @@
       "rating_not_allowed": "You are not allowed to use the selected card category."
     },
     "language": "Card language",
-    "languageNone": "not set"
+    "languageNone": "not set",
+    "kind": "Card type",
+    "kindCharacter": "Character",
+    "kindWorld": "World (Open World RPG)",
+    "kindWorldHint": "The card contains a lorebook - maybe it’s a world card? World cards go to the Open World RPG gallery.",
+    "lorebookFound": "The card contains the lorebook “{name}” (entries: {count}).",
+    "lorebookImport": "Save the lorebook with the card (same visibility and category)",
+    "lorebookGuest": "Sign in to save the lorebook; as a guest only the card is saved.",
+    "greetingsKept": "Alternate greetings kept: {count}."
   },
   "SceneHeader": {
     "label": "Scene header:",
@@ -989,6 +1004,83 @@
       "hint": "“Always in context” entries use budget in every message; the rest only when mentioned.",
       "estimated": "Approximate numbers (local model unavailable).",
       "over": "All entries at once won’t fit the budget - ST will skip the lowest-priority ones."
+    },
+    "attach": {
+      "label": "Card lorebook",
+      "none": "none",
+      "hint": "Only your lorebooks. Copy someone else’s public lorebook to yours first. The card category must be at least the lorebook’s."
+    }
+  },
+  "OpenWorld": {
+    "title": "Open World RPG",
+    "intro": "World cards for SillyTavern: the model tells the story as a narrator, and the lorebook feeds it factions, places and characters when they come up in the chat. You play your own character in that world.",
+    "gallery": "World gallery",
+    "entries": {
+      "world": "New world",
+      "worldHint": "Step-by-step creator: world description, narrator, factions, places, NPCs, rules and rumors, adventure start.",
+      "quick": "Quick world creator",
+      "quickHint": "One round of questions and a ready world with an 8-12 entry lorebook.",
+      "lorebooks": "Lorebooks",
+      "lorebooksHint": "Your and public lorebooks: entry editing, review, key test, World Info import and export.",
+      "persona": "Persona for a world",
+      "personaHint": "A player character matching the world card (persona creator)."
+    },
+    "help": {
+      "title": "Help - using world cards",
+      "sections": [
+        {
+          "title": "1. Moving the world to SillyTavern",
+          "body": [
+            "Download the PNG card and import it in SillyTavern like any card. The lorebook is stored in the card, but ST doesn’t enable it by itself: it asks about importing the lorebook, and if you skip that - open the card and choose More... -> Import Card Lore.",
+            "You can also download the lorebook alone as a World Info file (JSON) and import it in the World Info panel. A World Info file opens in any SillyTavern-compatible editor."
+          ]
+        },
+        {
+          "title": "2. How it works (and what the model doesn’t remember)",
+          "body": [
+            "A world card describes the world in prose and gives the model the narrator (Game Master) role. The card name is the world’s name - not a person you talk to.",
+            "The model has no memory between messages. It only sees what’s in the prompt: the card, recent messages and lorebook entries ST added because their keyword came up. Everything else - names from old scenes, deals made - is forgotten once it leaves the context.",
+            "That’s why the lorebook holds permanent facts (factions, places, NPCs, rules), and the current plot is remembered by the extensions from section 4."
+          ]
+        },
+        {
+          "title": "3. World Info settings in SillyTavern",
+          "body": [
+            "Scan Depth: 4 or more - ST looks for keywords in that many recent messages.",
+            "Context % / Budget: 25% of the context by default. The “Context cost” bar in the lorebook editor shows how much the entries take. Turn on Alert on overflow.",
+            "In AI Response Configuration keep Prefer Char. Prompt and Prefer Char. Instructions enabled - then the narrator instructions stored in the world card work."
+          ]
+        },
+        {
+          "title": "4. Chat memory - recommended extensions",
+          "body": [
+            "Summarize (built into ST): periodically summarizes the chat so events don’t fall out of context.",
+            "Vector Storage and Data Bank (built in): retrieve old messages and documents similar to the current scene. They need an embedding source.",
+            "Optionally RPG Companion (an extension by SpicyMarinara, installed from its GitHub repository in the Extensions panel): tracks game state - characters, inventory, quests."
+          ]
+        },
+        {
+          "title": "5. Keys in inflected languages",
+          "body": [
+            "SillyTavern compares words literally. In languages like Polish an inflected form won’t match the base form when whole-word matching is on. Add inflected forms to the keys and set “Whole words only: no” - new ArcVisione entries do this by default.",
+            "With whole words on, ST treats non-ASCII letters (ą, ł, é...) as word boundaries, so results are random. Check entries with the “Key test” in the lorebook editor."
+          ]
+        },
+        {
+          "title": "6. What not to expect",
+          "body": [
+            "This isn’t a game with stats, inventory or quests - it’s a story told by the model. Consistency depends on the model and the context length.",
+            "Smaller local models lose threads sooner and speak for you more often. A shorter card, fewer “always in context” entries and summaries help."
+          ]
+        },
+        {
+          "title": "7. Fan mode",
+          "body": [
+            "Inspired mode (default) builds a world in the style of a genre or a known title, but with its own names, characters and places.",
+            "Fan mode uses canonical names from someone else’s world, at your own responsibility. The card gets a fan work tag, and entries the model wasn’t sure about are marked “to verify” (only in ArcVisione, not in the ST file)."
+          ]
+        }
+      ]
     }
   }
 }

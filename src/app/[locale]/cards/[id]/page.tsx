@@ -8,11 +8,13 @@ import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import { CardLorebookPicker } from "@/components/lorebooks/card-lorebook-picker";
 import { SavePersonaButton } from "@/components/personas/save-persona-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { getVisibleCard } from "@/lib/cards/store";
+import { listMyLorebooks, visibleLorebookRef } from "@/lib/lorebooks/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
@@ -43,6 +45,10 @@ async function CardContent({
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();
+  // Lorebook karty tylko, gdy oglądający go widzi (visibility.ts); podpinanie: autor z kontem.
+  const lorebook = card.lorebookId ? await visibleLorebookRef(viewer, card.lorebookId) : null;
+  const canAttach = card.canEdit && viewer.kind === "user";
+  const myLorebooks = canAttach ? await listMyLorebooks(viewer) : [];
 
   return (
     <article className="flex flex-col gap-6">
@@ -107,6 +113,37 @@ async function CardContent({
               <p className="text-xs text-muted-foreground">{t("compressHint")}</p>
             </>
           )}
+          {(lorebook || canAttach) && (
+            <section className="mt-2 flex flex-col gap-2 rounded-xl border p-3">
+              <h2 className="font-heading font-semibold">{t("lorebook")}</h2>
+              {lorebook ? (
+                <>
+                  <Link
+                    href={`/open-world/lorebooks/${lorebook.id}`}
+                    className="text-sm underline underline-offset-4"
+                  >
+                    {t("lorebookLink", { name: lorebook.name, count: lorebook.entryCount })}
+                  </Link>
+                  <a
+                    href={`/api/lorebooks/${lorebook.id}/export`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {t("lorebookDownload")}
+                  </a>
+                  <p className="text-xs text-muted-foreground">{t("lorebookHint")}</p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("lorebookNone")}</p>
+              )}
+              {canAttach && (
+                <CardLorebookPicker
+                  cardId={card.id}
+                  currentId={card.lorebookId}
+                  options={myLorebooks.map((b) => ({ id: b.id, name: b.name }))}
+                />
+              )}
+            </section>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -123,6 +160,7 @@ async function CardContent({
               visibility={card.visibility}
               rating={card.rating}
               cardSize={card.cardSize}
+              kind={card.kind}
             />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">

@@ -11,7 +11,8 @@
     "logout": "Wyloguj",
     "myCards": "Moje karty",
     "myPersonas": "Moje persony",
-    "admin": "Admin"
+    "admin": "Admin",
+    "openWorld": "Open World RPG"
   },
   "LocaleSwitcher": {
     "label": "Język",
@@ -503,7 +504,12 @@
     "languageNone": "nie określono",
     "modify": "Zmodyfikuj z AI",
     "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja.",
-    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian."
+    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian.",
+    "lorebook": "Lorebook",
+    "lorebookLink": "{name} (wpisy: {count})",
+    "lorebookDownload": "Pobierz lorebook (World Info)",
+    "lorebookHint": "Lorebook jest też w pliku PNG karty: w SillyTavern włączysz go przez More... -> Import Card Lore.",
+    "lorebookNone": "Karta nie ma lorebooka."
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -694,7 +700,8 @@
   },
   "CardBadges": {
     "private": "prywatna",
-    "small": "Small"
+    "small": "Small",
+    "world": "świat"
   },
   "Categories": {
     "ratings": {
@@ -789,7 +796,15 @@
       "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "language": "Język karty",
-    "languageNone": "nie określono"
+    "languageNone": "nie określono",
+    "kind": "Typ karty",
+    "kindCharacter": "Postać",
+    "kindWorld": "Świat (Open World RPG)",
+    "kindWorldHint": "Karta zawiera lorebook - może to karta świata? Karty świata trafiają do galerii Open World RPG.",
+    "lorebookFound": "W karcie jest lorebook „{name}” (wpisy: {count}).",
+    "lorebookImport": "Zapisz lorebook razem z kartą (ta sama widoczność i kategoria)",
+    "lorebookGuest": "Lorebook zapiszesz po zalogowaniu; jako gość zapisana zostanie sama karta.",
+    "greetingsKept": "Zachowane warianty startu: {count}."
   },
   "SceneHeader": {
     "label": "Znacznik sceny:",
@@ -989,6 +1004,83 @@
       "hint": "Wpisy „zawsze w kontekście” zajmują budżet w każdej wiadomości; pozostałe tylko po wzmiance.",
       "estimated": "Liczby przybliżone (model lokalny niedostępny).",
       "over": "Wszystkie wpisy naraz nie zmieszczą się w budżecie - ST pominie te o najniższej ważności."
+    },
+    "attach": {
+      "label": "Lorebook karty",
+      "none": "brak",
+      "hint": "Tylko Twoje lorebooki. Cudzy publiczny lorebook najpierw skopiuj do swoich. Kategoria karty musi być co najmniej taka jak lorebooka."
+    }
+  },
+  "OpenWorld": {
+    "title": "Open World RPG",
+    "intro": "Karty świata dla SillyTavern: model prowadzi opowieść jako narrator, a lorebook podsuwa mu frakcje, miejsca i postaci wtedy, gdy pojawią się w rozmowie. Ty grasz swoją postacią w tym świecie.",
+    "gallery": "Galeria światów",
+    "entries": {
+      "world": "Nowy świat",
+      "worldHint": "Kreator krok po kroku: opis świata, narrator, frakcje, miejsca, NPC, zasady i plotki, start przygody.",
+      "quick": "Szybki kreator świata",
+      "quickHint": "Jedna runda pytań i gotowy świat z lorebookiem na 8-12 wpisów.",
+      "lorebooks": "Lorebooki",
+      "lorebooksHint": "Twoje i publiczne lorebooki: edycja wpisów, przegląd, test kluczy, import i eksport World Info.",
+      "persona": "Persona do świata",
+      "personaHint": "Postać gracza dopasowana do karty świata (kreator persony)."
+    },
+    "help": {
+      "title": "Help - jak korzystać z kart świata",
+      "sections": [
+        {
+          "title": "1. Jak przenieść świat do SillyTavern",
+          "body": [
+            "Pobierz kartę PNG i zaimportuj ją w SillyTavern jak każdą kartę. Lorebook jest zapisany w karcie, ale ST nie włącza go sam: przy imporcie zapyta o import lorebooka, a jeśli to pominiesz - otwórz kartę i wybierz More... -> Import Card Lore.",
+            "Możesz też pobrać sam lorebook jako plik World Info (JSON) i zaimportować go w panelu World Info. Plik World Info otworzysz w każdym edytorze zgodnym z SillyTavern."
+          ]
+        },
+        {
+          "title": "2. Jak to działa (i czego model nie pamięta)",
+          "body": [
+            "Karta świata opisuje świat prozą i daje modelowi rolę narratora (Game Mastera). Nazwa karty to nazwa świata - nie jest osobą, z którą rozmawiasz.",
+            "Model nie ma pamięci między wiadomościami. Widzi tylko to, co jest w prompcie: kartę, ostatnie wiadomości i wpisy lorebooka, które ST dołożył, bo w rozmowie padło ich słowo kluczowe. Wszystko inne - imiona z dawnych scen, zawarte umowy - zapomina, gdy wypadnie z kontekstu.",
+            "Dlatego lorebook to fakty stałe (frakcje, miejsca, NPC, zasady), a bieżącą fabułę zapamiętują rozszerzenia z punktu 4."
+          ]
+        },
+        {
+          "title": "3. Ustawienia World Info w SillyTavern",
+          "body": [
+            "Scan Depth: 4 lub więcej - ST szuka słów kluczowych w tylu ostatnich wiadomościach.",
+            "Context % / Budget: domyślnie 25% kontekstu. Pasek „Koszt w kontekście” w edytorze lorebooka pokazuje, ile zajmują wpisy. Włącz alert przekroczenia budżetu (Alert on overflow).",
+            "W ustawieniach promptu (AI Response Configuration) zostaw włączone Prefer Char. Prompt i Prefer Char. Instructions - wtedy działają instrukcje narratora zapisane w karcie świata."
+          ]
+        },
+        {
+          "title": "4. Pamięć rozmowy - polecane rozszerzenia",
+          "body": [
+            "Summarize (wbudowane w ST): co jakiś czas streszcza rozmowę, żeby wydarzenia nie znikały z kontekstu.",
+            "Vector Storage i Data Bank (wbudowane): wyszukują dawne wiadomości i dokumenty podobne do bieżącej sceny. Wymagają źródła embeddingów.",
+            "Opcjonalnie RPG Companion (rozszerzenie SpicyMarinara, instalacja z repozytorium GitHub w panelu Extensions): śledzi stan gry - postaci, ekwipunek, zadania."
+          ]
+        },
+        {
+          "title": "5. Klucze po polsku",
+          "body": [
+            "SillyTavern porównuje słowa dosłownie. „Mistrz Gildii” nie włączy się po słowach „Mistrza Gildii”, jeśli każesz mu szukać całych słów. Dopisz w kluczach formy odmiany i ustaw „Tylko całe słowa: nie” - nowe wpisy ArcVisione mają to domyślnie.",
+            "Przy włączonych całych słowach ST traktuje polskie litery (ą, ł, ś...) jak granicę słowa, więc wyniki są przypadkowe. Sprawdź wpisy w „Teście kluczy” w edytorze lorebooka."
+          ]
+        },
+        {
+          "title": "6. Czego się nie spodziewać",
+          "body": [
+            "To nie jest gra ze statystykami, ekwipunkiem ani questami - to opowieść prowadzona przez model. Konsekwencja zależy od modelu i długości kontekstu.",
+            "Mniejsze modele lokalne gubią wątki szybciej i częściej mówią za Ciebie. Pomaga krótsza karta, mniej wpisów „zawsze w kontekście” i streszczenia."
+          ]
+        },
+        {
+          "title": "7. Tryb Fanowski",
+          "body": [
+            "Tryb Inspirowany (domyślny) tworzy świat w konwencji gatunku albo znanego tytułu, ale z własnymi nazwami, postaciami i miejscami.",
+            "Tryb Fanowski używa kanonicznych nazw z cudzego świata, na Twoją odpowiedzialność. Karta dostaje tag fan work, a wpisy, których model nie był pewien, są oznaczone „do sprawdzenia” (tylko w ArcVisione, nie w pliku dla ST)."
+          ]
+        }
+      ]
     }
   }
 }
