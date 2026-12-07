@@ -506,4 +506,21 @@ describe("K5: import / eksport lorebooków i character_book w karcie", () => {
     expect(card.lorebook?.visibility).toBe("PUBLIC");
     expect(JSON.parse(card.lorebook!.entries[0]!.stExtra)).toEqual({ probability: 50 });
   });
+
+  it("tokeny wpisów (K7): tylko zalogowany, liczby w kolejności, limit wejścia", async () => {
+    const { POST } = await import("@/app/api/lorebooks/tokens/route");
+    as("guest");
+    expect((await POST(req("/api/lorebooks/tokens", "POST", { texts: ["a"] }))).status).toBe(401);
+    as("author");
+    const res = await POST(
+      req("/api/lorebooks/tokens", "POST", { texts: ["", "abcd".repeat(10)] }),
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { counts: number[]; exact: boolean };
+    expect(json.counts).toHaveLength(2);
+    expect(json.counts[1]).toBeGreaterThan(0);
+    expect(json.exact).toBe(false); // tryb mock: przybliżenie
+    const tooMany = { texts: Array.from({ length: 301 }, () => "x") };
+    expect((await POST(req("/api/lorebooks/tokens", "POST", tooMany))).status).toBe(400);
+  });
 });
