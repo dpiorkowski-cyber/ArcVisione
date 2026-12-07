@@ -93,6 +93,16 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
 - **D9d kreator świata szybki - od razu** (osobne recipe, wzór: szybki kreator kart): runda 1
   pytania (z obrazem) -> „Dalej”: A Description + narrator, B lorebook 8-12 wpisów różnych typów,
   C First Message + 2 warianty, D tagi + prompt obrazu, E persona. Ten sam format bloków i parser.
+- **D10 generatory wpisów**: jeden mechanizm w zakładce Lorebooki („Generuj wpisy”) i w kreatorze
+  („Więcej”). **a)** typy: frakcja, miejsce, NPC, zasada, plotka / zaczepka, własne (polecenie
+  tekstem); 1-8 wpisów na uruchomienie. **b)** model dostaje: opis świata (Description podpiętej karty
+  `WORLD`, a dla samodzielnego lorebooka - jego opis), indeks lorebooka, pełne wpisy zaznaczone jako
+  kontekst. **c)** wyniki = propozycje (dodaj / odrzuć / popraw ręcznie) z przeglądem lorebooka.
+  **d)** recipe `lorebook-entry-generator.yaml`, gateway + kolejka GPU, fixture'y mock, „Kontynuuj”.
+  **e)** tylko we własnym lorebooku (cudzy -> kopia); nsfw obcinane do kategorii lorebooka i
+  uprawnień; działa też dla lorebooków kart postaci. **f)** bez „bieżących wydarzeń” (fabuła ->
+  Summarize). **g)** poprawianie ZAZNACZONYCH wpisów („dopisz warianty kluczy”, „skróć”, „przepisz
+  po polsku”, „popraw z AI” z przeglądu) - wynik do `pending` przy wpisie.
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -139,5 +149,5 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
 
 ## Decyzje otwarte
-- D10: generatory wpisów. D11: dostęp (gość, NSFW, provider) i Help.
+- D11: dostęp (gość, NSFW, provider) i Help.
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
