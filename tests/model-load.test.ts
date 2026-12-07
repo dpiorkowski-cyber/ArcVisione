@@ -16,11 +16,13 @@ const config = (over: Partial<Env>): Env => ({
   LOCAL_LLM_MODEL: MODEL,
   LOCAL_LLM_LLAMACPP_ARGS: "",
   LOCAL_LLM_LOAD_CONTEXT: undefined,
+  // Mniejszy od kontekstu załadowanego modelu: testy argumentów nie zmieniają kontekstu.
+  LOCAL_LLM_CONTEXT: 16384,
   LEMONADE_ADMIN_API_KEY: undefined,
   ...over,
 });
 
-function lemonade(loadedArgs: string, loadStatus = 200) {
+function lemonade(loadedArgs: string, loadStatus = 200, loadedCtx = 20370) {
   const calls: { url: string; body?: unknown; auth?: string }[] = [];
   const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const headers = (init?.headers ?? {}) as Record<string, string>;
@@ -35,7 +37,7 @@ function lemonade(loadedArgs: string, loadStatus = 200) {
           {
             model_name: MODEL,
             recipe_options: {
-              ctx_size: 20370,
+              ctx_size: loadedCtx,
               llamacpp_args: loadedArgs,
               llamacpp_backend: "vulkan",
             },
@@ -65,14 +67,45 @@ describe("argumenty llama.cpp dla ArcVisione", () => {
     expect(llamacppArgsSchema.safeParse("-t 6; rm -rf /").success).toBe(false);
   });
 
-  it("puste ustawienie albo tryb mock: bez zapytań do Lemonade", async () => {
+  it("tryb mock: bez zapytań do Lemonade", async () => {
     const { fetchImpl, calls } = lemonade(LOADED);
-    expect(await ensureLocalModelOptions({ fetchImpl, log: quiet, config: config({}) })).toBe(
-      "off",
-    );
     const mock = config({ LOCAL_LLM_MODE: "mock", LOCAL_LLM_LLAMACPP_ARGS: "-ctk q8_0" });
     expect(await ensureLocalModelOptions({ fetchImpl, log: quiet, config: mock })).toBe("off");
     expect(calls).toHaveLength(0);
+  });
+
+  it("bez własnych argumentów, kontekst >= LOCAL_LLM_CONTEXT: tylko /health", async () => {
+    const { fetchImpl, calls } = lemonade(LOADED, 200, 32768);
+    const cfg = config({ LOCAL_LLM_CONTEXT: 32768 });
+    expect(await ensureLocalModelOptions({ fetchImpl, log: quiet, config: cfg })).toBe("unchanged");
+    expect(calls.map((c) => c.url.split("/").at(-1))).toEqual(["health"]);
+    // Większy kontekst załadowanego modelu zostaje.
+    const big = lemonade(LOADED, 200, 65536);
+    expect(
+      await ensureLocalModelOptions({ fetchImpl: big.fetchImpl, log: quiet, config: cfg }),
+    ).toBe("unchanged");
+  });
+
+  it("bez własnych argumentów, kontekst za mały: przeładowanie z LOCAL_LLM_CONTEXT i argumentami modelu", async () => {
+    const { fetchImpl, calls } = lemonade(LOADED, 200, 20370);
+    const cfg = config({ LOCAL_LLM_CONTEXT: 32768 });
+    expect(await ensureLocalModelOptions({ fetchImpl, log: quiet, config: cfg })).toBe("reloaded");
+    expect(calls.find((c) => c.url.endsWith("/load"))!.body).toEqual({
+      model_name: MODEL,
+      llamacpp_args: LOADED,
+      ctx_size: 32768,
+      llamacpp_backend: "vulkan",
+    });
+  });
+
+  it("model niezaładowany i bez własnych argumentów: nic nie ruszamy", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ all_models_loaded: [] }),
+    ) as unknown as typeof fetch;
+    expect(await ensureLocalModelOptions({ fetchImpl, log: quiet, config: config({}) })).toBe(
+      "off",
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("te same argumenty (inna kolejność): bez przeładowania", async () => {

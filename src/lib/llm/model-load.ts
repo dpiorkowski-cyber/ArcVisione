@@ -4,7 +4,9 @@ import { env, type Env } from "@/lib/env";
 // Argumenty llama.cpp dla ArcVisione (decyzja autora 2026-12-07): przed odpowiedzią modelu
 // lokalnego sprawdzamy w Lemonade (GET /health) opcje załadowanego modelu i - gdy różnią się
 // od ustawień (LOCAL_LLM_LLAMACPP_ARGS, LOCAL_LLM_LOAD_CONTEXT) - przeładowujemy go przez
-// POST /load (bez save_options: zapisane ustawienia modelu w Lemonade zostają). Lemonade bez
+// POST /load (bez save_options: zapisane ustawienia modelu w Lemonade zostają). Także bez
+// własnych argumentów: model z kontekstem mniejszym niż LOCAL_LLM_CONTEXT jest przeładowywany
+// z tym kontekstem (argumenty jak w załadowanym modelu). Lemonade bez
 // kluczy nie wymaga autoryzacji; z kluczami argumenty wymagają LEMONADE_ADMIN_API_KEY
 // (inaczej 403 admin_required). Klucz nigdy nie trafia do logów ani odpowiedzi.
 // Koszt: przeładowanie trwa (tu limit czasu do pierwszego tokenu) i dotyczy też SillyTavern
@@ -41,6 +43,17 @@ export function normalizeArgs(args: string): string {
   return groups.sort().join(" ");
 }
 
+/**
+ * Kontekst, z którym model ma być załadowany: `LOCAL_LLM_LOAD_CONTEXT`, a bez niego co najmniej
+ * `LOCAL_LLM_CONTEXT` (decyzja autora 2026-12-07: Lemonade z 20370 przy budżecie ArcVisione 32768
+ * ucinał długie sesje Big Card). Większy kontekst załadowanego modelu zostaje.
+ */
+function wantedContext(config: Env, loaded: number | undefined): number | undefined {
+  if (config.LOCAL_LLM_LOAD_CONTEXT !== undefined) return config.LOCAL_LLM_LOAD_CONTEXT;
+  if (loaded === undefined) return undefined;
+  return Math.max(loaded, config.LOCAL_LLM_CONTEXT);
+}
+
 export type LoadOutcome = "off" | "unchanged" | "reloaded" | "failed";
 
 /** Tylko do przeładowania raz na zmianę ustawień, gdy Lemonade nie podaje opcji w /health. */
@@ -56,8 +69,8 @@ export async function ensureLocalModelOptions({
   /** Tylko testy: konfiguracja zamiast `env()`. */
   config?: Env;
 } = {}): Promise<LoadOutcome> {
-  const args = config.LOCAL_LLM_LLAMACPP_ARGS.trim();
-  if (config.LOCAL_LLM_MODE === "mock" || !args) return "off";
+  if (config.LOCAL_LLM_MODE === "mock") return "off";
+  const ownArgs = config.LOCAL_LLM_LLAMACPP_ARGS.trim();
   const base = config.LOCAL_LLM_BASE_URL;
   const model = config.LOCAL_LLM_MODEL;
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -84,7 +97,11 @@ export async function ensureLocalModelOptions({
     // Brak odpowiedzi /health: próbujemy załadować (błąd i tak wyjdzie przy /load).
   }
 
-  const ctx = config.LOCAL_LLM_LOAD_CONTEXT ?? current?.ctx_size;
+  // Bez własnych argumentów: argumenty załadowanego modelu (zmienia się tylko kontekst).
+  // Nieznane (model niezaładowany, /health bez opcji) = nic nie ruszamy.
+  const args = ownArgs || current?.llamacpp_args;
+  if (args === undefined) return "off";
+  const ctx = wantedContext(config, current?.ctx_size);
   const wanted = `${normalizeArgs(args)}|${ctx ?? ""}`;
   if (current?.llamacpp_args !== undefined) {
     const loaded = `${normalizeArgs(current.llamacpp_args)}|${ctx === undefined ? "" : (current.ctx_size ?? "")}`;
@@ -117,7 +134,11 @@ export async function ensureLocalModelOptions({
       return "failed";
     }
     lastApplied = wanted;
-    log(`[llm] model przeładowany z argumentami ArcVisione (${Date.now() - started} ms)`);
+    log(
+      `[llm] model przeładowany przez ArcVisione: kontekst ${ctx ?? "bez zmian"}${
+        ownArgs ? ", argumenty z ustawień" : ""
+      } (${Date.now() - started} ms)`,
+    );
     return "reloaded";
   } catch {
     log("[llm] przeładowanie modelu z argumentami ArcVisione: brak odpowiedzi Lemonade");
