@@ -60,6 +60,25 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   **c)** „Zapisz kartę” = jedna transakcja: karta `WORLD` + nowy `Lorebook` (kategoria = karty) +
   powiązanie; ponowny zapis z tej sesji aktualizuje ten sam lorebook. **d)** od razu: start kreatora
   od istniejącego lorebooka (własnego albo kopii publicznego wg D2b), wpisy wczytane do szkicu.
+- **D8 budżety i jakość** (po artykule Arcanum RPGs o lorebookach ST, 2026-10):
+  **a)** progi miękkie (ostrzeżenie): Description <= 1200 tok., `system_prompt` 150-250, PHI <= 60,
+  First Message / wariant 150-400, wpisy na start 8-25, treść wpisu 50-150 (ostrzeżenie > 250),
+  klucze 2-6, `constant` <= 2; twarde (zod): `system_prompt` 1000 tok., PHI 300, 300 wpisów,
+  treść 8000 znaków, 20 kluczy po 100 znaków. Liczenie przez `countTokens`.
+  **b)** ostrzeżenia i „przegląd lorebooka” (też dla importowanych): klucze krótkie / pospolite /
+  nazwa karty jako klucz / bez wariantów / zaczynające się od „The / A”, zduplikowane klucze,
+  pozycje Author's Note, wpisy ponad budżet, wpisy-dialogi `{{user}}:` / `{{char}}:` w lorebooku karty
+  świata - lista z „popraw”, bez automatycznych napraw; **test kluczy**: wklejona wiadomość ->
+  które wpisy by się odpaliły (pomysł z CharacterVault, bez ich kodu - GPL-3).
+  **c)** pasek „koszt stały” (Description + `system_prompt` + PHI + wpisy `constant`) i budżet
+  lorebooka ST (domyślnie 25% kontekstu) względem `LOCAL_LLM_CONTEXT`.
+  **d1)** treść nie po angielsku: klucze z formami odmiany + `match_whole_words: false` we wpisie.
+  **e)** wpisy NPC i miejsc domyślnie `sticky: 3`.
+  **f)** wpis NPC = fakty prozą + 1-2 charakterystyczne kwestie w cudzysłowie (bez Ali:Chat).
+  Zasady treści wpisu: jeden temat, samodzielny, zaczyna się od nazwy, pełne zdania w czasie
+  teraźniejszym; lorebook = fakty stałe, nie bieżąca fabuła (ta -> Summarize w ST).
+  Help na górze: lorebook z pobranej karty działa dopiero po More... -> Import Card Lore;
+  obok „Pobierz PNG” od razu „Pobierz lorebook (World Info)”.
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -87,6 +106,24 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
 - Słabe klucze w przykładzie („General”, „Power”, „Order”) odpalają się ciągle - kreator i
   generatory mają dawać klucze konkretne (nazwy własne, rzadkie słowa).
 
+## Mapowanie ST <-> `character_book` (kod SillyTavern, gałąź release, 2026-12-07)
+- Eksport ST (`convertWorldInfoToCharacterBook`, `src/endpoints/characters.js`): `id`=uid, `keys`,
+  `secondary_keys`, `comment`, `content`, `constant`, `selective`, `insertion_order`=order,
+  `enabled`=!disable, `position` = 0 ? `before_char` : `after_char`, `use_regex: true`; reszta w
+  `extensions` (snake_case): `position` (numer 0-7), `exclude_recursion`, `display_index`,
+  `probability`, `useProbability`, `depth`, `selectiveLogic`, `outlet_name`, `group`,
+  `group_override`, `group_weight`, `prevent_recursion`, `delay_until_recursion`, `scan_depth`,
+  `match_whole_words`, `use_group_scoring`, `case_sensitive`, `automation_id`, `role`, `vectorized`,
+  `sticky`, `cooldown`, `delay`, `match_*`, `triggers`, `ignore_budget`. Książka: tylko `name`.
+- Import ST (`convertCharacterBook`, `public/scripts/world-info.js`; przeczytany ze streszczenia,
+  do potwierdzenia testem importu): te same klucze z `extensions`; `extensions.position` wygrywa nad
+  `position`; tytuł z `comment` (`name` ignorowane); brak `enabled` = wpis wyłączony; `priority`,
+  `case_sensitive` z poziomu wpisu i ustawienia książki (`scan_depth`, `token_budget`,
+  `recursive_scanning`) ignorowane.
+- Wnioski: tytuł w `name` i `comment`; zawsze `enabled`; `stExtra` -> `extensions` (snake_case) w
+  karcie i camelCase w pliku World Info; numer pozycji też w `extensions.position`; bez nadpisywania
+  `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
+
 ## Decyzje otwarte
-- D8: budżety tokenów (Description, liczba i długość wpisów, `constant`).
+- D9: przebieg kreatora świata. D10: generatory wpisów. D11: dostęp (gość, NSFW, provider) i Help.
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
