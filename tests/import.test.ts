@@ -96,3 +96,29 @@ describe("import karty V3 (nowsze SillyTavern)", () => {
     expect(parseImportedCard(file)).toEqual(expected);
   });
 });
+
+describe("alternate_greetings i pola narratora (Open World, K4)", () => {
+  const world = {
+    ...fields,
+    alternateGreetings: ["Start w porcie.", "Start na targu."],
+    systemPrompt: "{{original}}\n\nNarrator prowadzi świat.",
+    postHistory: "{{original}}\n\n{{user}} decyduje za siebie.",
+  };
+
+  it("eksport V2 ma alternate_greetings, system_prompt i post_history_instructions", () => {
+    const v2 = buildCardV2(world, meta);
+    expect(v2.data.alternate_greetings).toEqual(world.alternateGreetings);
+    expect(v2.data.system_prompt).toBe(world.systemPrompt);
+    expect(v2.data.post_history_instructions).toBe(world.postHistory);
+  });
+
+  it("puste warianty są pomijane w eksporcie", () => {
+    const v2 = buildCardV2({ ...fields, alternateGreetings: ["  ", "B"] }, meta);
+    expect(v2.data.alternate_greetings).toEqual(["B"]);
+  });
+
+  it("import zachowuje warianty i pola narratora (round-trip)", async () => {
+    const file = embedCharaJson(await png(), JSON.stringify(buildCardV2(world, meta)));
+    expect(parseImportedCard(file)).toEqual(world);
+  });
+});

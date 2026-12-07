@@ -26,6 +26,10 @@ export async function GET(
       description: card.description,
       firstMessage: card.firstMessage,
       tags: card.tags,
+      alternateGreetings: card.alternateGreetings,
+      ...(card.kind === "WORLD"
+        ? { systemPrompt: card.systemPrompt, postHistory: card.postHistory }
+        : {}),
     },
     card.imageKey,
     {

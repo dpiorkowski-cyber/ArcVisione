@@ -963,7 +963,9 @@ export function parseAssistantMessage(
   const cardBlocks = Boolean(fullDescription || resumed || firstMessage || options.currentCard);
   const tags =
     labeledTags ??
-    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined) ??
+    (cardBlocks && (result.description || result.firstMessage)
+      ? extractTags(outside)
+      : undefined) ??
     // Bez linii „Tags:” - tagi z sekcji [Tags] pełnego Description (Big Card, q8_0, 2026-12-07).
     (fullDescription && result.description ? tagsFromSection(result.description) : undefined);
   if (tags) result.tags = tags;

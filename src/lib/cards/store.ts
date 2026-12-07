@@ -14,6 +14,8 @@ import { filtersWhere, type CardFilters } from "./filters";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { hasPersona, userPersonaSchema, type CardFields, type UserPersona } from "./schema";
 import { sceneStyleOf, type SceneHeaderStyle } from "./scene-header";
+import { cleanGreetings } from "./export";
+import { parseCardKind, type CardKind } from "./kind";
 
 /**
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
@@ -54,6 +56,30 @@ function imagePromptValue(fields: StoredCardFields): string | null | undefined {
 function sceneHeaderValue(fields: StoredCardFields): string | null | undefined {
   if (fields.sceneHeaderModel === undefined) return undefined;
   return fields.sceneHeaderModel?.trim() || null;
+}
+
+/** `alternate_greetings` jako JSON; undefined = bez zmiany, pusta lista = null. */
+function greetingsValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.alternateGreetings === undefined) return undefined;
+  const list = cleanGreetings(fields.alternateGreetings);
+  return list.length ? JSON.stringify(list) : null;
+}
+
+/** Pola narratora (karta świata); undefined = bez zmiany, pusty tekst = null. */
+function optionalText(value: string | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  return value.trim() || null;
+}
+
+/** Warianty startu z bazy (JSON); uszkodzone = brak. */
+export function parseStoredGreetings(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = z.array(z.string()).safeParse(JSON.parse(raw));
+    return parsed.success ? cleanGreetings(parsed.data) : [];
+  } catch {
+    return [];
+  }
 }
 import {
   canEditCard,
@@ -112,6 +138,14 @@ export interface CardView {
   sceneHeaderModel: string | null;
   /** Propozycja persony usera do roleplayu z tą postacią (nie trafia do eksportu). */
   userPersona: UserPersona | null;
+  /** Typ karty: postać albo świat (Open World). */
+  kind: CardKind;
+  /** Lorebook główny (id; widoczność sprawdza strona / eksport przez visibility.ts). */
+  lorebookId: string | null;
+  alternateGreetings: string[];
+  /** Karta świata: rola narratora i post-history (puste = brak). */
+  systemPrompt: string;
+  postHistory: string;
   imageKey: string | null;
   version: number;
   createdAt: string;
@@ -162,6 +196,11 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
     imagePrompt: row.imagePrompt,
     sceneHeaderModel: row.sceneHeaderModel,
     userPersona: parseStoredPersona(row.userPersona),
+    kind: parseCardKind(row.kind),
+    lorebookId: row.lorebookId,
+    alternateGreetings: parseStoredGreetings(row.alternateGreetings),
+    systemPrompt: row.systemPrompt ?? "",
+    postHistory: row.postHistory ?? "",
     imageKey: row.imageKey,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -207,6 +246,8 @@ interface NewCardSource {
   artStyle?: ArtStyle | null;
   cardSize?: CardSize;
   language?: RecipeLanguage | null;
+  /** Typ karty (domyślnie CHARACTER). */
+  kind?: CardKind;
 }
 
 export interface SaveSessionCard extends NewCardSource {
@@ -238,6 +279,11 @@ function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date)
     imagePrompt: imagePromptValue(fields) ?? null,
     sceneHeaderModel: sceneHeaderValue(fields) ?? null,
     userPersona: userPersonaValue(fields) ?? null,
+    kind: source.kind ?? "CHARACTER",
+    alternateGreetings: greetingsValue(fields) ?? null,
+    // Instrukcje narratora tylko w karcie świata (D3: wyjątek od reguły „karta bez instrukcji”).
+    systemPrompt: source.kind === "WORLD" ? (optionalText(fields.systemPrompt) ?? null) : null,
+    postHistory: source.kind === "WORLD" ? (optionalText(fields.postHistory) ?? null) : null,
     imageKey: source.imageKey,
     tokenEstimate: estimateTokens(fields.description),
     sourceRecipe: source.recipeKey,
@@ -348,7 +394,16 @@ export async function getEditableCard(viewer: Viewer, id: string, now = new Date
   return card?.canEdit ? card : null;
 }
 
-export async function updateCard(id: string, fields: StoredCardFields): Promise<void> {
+/**
+ * Zmiana treści karty. Pola narratora (`systemPrompt`, `postHistory`) tylko dla `kind = WORLD`;
+ * bez `kind` (np. FM Builder) zostają bez zmian.
+ */
+export async function updateCard(
+  id: string,
+  fields: StoredCardFields,
+  kind?: CardKind,
+): Promise<void> {
+  const narrator = kind === "WORLD";
   await db.$transaction(async (tx) => {
     await tx.cardTag.deleteMany({ where: { cardId: id } });
     await tx.card.update({
@@ -361,6 +416,9 @@ export async function updateCard(id: string, fields: StoredCardFields): Promise<
         imagePrompt: imagePromptValue(fields),
         sceneHeaderModel: sceneHeaderValue(fields),
         userPersona: userPersonaValue(fields),
+        alternateGreetings: greetingsValue(fields),
+        systemPrompt: narrator ? optionalText(fields.systemPrompt) : undefined,
+        postHistory: narrator ? optionalText(fields.postHistory) : undefined,
         tokenEstimate: estimateTokens(fields.description),
         version: { increment: 1 },
         tags: tagsCreate(fields.tags),

@@ -176,6 +176,51 @@ async function CardContent({
                 />
               </section>
 
+              {card.alternateGreetings.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="font-heading text-lg font-semibold">
+                    {t("alternateGreetings", { count: card.alternateGreetings.length })}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{t("alternateGreetingsHint")}</p>
+                  {card.alternateGreetings.map((greeting, i) => (
+                    <div key={i} className="flex flex-col gap-1 rounded-lg border p-2">
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        {t("alternateGreetingLabel", { n: i + 1 })}
+                      </p>
+                      <ExpandableText
+                        text={greeting}
+                        className="text-sm"
+                        expandLabel={t("expand")}
+                        collapseLabel={t("collapse")}
+                      />
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              {card.kind === "WORLD" && (card.systemPrompt || card.postHistory) && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="font-heading text-lg font-semibold">{t("narrator")}</h2>
+                  <p className="text-xs text-muted-foreground">{t("narratorHint")}</p>
+                  {card.systemPrompt && (
+                    <ExpandableText
+                      text={card.systemPrompt}
+                      className="font-mono text-xs"
+                      expandLabel={t("expand")}
+                      collapseLabel={t("collapse")}
+                    />
+                  )}
+                  {card.postHistory && (
+                    <ExpandableText
+                      text={card.postHistory}
+                      className="font-mono text-xs"
+                      expandLabel={t("expand")}
+                      collapseLabel={t("collapse")}
+                    />
+                  )}
+                </section>
+              )}
+
               {card.imagePrompt && (
                 <section className="flex flex-col gap-2">
                   <div className="flex items-baseline justify-between gap-2">

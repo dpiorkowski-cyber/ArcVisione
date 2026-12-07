@@ -14,6 +14,9 @@ const fieldsSchema = z.object({
   description: text,
   first_mes: text,
   tags: z.array(z.unknown()).catch([]),
+  alternate_greetings: z.array(z.unknown()).catch([]),
+  system_prompt: text,
+  post_history_instructions: text,
 });
 // V2 i V3 (SillyTavern) trzymają pola w `data`; V1 na najwyższym poziomie.
 const cardJsonSchema = z.union([
@@ -64,10 +67,21 @@ export function parseImportedCard(data: Buffer): CardFields {
     .map((t) => t.trim().slice(0, CARD_LIMITS.tag))
     .filter(Boolean)
     .slice(0, CARD_LIMITS.tags);
+  const alternateGreetings = card.alternate_greetings
+    .filter((g): g is string => typeof g === "string" && g.trim() !== "")
+    .map((g) => g.slice(0, CARD_LIMITS.firstMessage))
+    .slice(0, CARD_LIMITS.alternateGreetings);
+  const systemPrompt = card.system_prompt.slice(0, CARD_LIMITS.systemPrompt);
+  const postHistory = card.post_history_instructions.slice(0, CARD_LIMITS.postHistory);
+  // Pola opcjonalne tylko, gdy niepuste. Instrukcje narratora są zachowane przy imporcie, ale
+  // zapisywane wyłącznie dla karty świata (store.ts).
   return {
     name: card.name.trim().slice(0, CARD_LIMITS.name),
     description: card.description.slice(0, CARD_LIMITS.description),
     firstMessage: card.first_mes.slice(0, CARD_LIMITS.firstMessage),
     tags,
+    ...(alternateGreetings.length ? { alternateGreetings } : {}),
+    ...(systemPrompt.trim() ? { systemPrompt } : {}),
+    ...(postHistory.trim() ? { postHistory } : {}),
   };
 }

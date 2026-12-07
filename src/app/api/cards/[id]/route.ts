@@ -60,7 +60,7 @@ export async function PATCH(
     return apiError("rating_not_allowed", 403);
   }
 
-  if (fields) await updateCard(id, fields);
+  if (fields) await updateCard(id, fields, card.kind);
   if (visibility || rating || artStyle !== undefined || language !== undefined) {
     await updateCardSettings(id, { visibility, rating, artStyle, language });
   }

@@ -11,6 +11,11 @@ export const CARD_LIMITS = {
   tags: 20,
   tag: 40,
   imagePrompt: 4_000,
+  /** `alternate_greetings` (warianty startu, D4). */
+  alternateGreetings: 10,
+  /** Karta świata: `system_prompt` / `post_history_instructions` (D3), twarde limity znaków. */
+  systemPrompt: 4_000,
+  postHistory: 1_200,
 } as const;
 
 /**
@@ -32,6 +37,15 @@ export const cardFieldsSchema = z.object({
   description: z.string().max(CARD_LIMITS.description),
   firstMessage: z.string().max(CARD_LIMITS.firstMessage),
   tags: z.array(z.string().trim().min(1).max(CARD_LIMITS.tag)).max(CARD_LIMITS.tags),
+  /** Warianty First Message (`alternate_greetings`); brak = bez zmiany przy zapisie. */
+  alternateGreetings: z
+    .array(z.string().max(CARD_LIMITS.firstMessage))
+    .max(CARD_LIMITS.alternateGreetings)
+    .optional(),
+  /** Tylko karta świata: rola narratora (`system_prompt`, z `{{original}}`). */
+  systemPrompt: z.string().max(CARD_LIMITS.systemPrompt).optional(),
+  /** Tylko karta świata: `post_history_instructions` (z `{{original}}`). */
+  postHistory: z.string().max(CARD_LIMITS.postHistory).optional(),
 });
 export type CardFields = z.infer<typeof cardFieldsSchema>;
 

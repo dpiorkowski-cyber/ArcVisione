@@ -53,6 +53,10 @@ export function CardOwnerTools({ card }: { card: CardView }) {
   const [firstMessage, setFirstMessage] = useState(card.firstMessage);
   const [tags, setTags] = useState(card.tags.join(", "));
   const [imagePrompt, setImagePrompt] = useState(card.imagePrompt ?? "");
+  const [greetings, setGreetings] = useState<string[]>(card.alternateGreetings);
+  const [systemPrompt, setSystemPrompt] = useState(card.systemPrompt);
+  const [postHistory, setPostHistory] = useState(card.postHistory);
+  const world = card.kind === "WORLD";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Kategoria wybrana ponad uprawnienia: nie zapisujemy, tylko pokazujemy ostrzeżenie
@@ -103,7 +107,15 @@ export function CardOwnerTools({ card }: { card: CardView }) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        card: { name, description, firstMessage, tags: splitTags(tags), imagePrompt },
+        card: {
+          name,
+          description,
+          firstMessage,
+          tags: splitTags(tags),
+          imagePrompt,
+          alternateGreetings: greetings,
+          ...(world ? { systemPrompt, postHistory } : {}),
+        },
       }),
     });
     if (ok) {
@@ -348,6 +360,71 @@ export function CardOwnerTools({ card }: { card: CardView }) {
               onChange={setFirstMessage}
             />
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>{t("alternateGreetings", { count: greetings.length })}</Label>
+            <p className="text-xs text-muted-foreground">{t("alternateGreetingsHint")}</p>
+            {greetings.map((greeting, i) => (
+              <div key={i} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {t("alternateGreetingLabel", { n: i + 1 })}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setGreetings(greetings.filter((_, j) => j !== i))}
+                  >
+                    {t("alternateGreetingRemove")}
+                  </Button>
+                </div>
+                <ExpandableTextarea
+                  value={greeting}
+                  rows={5}
+                  maxLength={CARD_LIMITS.firstMessage}
+                  expandLabel={t("expand")}
+                  collapseLabel={t("collapse")}
+                  onChange={(e) =>
+                    setGreetings(greetings.map((g, j) => (j === i ? e.target.value : g)))
+                  }
+                />
+              </div>
+            ))}
+            {greetings.length < CARD_LIMITS.alternateGreetings && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="self-start"
+                onClick={() => setGreetings([...greetings, ""])}
+              >
+                {t("alternateGreetingAdd")}
+              </Button>
+            )}
+          </div>
+          {world && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${ids}-system`}>{t("narratorSystem")}</Label>
+              <Textarea
+                id={`${ids}-system`}
+                value={systemPrompt}
+                rows={6}
+                className="font-mono text-xs"
+                maxLength={CARD_LIMITS.systemPrompt}
+                onChange={(e) => setSystemPrompt(e.target.value)}
+              />
+              <Label htmlFor={`${ids}-post`}>{t("narratorPostHistory")}</Label>
+              <Textarea
+                id={`${ids}-post`}
+                value={postHistory}
+                rows={3}
+                className="font-mono text-xs"
+                maxLength={CARD_LIMITS.postHistory}
+                onChange={(e) => setPostHistory(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t("narratorHint")}</p>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-image-prompt`}>{t("imagePrompt")}</Label>
             <Textarea
