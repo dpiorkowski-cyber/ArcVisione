@@ -1,7 +1,7 @@
 # Open World RPG - decyzje i plan
 
 Moduł do tworzenia kart świata (narrator / Game Master) z lorebookiem dla SillyTavern.
-Status: **zbieranie decyzji** (autor przechodzi je po kolei). Kod dopiero po zamknięciu wszystkich.
+Status: **decyzje zamknięte (2026-12-07)**, plan wdrożenia K1-K13 czeka na akceptację autora.
 Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World RPG.
 
 ## Założenia (z analizy szkicu, 2026-12-07)
@@ -103,6 +103,20 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   uprawnień; działa też dla lorebooków kart postaci. **f)** bez „bieżących wydarzeń” (fabuła ->
   Summarize). **g)** poprawianie ZAZNACZONYCH wpisów („dopisz warianty kluczy”, „skróć”, „przepisz
   po polsku”, „popraw z AI” z przeglądu) - wynik do `pending` przy wpisie.
+- **D11 dostęp i Help**: **a)** gość używa obu kreatorów świata (nsfw = off); zapis, zakładka
+  Lorebooki i generatory tylko z kontem; galeria Open World dla gościa = publiczne karty SAFE z
+  publicznymi lorebookami. **b)** NSFW jak przy kartach (`ownerMaxRating`, tylko model lokalny);
+  kategoria lorebooka ponad uprawnienia = 403. **c)** kreatory i generatory także na własnych
+  połączeniach API; tokeny szacunkowe poza Lemonade („≈” na pasku). **d)** ta sama kolejka i limity
+  co sesje kreatora. **e)** Help (pl/en, rozwijane): 1 Import Card Lore / osobny plik World Info,
+  2 jak to działa (uczciwie o pamięci), 3 ustawienia ST (Scan Depth 4+, budżet, Prefer Char.
+  Prompt / Instructions, alert budżetu), 4 pamięć rozmowy (Summarize, Vector Storage / Data Bank,
+  opcjonalnie RPG Companion - nazwy i linki sprawdzić przy pisaniu), 5 klucze po polsku + test
+  kluczy, 6 czego się nie spodziewać, 7 tryb Fanowski. **f)** bez linku do CharacterVault, tylko
+  „plik World Info otworzysz w każdym edytorze zgodnym z ST”.
+- **UX edytora** (po LoreWeaver): ustawienia wpisu nazwane zwykłym językiem („Zawsze aktywny”,
+  „Szansa włączenia”, „Pozostaje aktywny przez N wiadomości”), nazwy pól ST tylko w podpowiedzi.
+  Bez importu formatów spoza ST (NovelAI, Risu, Agnai, AI Dungeon).
 - **D2c widoczność**: lorebook ma własną prywatność i `rating`, wszystko przez `visibility.ts`
   (`visibleLorebooksWhere`, `canEditLorebook` + testy). Niezmiennik: kategoria karty >= kategoria
   lorebooka (inaczej 403 `rating_not_allowed`, bez cichego obniżania). Eksport / strona karty
@@ -148,6 +162,51 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   karcie i camelCase w pliku World Info; numer pozycji też w `extensions.position`; bez nadpisywania
   `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
 
+## Plan wdrożenia (do akceptacji autora)
+Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko za zgodą autora.
+
+- **K1 Schemat**: `prisma/schema.prisma` + migracja: `Lorebook` (ownerId, name, description, rating,
+  isPrivate, sourceLorebookId, sourceSyncedAt, timestamps), `LorebookEntry` (lorebookId, sourceEntryId,
+  name, category, keys, secondaryKeys, selective, selectiveLogic, content, constant, enabled, position,
+  insertionOrder, sticky, matchWholeWords, stExtra, editedByUser, pending, sourceRemoved, uncertain,
+  displayIndex), `Card.kind`, `Card.lorebookId`, `Card.systemPrompt`, `Card.postHistory`,
+  `Card.alternateGreetings` (JSON String). Nowe `src/lib/lorebooks/schema.ts` (zod, limity z D8).
+- **K2 Widoczność**: `src/lib/cards/visibility.ts` (`visibleLorebooksWhere`, `canEditLorebook`,
+  `galleryCardsWhere` z `kind` i warunkiem lorebooka, niezmiennik kategorii karta >= lorebook);
+  `tests/visibility.test.ts`.
+- **K3 Store + API lorebooków**: `src/lib/lorebooks/store.ts`; `api/lorebooks` (GET, POST),
+  `api/lorebooks/[id]` (GET, PATCH, DELETE), `.../entries` i `.../entries/[entryId]`,
+  `.../copy` (kopia z atrybucją), `.../sync` (pobierz zmiany ze źródła); podpięcie przez
+  `api/cards/[id]` (PATCH `lorebookId`, 403 `rating_not_allowed`); testy tras (wzór
+  `tests/routes-visibility.test.ts`).
+- **K4 Wspólne pola karty**: `alternate_greetings` (wszystkie karty), `system_prompt` / PHI (tylko
+  `WORLD`) w `src/lib/cards/schema.ts`, `draft.ts`, `export.ts`, `import.ts`, edytorach; testy.
+- **K5 Format ST**: `src/lib/lorebooks/st-format.ts` (World Info <-> model, `character_book` <->
+  model, `stExtra` snake_case / camelCase, tytuł w `name` + `comment`, zawsze `enabled`); osadzenie w
+  `export.ts`; `api/lorebooks/[id]/export`, `api/lorebooks/import`, import karty ST z lorebookiem;
+  fixture'y Frost Marshal i Tide Crown (nazwy plików ASCII); testy round-trip.
+- **K6 Przegląd i test kluczy**: `src/lib/lorebooks/lint.ts`, `src/lib/lorebooks/match.ts`
+  (reguły ST: bez rozróżniania wielkości liter, całe słowa, klucze `/regex/`, logika kluczy
+  drugorzędnych); testy, w tym polska odmiana.
+- **K7 UI lorebooków**: `/open-world/lorebooks`, `/open-world/lorebooks/[id]`
+  (`src/components/lorebooks/*`): lista, edytor wpisów z nazwami zwykłym językiem, przegląd, test
+  kluczy, tokeny, pasek „koszt stały”, kopia / sync; pl + en.
+- **K8 Zakładka i galerie**: `/open-world` (opis, Help, wejścia), galeria Open World, link w menu,
+  galeria główna tylko `CHARACTER`, Moje karty z oznaczeniem typu, strona karty: „Pobierz lorebook”,
+  wybór typu przy imporcie.
+- **K9 Kreator świata pełny**: `recipes/sillytavern-world-card-builder.yaml` (**treść do akceptacji
+  autora przed commitem**), rejestracja w `src/lib/recipes/schema.ts`, parser bloków (`Lorebook entry`,
+  narrator, warianty startu), fixture'y `tests/fixtures/<recipeKey>/...`, scalanie wpisów w `draft.ts`
+  (`edited` / `pending`), indeks lorebooka w `toModelMessages`, zapis w transakcji, start od
+  lorebooka, tryby Inspirowany / Fanowski.
+- **K10 Kreator świata szybki**: `recipes/sillytavern-world-card-quick.yaml` (akceptacja autora) +
+  fixture'y.
+- **K11 Generatory**: `recipes/lorebook-entry-generator.yaml` (akceptacja autora), sesja powiązana
+  z lorebookiem, propozycje dodaj / odrzuć / popraw, poprawianie zaznaczonych wpisów -> `pending`.
+- **K12 Persona do świata**: „Utwórz personę do tego startu” (kreator persony z kartą i wariantem).
+- **K13 Domknięcie**: testy całości, `status: phase-complete`, lista ręczna dla autora (import w ST:
+  Import Card Lore, sticky, `match_whole_words`, polskie klucze; kreatory na Lemonade).
+
 ## Decyzje otwarte
-- D11: dostęp (gość, NSFW, provider) i Help.
+- Brak. Czeka akceptacja planu wdrożenia (K1-K13).
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).
