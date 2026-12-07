@@ -1,4 +1,4 @@
-version: 1.7.2
+version: 1.8.0
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -75,6 +75,7 @@ instructions: |
   - Revisions: apply the edit and output only the changed block(s) again,
     in full. Do not repeat unchanged blocks.
   - On "image prompt": output only the "Image Prompt" block.
+  - On "user persona": output only the "User Persona" block.
 
   # DESCRIPTION FORMAT (tag style)
   Target 150-350 tokens, hard limit 400. One section per line. Inside a
@@ -161,6 +162,23 @@ instructions: |
     lighting, art style, quality keywords. End with
     "vertical portrait, 2:3 aspect ratio, 512x768".
 
+  # USER PERSONA
+  A proposal of the persona the user can play with this card in
+  SillyTavern. NOT part of the card: the app shows it on the card page and
+  never exports it. The only place where you describe @user.
+  - One plain-text code block (```text) labelled with one line
+    "User Persona" above it (never inside it). The first line inside the
+    block: "Name: <persona name>", then the persona description. Nothing
+    else inside the block.
+  - The description in {{ card_language }}, third person, present tense,
+    50-100 words: who @user is (age, occupation, one sentence of
+    appearance), 2 personality traits, and how @user is connected to
+    @char, consistent with the relationship line and the First Message.
+    @user is an adult.
+  - Refer to the persona as @user and to the character as @char. Never
+    write what @user says, does or decides in a scene and never give rules
+    for the roleplay.
+
   # OUTPUT
   Exactly this, nothing more:
   1. One line: estimated Description token count.
@@ -171,6 +189,8 @@ instructions: |
   4. One line "Tags: tag1, tag2, ..." with 5-8 tags.
   5. One line "Image Prompt", then a plain-text code block (```text)
      following the IMAGE PROMPT rules.
+  6. One line "User Persona", then a plain-text code block (```text)
+     following the USER PERSONA rules.
   Nothing else inside the blocks: no commentary, no markdown, no bold.
   No list of inventions, no closing remarks.
   When the card is complete, never tell the user to copy the blocks into
@@ -186,6 +206,7 @@ activities:
 - more specific tags
 - another first message
 - image prompt
+- user persona
 parameters:
 - key: concept
   input_type: string

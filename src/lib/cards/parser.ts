@@ -251,6 +251,17 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
           pendingLabel = [];
           continue;
         }
+        // Linia statusu fazy na końcu zamkniętego bloku („Status: Ready | First Message OK”
+        // w First Message, Big Card q8_0 2026-12-07) nie należy do pola.
+        const lastLine = current.lines.findLastIndex((l) => l.trim());
+        if (
+          lastLine > 0 &&
+          isStatusLine(current.lines[lastLine]!) &&
+          current.lines.slice(0, lastLine).some((l) => l.trim())
+        ) {
+          outside.push(current.lines[lastLine]!);
+          current.lines = current.lines.slice(0, lastLine);
+        }
         const { parts, tagLines } = splitInnerBlocks(current.labelLines, current.lines);
         const finished = parts.map((part) => finishBlock(part.labelLines, part.lines, true));
         outside.push(...tagLines);
@@ -294,6 +305,11 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
 /** Linia statusu fazy z recipe („Status: Core approved | … | Phase 11 pending”). */
 const STATUS_LINE =
   /^\W*Status\W*:\s*.*\b(?:approved|pending|draft|in progress|complete|completed|done)\b/i;
+
+/** Status fazy: słowa z recipe albo lista rozdzielona „|” („Status: Ready | First Message OK”). */
+function isStatusLine(line: string): boolean {
+  return STATUS_LINE.test(line) || /^\W*Status\W*:\s*\S[^|]*\|/i.test(line);
+}
 
 function finishBlock(labelLines: string[], lines: string[], closed: boolean): Block {
   let tokenEstimate: number | undefined;
@@ -423,6 +439,16 @@ export function extractLabeledTags(outsideLines: string[]): string[] | undefined
     if (tags.length) return tags;
   }
   return undefined;
+}
+
+const TAGS_SECTION = /^\[(?:tags|tagi)(?:\]\s*:?|\s*:)\s*(.+?)\]?\s*$/im;
+
+/** Tagi z sekcji `[Tags] a, b, …` (albo `[Tags: a, b]`) w Description. */
+export function tagsFromSection(description: string): string[] | undefined {
+  const match = TAGS_SECTION.exec(description);
+  if (!match) return undefined;
+  const tags = uniqueTags(splitTagList(match[1]!));
+  return tags.length ? tags : undefined;
 }
 
 export function extractTags(outsideLines: string[]): string[] | undefined {
@@ -937,7 +963,9 @@ export function parseAssistantMessage(
   const cardBlocks = Boolean(fullDescription || resumed || firstMessage || options.currentCard);
   const tags =
     labeledTags ??
-    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined);
+    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined) ??
+    // Bez linii „Tags:” - tagi z sekcji [Tags] pełnego Description (Big Card, q8_0, 2026-12-07).
+    (fullDescription && result.description ? tagsFromSection(result.description) : undefined);
   if (tags) result.tags = tags;
 
   return finish(result, warnings);

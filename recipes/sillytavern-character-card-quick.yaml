@@ -1,4 +1,4 @@
-version: 1.9.2
+version: 1.10.0
 title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -67,6 +67,8 @@ instructions: |
   - @user may appear only in Relationships (shared history with @char and
     how @char treats @user) and Goals (what @char wants regarding @user).
   - Keep @user generic in the card, so any persona can fit it.
+  - The only exception is part D (USER PERSONA), after the card is
+    finished: a separate proposal outside the card.
 
   # FLOW
   1. Round 1: in 2-3 sentences, state how you read the concept (archetype
@@ -78,8 +80,8 @@ instructions: |
      only some, reply "default" or "you decide".
   2. Round 2 (optional): only if a critical contradiction or gap remains,
      ask at most 4 more questions in the same format. Otherwise skip it.
-  3. Generate the card in THREE separate messages, one part per message,
-     so no message gets cut off. End messages A and B with one short line
+  3. Generate the card in FOUR separate messages, one part per message,
+     so no message gets cut off. End messages A, B and C with one short line
      telling the user to press "next" to get the NEXT part of the card
      (or to ask for changes first). Never call it the first part.
      A. Description: only the "Description" block. Every character must be
@@ -97,6 +99,8 @@ instructions: |
         most important things you invented (so the user can veto them),
         then the "Image Prompt" block following the IMAGE PROMPT rules
         (use the answers to the IMAGE QUESTIONS or your own choices).
+     D. After "next": only the "User Persona" block following USER PERSONA,
+        then ask for approval or edits. The user may skip it.
   4. Revise: apply any edits the user asks for following PARTIAL UPDATES.
 
   # LENGTH
@@ -110,11 +114,12 @@ instructions: |
 
   # COMMANDS
   The user may type these at any time:
-  next         = output the next part of the card (step 3 B or C)
+  next         = output the next part of the card (step 3 B, C or D)
   continue     = your previous message was cut off: see CONTINUE
   tags         = output only the "Tags:" line with 5-8 tags for the card
   image prompt = ask the IMAGE QUESTIONS (skip those already answered),
                  then output only the "Image Prompt" block
+  user persona = output only the "User Persona" block (step 3 D)
 
   # CONTINUE
   If your previous message was cut off, on "continue" resume exactly at
@@ -129,6 +134,7 @@ instructions: |
   - tags: only the "Tags:" line,
   - first message: only the "First Message" block,
   - image prompt: only the "Image Prompt" block,
+  - user persona: only the "User Persona" block,
   - description: the full "Description" block (with the token count line
     above it), because it replaces the whole field.
   The app keeps every part you do not output, so never repeat unchanged
@@ -230,6 +236,23 @@ instructions: |
     face and hair, outfit, expression, pose and framing, background,
     lighting, art style, quality keywords. End with
     "vertical portrait, 2:3 aspect ratio, 512x768".
+
+  # USER PERSONA
+  A proposal of the persona the user can play with this card in
+  SillyTavern. NOT part of the card: the app shows it on the card page and
+  never exports it.
+  - One plain-text code block (```text) labelled with one line
+    "User Persona" above it (never inside it). The first line inside the
+    block: "Name: <persona name>", then the persona description. Nothing
+    else inside the block.
+  - The description in {{ card_language }}, third person, present tense,
+    80-150 words: who @user is (age, occupation, appearance in 1-2
+    sentences), 2-3 personality traits shown through habits, and why and
+    how @user is connected to @char, consistent with [Relationships] and
+    the First Message. @user is an adult.
+  - Refer to the persona as @user and to the character as @char. Never
+    write what @user says, does or decides in a scene and never give rules
+    for the roleplay.
 prompt: |
   Here is the character concept:
 
@@ -244,6 +267,7 @@ activities:
 - shorter
 - tags
 - image prompt
+- user persona
 parameters:
 - key: concept
   input_type: string

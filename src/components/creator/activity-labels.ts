@@ -14,6 +14,7 @@ export const activityLabelKeys = {
   "more tension": "moreTension",
   tags: "tags",
   "image prompt": "imagePrompt",
+  "user persona": "userPersona",
   next: "next",
   continue: "continue",
   // Small Card (minimal) i kompresor

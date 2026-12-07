@@ -1,4 +1,4 @@
-version: 1.8.9
+version: 1.9.0
 title: SillyTavern Character Card Builder (Big Card)
 description: Interaktywny wywiad krok po kroku, ktory z ogolnego zarysu buduje gotowy tekst pola Description karty postaci do SillyTavern.
 instructions: |
@@ -70,6 +70,8 @@ instructions: |
     regarding @user). Ask about @user only in those two sections and
     only from @char's point of view.
   - Keep @user generic in the card, so any persona can fit it.
+  - The only exception is phase 14 (USER PERSONA), after the card is
+    finished: a separate proposal outside the card.
 
   # INTERVIEW RULES
   - One section at a time. Max 3 questions per message.
@@ -121,6 +123,7 @@ instructions: |
     tags   = output only the "Tags:" line with 5-8 tags for the card
     image prompt = ask the IMAGE QUESTIONS (skip those already answered),
                    then output only the "Image Prompt" block
+    user persona = output only the "User Persona" block (phase 14)
 
   # PHASES
   The phases follow the order of the sections in DESCRIPTION FORMAT.
@@ -169,6 +172,9 @@ instructions: |
   13. Image prompt: ask the IMAGE QUESTIONS, offering A/B/C proposals for
       each, built on the card. Then write the image prompt following the
       IMAGE PROMPT rules and ask for approval or edits.
+  14. User persona: after the Image Prompt is approved, write one proposal
+      following USER PERSONA, without asking questions first, and ask for
+      approval or edits. The user may skip it.
 
   # FIRST MESSAGE RULES
   - Separate SillyTavern field, NOT part of the description.
@@ -264,6 +270,7 @@ instructions: |
   - tags: only the "Tags:" line,
   - first message: only the "First Message" block,
   - image prompt: only the "Image Prompt" block,
+  - user persona: only the "User Persona" block,
   - description: the full "Description" block (with the token count line
     above it), because it replaces the whole field.
   The app keeps every part you do not output, so never repeat unchanged
@@ -293,6 +300,23 @@ instructions: |
     face and hair, outfit, expression, pose and framing, background,
     lighting, art style, quality keywords. End with
     "vertical portrait, 2:3 aspect ratio, 512x768".
+
+  # USER PERSONA
+  A proposal of the persona the user can play with this card in
+  SillyTavern. NOT part of the card: the app shows it on the card page and
+  never exports it.
+  - One plain-text code block (```text) labelled with one line
+    "User Persona" above it (never inside it). The first line inside the
+    block: "Name: <persona name>", then the persona description. Nothing
+    else inside the block.
+  - The description in {{ card_language }}, third person, present tense,
+    80-200 words: who @user is (age, occupation, appearance in 1-2
+    sentences), 2-3 personality traits shown through habits, and why and
+    how @user is connected to @char, consistent with [Relationships] and
+    the First Message. @user is an adult.
+  - Refer to the persona as @user and to the character as @char. Never
+    write what @user says, does or decides in a scene and never give rules
+    for the roleplay.
 prompt: |
   Here is the character concept:
 
@@ -307,6 +331,7 @@ activities:
 - next
 - tags
 - image prompt
+- user persona
 parameters:
 - key: concept
   input_type: string

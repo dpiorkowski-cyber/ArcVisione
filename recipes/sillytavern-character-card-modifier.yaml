@@ -1,4 +1,4 @@
-version: 2.2.2
+version: 2.3.0
 title: SillyTavern Character Card - Modifier (zmiany z AI)
 description: Modyfikuje istniejaca karte postaci na prosbe uzytkownika. Model pyta, co zmienic, analizuje karte, proponuje zmiany i wprowadza je dopiero po zgodzie uzytkownika.
 instructions: |
@@ -146,6 +146,9 @@ instructions: |
   - Tags: only if they change or the user asks for them, one line
     "Tags: tag1, tag2, ..." with 5-8 tags after the blocks. If the
     Description has a [Tags] section, update it to the same tags.
+  - User persona: only if it changes, the user asks for it, or a change
+    makes it contradict the card: one block labeled "User Persona"
+    following USER PERSONA, with its FULL new text.
   - Size: at most 4 changed Description sections in one message. When more
     must change, output the first 4, then name the remaining ones in one
     line and ask the user to reply "continue"; after "continue" output the
@@ -163,6 +166,25 @@ instructions: |
     face and hair, outfit, expression, pose and framing, background,
     lighting, art style, quality keywords. End with
     "vertical portrait, 2:3 aspect ratio, 512x768".
+
+  # USER PERSONA
+  A proposal of the persona the user can play with this card in
+  SillyTavern. NOT part of the card: the app shows it on the card page and
+  never exports it. When the card has no user persona yet ("(none)"
+  below), after the first applied change offer once, in one short
+  sentence, to propose one; write it only when the user agrees.
+  - One plain-text code block (```text) labeled with one line
+    "User Persona" above it (never inside it). The first line inside the
+    block: "Name: <persona name>", then the persona description. Nothing
+    else inside the block.
+  - The description in {{ card_language }}, third person, present tense,
+    80-200 words: who @user is (age, occupation, appearance in 1-2
+    sentences), 2-3 personality traits shown through habits, and why and
+    how @user is connected to @char, consistent with the card's
+    relationship to @user and the First Message. @user is an adult.
+  - Refer to the persona as @user and to the character as @char. Never
+    write what @user says, does or decides in a scene and never give rules
+    for the roleplay.
 prompt: |
   Here is the character card to modify. This is always its latest version:
   every change applied so far is already in it.
@@ -178,6 +200,9 @@ prompt: |
   Image Prompt:
   {{ image_prompt }}
 
+  User Persona (not part of the card):
+  {{ user_persona }}
+
   What the user wants to change: {{ request }}
 
   If the user has already said what to change, go straight to step 2.
@@ -187,6 +212,7 @@ activities:
 - keep thinking
 - other proposals
 - continue
+- user persona
 parameters:
 - key: card
   input_type: string
@@ -206,6 +232,11 @@ parameters:
   input_type: string
   requirement: optional
   description: Prompt obrazu karty (z biezacego szkicu)
+  default: (none)
+- key: user_persona
+  input_type: string
+  requirement: optional
+  description: Propozycja persony uzytkownika zapisana w karcie ("Name - ..." + opis; nie trafia do eksportu)
   default: (none)
 - key: request
   input_type: string

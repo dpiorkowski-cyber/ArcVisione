@@ -10,6 +10,7 @@ import {
   markdownSectionDrafts,
   parseAssistantMessage,
   splitLikesLine,
+  tagsFromSection,
 } from "@/lib/cards/parser";
 import { emptyDraft } from "@/lib/cards/schema";
 
@@ -125,6 +126,48 @@ describe("parser: testy autora na produkcji 2026-12-06", () => {
   it("samo „Tags:” i zdanie w następnej linii = brak tagów", () => {
     const parsed = parseAssistantMessage("Tags:\nPress next for the First Message.");
     expect(parsed.tags).toBeUndefined();
+  });
+});
+
+describe("parser: blok „User Persona”", () => {
+  it("imię z „Name:”, opis bez imienia, makra zostają; persona nie jest polem karty", () => {
+    const text = readFileSync(
+      path.join(__dirname, "fixtures", "persona", "happy", "02.md"),
+      "utf8",
+    );
+    const parsed = parseAssistantMessage(text);
+    expect(parsed.userPersona?.name).toBe("Mara Kessel");
+    expect(parsed.userPersona?.description).toMatch(/^\{\{user\}\} is a 34-year-old/);
+    expect(parsed.userPersona?.description).toContain("{{char}}'s door");
+    expect(parsed.description).toBeUndefined();
+    expect(parsed.firstMessage).toBeUndefined();
+  });
+});
+
+describe("parser: Big Card PL/EN na q8_0 (test 2026-12-07)", () => {
+  const parsed = parseAssistantMessage(fixture("builder-finish-tags-section-status.pl-en.txt"));
+
+  it("bez linii „Tags:” tagi z sekcji [Tags] Description", () => {
+    expect(parsed.tags).toEqual([
+      "Grumpy",
+      "Baker",
+      "Secret",
+      "Cornish",
+      "Craft",
+      "Retired",
+      "Solitary",
+      "CozyMystery",
+    ]);
+  });
+
+  it("„Status: Ready | First Message OK” na końcu bloku nie trafia do First Message", () => {
+    expect(parsed.firstMessage).toMatch(/The bell swings again\.$/);
+    expect(parsed.firstMessage).not.toContain("Status");
+  });
+
+  it("[Tags: a, b] też jest sekcją tagów; zwykły tekst nie", () => {
+    expect(tagsFromSection("[Overview] X\n\n[Tags: Grumpy, Baker]")).toEqual(["Grumpy", "Baker"]);
+    expect(tagsFromSection("[Overview] Tags are fun.")).toBeUndefined();
   });
 });
 
