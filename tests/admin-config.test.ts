@@ -71,7 +71,25 @@ describe("admin: recipes", () => {
     const list = (await (await GET(req("/api/admin/recipes"))).json()) as {
       recipes: { key: string; overridden: boolean; fileVersion: string }[];
     };
-    expect(list.recipes.find((r) => r.key === "quick")).toMatchObject({ overridden: true });
+    // Nadpisanie nowsze niż plik: bez ostrzeżenia.
+    expect(list.recipes.find((r) => r.key === "quick")).toMatchObject({
+      overridden: true,
+      fileNewer: false,
+    });
+
+    // Nadpisanie starsze niż plik (aktualizacja aplikacji przyniosła nowy plik): ostrzeżenie.
+    await route.PUT(
+      req("/api/admin/recipes/quick", "PUT", {
+        yaml: changed.replace(/^version: .*$/m, "version: 0.0.1"),
+      }),
+      ctx({ key: "quick" }),
+    );
+    const stale = (await (await GET(req("/api/admin/recipes"))).json()) as {
+      recipes: { key: string; fileNewer: boolean }[];
+    };
+    expect(stale.recipes.find((r) => r.key === "quick")?.fileNewer).toBe(true);
+    expect(stale.recipes.find((r) => r.key === "builder")?.fileNewer).toBe(false);
+    await route.PUT(req("/api/admin/recipes/quick", "PUT", { yaml: changed }), ctx({ key: "quick" }));
 
     const exported = await (
       await import("@/app/api/admin/recipes/[key]/export/route")

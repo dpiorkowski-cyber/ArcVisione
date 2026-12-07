@@ -546,6 +546,8 @@
     "overridden": "Zmieniony w panelu",
     "fromFile": "Z pliku",
     "versions": "Wersja: {current} (plik: {file})",
+    "staleWarning": "Te recipe są edytowane w panelu, a plik ma nowszą wersję (np. po aktualizacji aplikacji). Działa wersja z panelu, więc zmiany z pliku są pominięte. Wybierz recipe i kliknij „Przywróć z pliku” (własne zmiany wpisz potem ponownie).",
+    "staleItem": "{title}: {current} -> plik {file}",
     "hint": "Wymagane pola: version, title, description, instructions, prompt; wszystkie parametry z pliku muszą zostać. Przy zmianie podbij version. Makra '{{char}}' i '{{user}}' zostają bez zmian.",
     "save": "Zapisz",
     "saved": "Zapisano.",

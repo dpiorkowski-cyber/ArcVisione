@@ -110,8 +110,38 @@ export function RecipeEditor() {
   const current = recipes.find((r) => r.key === key);
   const dirty = source !== null && yaml !== source.yaml;
 
+  const stale = recipes.filter((r) => r.fileNewer);
+
   return (
     <div className="flex flex-col gap-4">
+      {/* Po aktualizacji aplikacji: nadpisania z panelu starsze niż pliki (zmiany z plików nie działają). */}
+      {stale.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          <p>{t("staleWarning")}</p>
+          <ul className="flex flex-wrap gap-2">
+            {stale.map((r) => (
+              <li key={r.key}>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={r.key === key ? "secondary" : "outline"}
+                  disabled={busy}
+                  onClick={() => {
+                    if (r.key === key || !dirty || window.confirm(t("discardConfirm"))) {
+                      setKey(r.key);
+                    }
+                  }}
+                >
+                  {t("staleItem", { title: r.title, current: r.version, file: r.fileVersion })}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-recipe`}>{t("recipe")}</Label>
@@ -127,6 +157,7 @@ export function RecipeEditor() {
           >
             {recipes.map((r) => (
               <option key={r.key} value={r.key}>
+                {r.fileNewer ? "⚠ " : ""}
                 {r.title} ({r.version})
               </option>
             ))}

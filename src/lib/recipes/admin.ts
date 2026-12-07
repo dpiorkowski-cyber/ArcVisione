@@ -19,7 +19,20 @@ export interface RecipeListItem {
   version: string;
   fileVersion: string;
   overridden: boolean;
+  /** Nadpisanie z panelu starsze niż plik (np. po aktualizacji aplikacji): zmiany z pliku nie działają. */
+  fileNewer: boolean;
   updatedAt: string | null;
+}
+
+/** Porównanie wersji „X.Y.Z” liczbowo (1.10.0 > 1.9.2). */
+export function isNewerVersion(candidate: string, than: string): boolean {
+  const a = candidate.split(".").map((p) => Number.parseInt(p, 10) || 0);
+  const b = than.split(".").map((p) => Number.parseInt(p, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff > 0;
+  }
+  return false;
 }
 
 export async function listRecipesForAdmin(): Promise<RecipeListItem[]> {
@@ -28,12 +41,14 @@ export async function listRecipesForAdmin(): Promise<RecipeListItem[]> {
   return recipeKeySchema.options.map((key) => {
     const row = rows.find((r) => r.key === key);
     const current = getRecipe(key);
+    const fileVersion = fileRecipe(key).version;
     return {
       key,
       title: current.title,
       version: current.version,
-      fileVersion: fileRecipe(key).version,
+      fileVersion,
       overridden: Boolean(row),
+      fileNewer: Boolean(row) && isNewerVersion(fileVersion, current.version),
       updatedAt: row?.updatedAt.toISOString() ?? null,
     };
   });

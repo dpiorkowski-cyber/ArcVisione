@@ -546,6 +546,8 @@
     "overridden": "Changed in the panel",
     "fromFile": "From file",
     "versions": "Version: {current} (file: {file})",
+    "staleWarning": "These recipes are edited in the panel, but the file has a newer version (e.g. after an app update). The panel version is used, so the file's changes are skipped. Select a recipe and click \"Restore from file\" (re-apply your own changes afterwards).",
+    "staleItem": "{title}: {current} -> file {file}",
     "hint": "Required fields: version, title, description, instructions, prompt; every parameter from the file must stay. Bump the version when you change it. The '{{char}}' and '{{user}}' macros stay as they are.",
     "save": "Save",
     "saved": "Saved.",
