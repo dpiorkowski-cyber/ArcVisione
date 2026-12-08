@@ -162,7 +162,7 @@ describe("parser (opcja world)", () => {
     expect(parsed.userPersona?.description).toMatch(/^Tobias budzi się/);
     expect(parsed.firstMessage).toBeUndefined();
     // bez wzmianki o personie ten sam blok nie jest personą
-    const plainBlock = mgla("04-persona-unlabeled").replace(/\(User Persona\)/, "");
+    const plainBlock = mgla("04-persona-unlabeled").replace(/propozycja Twojej postaci \(User Persona\)/, "gotowy blok");
     expect(
       parseAssistantMessage(plainBlock, undefined, { world: true }).userPersona,
     ).toBeUndefined();
@@ -195,6 +195,18 @@ describe("parser (opcja world)", () => {
       "water-credit",
     ]);
     expect(parsed.lorebookEntries?.[1]?.fields.content).toMatch(/^The Cistern Hegemony is/);
+  });
+
+  it("Finish: „Image Prompt: …” w pierwszej linii bloku, persona przy „Twojej postaci”", () => {
+    const parsed = parseAssistantMessage(mgla("07-inline-image-prompt"), undefined, {
+      world: true,
+    });
+    expect(parsed.imagePrompt).toMatch(/^A mysterious archipelagic world/);
+    expect(parsed.imagePrompt).toMatch(/512x768\.$/);
+    expect(parsed.userPersona?.name).toBe("Fergus");
+    expect(parsed.userPersona?.description).toMatch(/^Mężczyzna w średnim wieku/);
+    expect(parsed.firstMessage).toBeUndefined();
+    expect(parsed.lorebookEntries ?? []).toEqual([]);
   });
 
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {

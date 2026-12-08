@@ -348,6 +348,8 @@ function isStatusLine(line: string): boolean {
   return STATUS_LINE.test(line) || /^\W*Status\W*:\s*\S[^|]*\|/i.test(line);
 }
 
+const INLINE_IMAGE_PROMPT = /^\s*([^:]{3,40}):\s*(\S.*)$/;
+
 function finishBlock(labelLines: string[], lines: string[], closed: boolean): Block {
   let tokenEstimate: number | undefined;
   for (const l of labelLines) tokenEstimate ??= tokenEstimateOf(l);
@@ -370,6 +372,14 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
     if (!innerLabel && looksLikeLabel && classifyLabel(asLabel) !== "unknown") {
       innerLabel = asLabel;
       body.splice(0, first + 1);
+      continue;
+    }
+    // Etykieta z treścią w tej samej linii („Image Prompt: A mysterious…”, świat na Lemonade
+    // 2026-12-08) - tylko prompt obrazu (jeden akapit).
+    const inline = INLINE_IMAGE_PROMPT.exec(stripMarkdown(body[first]));
+    if (!innerLabel && inline && classifyLabel(inline[1]!) === "imagePrompt") {
+      innerLabel = inline[1]!.trim();
+      body[first] = inline[2]!;
       continue;
     }
     // Etykieta w nawiasach („[First Message]”, „[Image Prompt]”) - tylko te dwa pola.
@@ -1161,13 +1171,15 @@ function extractWorldBlocks(
 
 const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
 const PERSON_NAME_LINE = /^\W*(?:Name|Imię)\s*:\s*\S/i;
+/** Wzmianka o personie obok bloku: „persona”, „propozycja Twojej postaci”, „your character”. */
+const PERSONA_MENTION = /persona|\b(?:twoj\w*|your)\s+(?:posta(?:ć|ci)|character|bohater\w*)/i;
 
 /**
  * Kreator świata: persona bez etykiety „User Persona” - blok zaczynający się od „Name: X”
  * (bez nagłówków wpisu), a tekst obok mówi o personie (test na Lemonade 2026-12-08, „Tobias”).
  */
 function unlabeledPersona(blocks: Block[], outside: string[]): Block | undefined {
-  if (!/persona/i.test(outside.join("\n"))) return undefined;
+  if (!PERSONA_MENTION.test(outside.join("\n"))) return undefined;
   return blocks.find((b) => {
     if (b.labeled) return false;
     const lines = b.content.split("\n").filter((l) => l.trim());
