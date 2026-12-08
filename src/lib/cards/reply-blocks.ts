@@ -60,9 +60,11 @@ export function hasBlocks(content: string): boolean {
 }
 
 /**
- * Historia dla modelu (modyfikator): bloki z dawnych odpowiedzi zastąpione notką, że zostały
- * wprowadzone do karty - bieżąca karta i tak jest w pierwszej wiadomości, a stare wersje
- * pól tylko mylą model i zajmują okno kontekstu.
+ * Historia dla modelu (modyfikator, kreatory świata): bloki z dawnych odpowiedzi usunięte -
+ * bieżąca karta i tak jest w pierwszej wiadomości, a stare wersje pól tylko mylą model i zajmują
+ * okno kontekstu. Bez notki w miejscu bloku: model kopiował każdą notkę („[Block: applied to the
+ * card …]”) do odpowiedzi zamiast bloków, także z nakazem „never write it yourself” (testy
+ * 2026-12-07 i 2026-12-08, decyzja autora 2026-12-08). Proza i linia statusu zostają.
  */
 export function compactReply(content: string): string {
   const parts = splitReply(content);
@@ -73,12 +75,7 @@ export function compactReply(content: string): string {
   ) {
     return content;
   }
-  return parts
-    .map((p) =>
-      p.kind === "text"
-        ? p.text
-        : // Model kopiował tę notkę do odpowiedzi zamiast bloków (test autora 2026-12-07).
-          `[${p.label || "Block"}: applied to the card - see the current card. App note in the history only: never write it yourself, always write full blocks]`,
-    )
-    .join("\n\n");
+  const prose = parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n\n");
+  // Odpowiedź z samych bloków: pusta wiadomość asystenta psuje część providerów.
+  return prose || "OK.";
 }

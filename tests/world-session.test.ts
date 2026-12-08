@@ -217,7 +217,12 @@ describe("kreator świata: rozmowa i zapis", () => {
     const model = toModelMessages(session, session.messages);
     expect(model[0]!.content).toContain("Lorebook index (6 entries)");
     expect(model[0]!.content).toContain("[Powers & Factions]");
-    expect(model[3]!.content).toContain("applied to the card");
+    // Stare odpowiedzi bez bloków i bez notek; ostatnia w całości (wzór formatu z blokami).
+    expect(model[3]!.content).not.toContain("```");
+    expect(model[3]!.content).not.toContain("applied to the card");
+    const last = model.findLast((m) => m.role === "assistant")!;
+    expect(last.content).toBe(session.messages.findLast((m) => m.role === "assistant")!.content);
+    expect(last.content).toContain("```");
 
     const res = await saveCard(id);
     expect(res.status).toBe(201);

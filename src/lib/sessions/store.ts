@@ -399,10 +399,13 @@ export function toModelMessages(session: LoadedSession, messages: StoredMessage[
 /**
  * Kreator świata (K9): jak modyfikator - pierwsza wiadomość z BIEŻĄCYM stanem świata (szkic po
  * ręcznych poprawkach; pełne wpisy tylko te, o których mowa w ostatniej wiadomości użytkownika),
- * a bloki ze starych odpowiedzi zastąpione notką.
+ * a bloki ze starych odpowiedzi usunięte (`compactReply`). Ostatnia odpowiedź modelu zostaje w
+ * całości: świeży wzór formatu z prawdziwymi blokami (bez niego model pisał prozę albo notki
+ * zamiast bloków).
  */
 function worldModelMessages(session: LoadedSession, chat: ChatMessage[]): ChatMessage[] {
   const recipe = getRecipe(session.recipeKey);
+  const lastAssistant = chat.findLastIndex((m) => m.role === "assistant");
   const lastUser = chat.length > 1 ? (chat.findLast((m) => m.role === "user")?.content ?? "") : "";
   const params = resolveParams(
     recipe,
@@ -412,7 +415,7 @@ function worldModelMessages(session: LoadedSession, chat: ChatMessage[]): ChatMe
   return chat.map((m, i) =>
     i === 0
       ? { role: "user", content: renderTemplate(recipe.prompt, params) }
-      : m.role === "assistant"
+      : m.role === "assistant" && i !== lastAssistant
         ? { ...m, content: compactReply(m.content) }
         : m,
   );

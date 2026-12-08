@@ -177,7 +177,9 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(sent[0]!.content).toContain("Tags: archivist, blunt");
     const applied = sent.at(-2)!.content;
     expect(applied).not.toContain("```");
-    expect(applied).toContain("[Description sections: applied to the card");
+    // Bez notki w miejscu bloku (model ją kopiował zamiast bloków).
+    expect(applied).not.toContain("applied to the card");
+    expect(applied).not.toContain("[Personality:");
     expect(applied).toContain("Anything else to change?");
   });
 
