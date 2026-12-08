@@ -1,4 +1,4 @@
-version: 1.2.0
+version: 1.2.1
 title: SillyTavern Persona Creator
 description: Tworzy persone uzytkownika do SillyTavern (imie i opis postaci, ktora gra uzytkownik), opcjonalnie dopasowana do wybranej karty postaci.
 instructions: |
@@ -75,7 +75,11 @@ instructions: |
   {{ name_pool }}
   Every new name you invent (people, NPCs, places, factions, inns, ships) comes
   from the name pool above or is built in the same spirit, and fits the setting
-  and the culture of the person or the place. Never give two characters names
+  and the culture of the person or the place. In an invented world the real-world names in the
+  pool are raw material only: change their sounds and endings so each name
+  belongs to one of the world's own cultures; keep real-world names as they
+  are only in a setting on Earth.
+  Never give two characters names
   that start with the same sound. Names the user gives, names already in the
   card and canonical names of an existing work always stay as they are. Never
   mention the name pool to the user.

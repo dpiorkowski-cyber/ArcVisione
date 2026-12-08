@@ -67,6 +67,9 @@ const POST_HISTORY_LABEL = new RegExp(
   String.raw`^(?:post[-\s]?history(?:\s+instructions?)?|phi|jailbreak)${ORIGINAL_TAIL}`,
   "i",
 );
+/** Pola karty poza światem (etykieta wpisu z taką nazwą = pomyłka modelu). */
+const CARD_FIELD =
+  /^(?:first\s+message|description|image\s+prompt|user\s+persona|persona|tags|pierwsza\s+wiadomo\w*|opis(?:\s+świata)?)$/i;
 /** Notka z historii (`compactReply`) przepisana przez model jako etykieta: liczy się nazwa. */
 const APPLIED_NOTE_TAIL = /\s*[:\-–—]\s*applied to the card\b.*$/i;
 const GREETING_LABEL =
@@ -77,7 +80,12 @@ export function worldBlockLabel(label: string): WorldBlockLabel | null {
   const text = plain(label).replace(APPLIED_NOTE_TAIL, "");
   if (!text || text.length > 160) return null;
   const entry = ENTRY_LABEL.exec(text);
-  if (entry) return { kind: "entry", title: plain(entry[1]!).replace(/^["„“]|["”]$/g, "") };
+  if (entry) {
+    const title = plain(entry[1]!).replace(/^["„“]|["”]$/g, "");
+    // „Lorebook entry: First Message” (test na Lemonade 2026-12-08): blok karty, nie wpis.
+    if (CARD_FIELD.test(title)) return null;
+    return { kind: "entry", title };
+  }
   if (SYSTEM_LABEL.test(text)) return { kind: "systemPrompt", title: "" };
   if (POST_HISTORY_LABEL.test(text)) return { kind: "postHistory", title: "" };
   const greeting = GREETING_LABEL.exec(text);

@@ -145,6 +145,15 @@ describe("parser (opcja world)", () => {
     expect(parsed.firstMessage).toBeUndefined();
   });
 
+  it("„Lorebook entry: First Message” to First Message, nie wpis", () => {
+    const parsed = parseAssistantMessage(mgla("03-first-message-as-entry"), undefined, {
+      world: true,
+    });
+    expect(parsed.lorebookEntries).toBeUndefined();
+    expect(parsed.firstMessage).toMatch(/^\[🕰️ 03:12/);
+    expect(parsed.alternateGreetings).toHaveLength(1);
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";
