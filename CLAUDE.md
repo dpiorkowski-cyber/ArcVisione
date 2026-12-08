@@ -124,7 +124,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   nie flaga `nsfw`. Uprawnienia: `allowedRatings` (visibility.ts), `ownerMaxRating`
   (sessions/store.ts; NSFW tylko `providerRef: local`). Kategoria ponad uprawnienia = 403
   `rating_not_allowed`, nigdy ciche obniżenie (wyjątek: uprawnienia wyłączone w trakcie sesji -
-  wtedy ostrzeżenie przy zapisie). Karta nigdy nie zawiera zakazów ani instrukcji dla roleplayu.
+  wtedy ostrzeżenie przy zapisie). Karta nigdy nie zawiera ograniczeń treści („keep it SFW”,
+  „fade to black”) - kategorię pilnuje aplikacja. Instrukcje dla roleplayu wolno (decyzja autora
+  2026-12-08): jako nakazy z konkretem, nigdy zakazy „Do NOT” - postać: sekcja `[Roleplay Notes]`
+  w Description (przed `[Intimacy]`), świat: `[How to Play]`, bloki narratora, wpisy `rule`.
+  Persona bez instrukcji.
 - Parametr recipe `nsfw` = off / limited / on. First Message nigdy nie jest skracany (Small Card,
   kompresor). Kompresor zawsze tworzy nową kartę Small (fork), nie nadpisuje źródła.
 - Filtry galerii (`src/lib/cards/filters.ts`) tylko zawężają warunek z visibility.ts (AND).

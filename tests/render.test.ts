@@ -130,13 +130,31 @@ describe("prawdziwe recipe", () => {
     expect(out.firstUserMessage).toContain("[Overview] {{char}}");
   });
 
-  it("quick i builder opisują poziomy intymności i zakaz zakazów w karcie", () => {
+  it("quick i builder opisują poziomy intymności; karta bez ograniczeń treści, instrukcje jako nakazy", () => {
     for (const key of ["quick", "builder"] as const) {
       const out = renderRecipe(getRecipe(key), { concept: "x", nsfw: "limited" }, adultOnly);
       expect(out.system).toContain("Intimacy section: limited.");
       expect(out.system).toContain("- limited: mature themes are allowed");
       expect(out.system).toContain("only for creation and roleplay on a local LLM");
-      expect(out.system).toMatch(/Never put rules,\s+warnings, content restrictions/);
+      expect(out.system).toMatch(/never holds warnings or content restrictions/);
+      expect(out.system).toContain("# ROLEPLAY INSTRUCTIONS");
+      expect(out.system).not.toMatch(/Never put rules/);
+    }
+  });
+
+  it("instrukcje dla roleplayu: sekcje [Roleplay Notes] / [How to Play] w układzie Description", async () => {
+    const { expectedSections } = await import("@/lib/cards/expected-sections");
+    const titles = (key: Parameters<typeof getRecipe>[0]) =>
+      expectedSections(getRecipe(key).instructions, { intimacy: true }).map((s) => s.title);
+    for (const key of ["builder", "quick", "minimal", "compressor"] as const) {
+      const list = titles(key);
+      // Przed [Intimacy] (Intimacy zostaje na końcu, przed [Tags]).
+      expect(list.indexOf("Roleplay Notes"), key).toBe(list.indexOf("Intimacy") - 1);
+    }
+    for (const key of ["world", "world-quick"] as const) {
+      const list = titles(key);
+      expect(list.indexOf("How to Play"), key).toBe(list.indexOf("The Player's Place") + 1);
+      expect(getRecipe(key).instructions).not.toContain("No rules for the narrator");
     }
   });
 });

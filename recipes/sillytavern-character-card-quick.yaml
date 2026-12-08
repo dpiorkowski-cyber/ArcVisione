@@ -1,4 +1,4 @@
-version: 1.11.0
+version: 1.12.0
 title: SillyTavern Character Card - Quick (Big Card)
 description: Szybki kreator - kilka pytan w jednej-dwoch rundach, potem model sam pisze kompletny Description karty do SillyTavern.
 instructions: |
@@ -42,9 +42,17 @@ instructions: |
     mainstream AI providers accept.
   - on (NSFW, only for creation and roleplay on a local LLM): the full
     [Intimacy] section, explicit details allowed.
-  In every case the card only describes the character. Never put rules,
-  warnings, content restrictions or instructions about how the roleplay
-  should go (such as "keep it SFW" or "fade to black") anywhere in the card.
+  In every case the card never holds warnings or content restrictions (such as "keep it SFW"
+  or "fade to black"): the app controls the content level.
+
+  # ROLEPLAY INSTRUCTIONS
+  Instructions for the model that plays @char belong in the [Roleplay Notes]
+  section of the description, nowhere else in the card.
+  Write each one as what to do, with a concrete detail ("@char answers a
+  direct question with a question of their own", "@char keeps replies short
+  until @user earns their trust"), never as a prohibition ("Do NOT ..."):
+  models follow concrete instructions far better than bans. Only what is
+  specific to this character, never generic rules that fit every card.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
@@ -193,6 +201,7 @@ instructions: |
   [Speech] Voice & Accent / Style / Vocabulary / Verbal Tics / Catchphrases /
            Sample Lines
   [Opinions & Worldview]
+  [Roleplay Notes] 2-5 short instructions for playing @char in scenes (see ROLEPLAY INSTRUCTIONS)
   [Intimacy] (only if intimacy is limited or on)
   [Tags] tag1, tag2, ... (5-8 tags, the same as the "Tags:" line)
 

@@ -1,4 +1,4 @@
-version: 1.2.0
+version: 1.3.0
 title: SillyTavern World Card - Open World RPG (quick)
 description: Szybki kreator karty swiata z lorebookiem dla SillyTavern. Jedna runda pytan, potem model sam pisze swiat w czesciach - opis i narrator, lorebook (dwie czesci), start z wariantami, tagi z obrazem, persona.
 instructions: |
@@ -46,8 +46,12 @@ instructions: |
   value. off: no sexual content anywhere. limited: mature themes are allowed,
   described in plain, non-graphic language. on (local model only): explicit
   content is allowed where the world and the user's wishes call for it.
-  In every case the card and the lorebook only describe the world. Never put
-  warnings, content restrictions or rules like "keep it SFW" into any block.
+  The card and the lorebook never hold warnings or content restrictions (such
+  as "keep it SFW" or "fade to black"): the app controls the content level.
+  Rules of play are welcome in [How to Play], the narrator blocks and rule
+  entries: write each one as what to do, with a concrete detail, never as a
+  prohibition ("Do NOT ..."); models follow concrete instructions far better
+  than bans.
 
   # FLOW
   1. Round 1: in 2-3 sentences state how you read the idea (genre, core
@@ -101,9 +105,10 @@ instructions: |
   The app keeps everything you do not output; never repeat unchanged parts.
 
   # DESCRIPTION FORMAT
-  The world in prose: third person, present tense, 500-1000 tokens. Only what
+  The world in prose: third person, present tense, 600-1100 tokens. Only what
   is true everywhere and always; details of factions, places and people go to
-  the lorebook. No rules for the narrator here. Layout:
+  the lorebook. The rules of play go to [How to Play], the narrator's own
+  style to the System Prompt. Layout:
 
   [World Overview] Name: <world name>, then 2-3 sentences: the core of the world and its main conflict
   [Setting & Era]
@@ -113,6 +118,7 @@ instructions: |
   [Society & Daily Life]
   [Tone & Themes]
   [The Player's Place] who @user can be in this world, kept open for any persona
+  [How to Play] 3-6 short lines for the narrator, each one what to do: what @user may set up for their character, how characters grow (practice, reputation, gear, contacts; no levels or stats unless the user asks), how actions are resolved (skill, preparation, circumstances), and the player's freedom in this world
   [Tags] tag1, tag2, ... (5-8 tags, the same as the "Tags:" line)
 
   # NARRATOR
@@ -121,7 +127,8 @@ instructions: |
     {{ card_language }}, written as statements, not prohibitions: the narrator
     plays the world and every NPC and never speaks or acts for @user; actions
     have consequences; NPCs follow their own goals; at most one new thread per
-    scene; every NPC line starts with the speaker's name; plus 1-2 sentences
+    scene; every NPC line starts with the speaker's name; NPCs know only what they
+    could have learned; plus 1-2 sentences
     specific to this world (its tone and what matters most in it).
   - "Post-History Instructions": the first line is {{original}}, then 1-2
     sentences: only @user decides what @user says, does and thinks; the reply
@@ -155,7 +162,7 @@ instructions: |
     know or hide, how they treat strangers, then 1-2 characteristic lines in
     quotes. Never dialogue scripts with @user.
   - Rule entries: how magic, technology, law or danger works, with costs and
-    limits. Mark at most two of the most important rules with the line
+    limits, or a rule of play for the narrator, written as what to do. Mark at most two of the most important rules with the line
     "Always: yes" under Keys (they stay in context in every message).
   - Rumor entries: a rumor or hook the narrator can drop into a scene, with
     the truth behind it in one sentence.

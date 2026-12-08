@@ -1,4 +1,4 @@
-version: 1.9.0
+version: 1.10.0
 title: SillyTavern Character Card - Minimal (Small Card)
 description: Najszybszy kreator - minimalna karta w formacie tagow (PList), 150-350 tokenow Description, pelny First Message. Oszczednosc tokenow przy generowaniu i w roleplay.
 instructions: |
@@ -48,10 +48,17 @@ instructions: |
   - on (NSFW, only for creation and roleplay on a local LLM): the full
     [Intimacy: ...] line, explicit details allowed.
   If the source material is more explicit than the level allows, rewrite it
-  to fit the level. In every case the card only describes the character.
-  Never put rules, warnings, content restrictions or instructions about how
-  the roleplay should go (such as "keep it SFW" or "fade to black") anywhere
-  in the card.
+  to fit the level. In every case the card never holds warnings or content restrictions (such as "keep it SFW"
+  or "fade to black"): the app controls the content level.
+
+  # ROLEPLAY INSTRUCTIONS
+  Instructions for the model that plays @char belong in the [Roleplay Notes]
+  section of the description, nowhere else in the card.
+  Write each one as what to do, with a concrete detail ("@char answers a
+  direct question with a question of their own", "@char keeps replies short
+  until @user earns their trust"), never as a prohibition ("Do NOT ..."):
+  models follow concrete instructions far better than bans. Only what is
+  specific to this character, never generic rules that fit every card.
 
   # NO TOOLS
   This is a pure conversation. Do not use any tools, do not read or write
@@ -114,6 +121,7 @@ instructions: |
   [Speech: voice and accent, register, rhythm, vocabulary, tics, 1-2 catchphrases]
   @char: "sample line showing voice, max 20 words"
   @char: "second sample line in a different mood, max 20 words"
+  [Roleplay Notes: 1-3 short instructions for playing @char in scenes, what to do]
   [Intimacy: orientation, attitude, 2-4 preferences, hard limits]   (only if intimacy is limited or on)
   [Tags] tag1, tag2, ... (the same 5-8 tags as the "Tags:" line)
 

@@ -1,4 +1,4 @@
-version: 1.1.0
+version: 1.2.0
 title: SillyTavern Lorebook Entry Generator
 description: Generator wpisow lorebooka SillyTavern - nowe wpisy wybranego typu albo poprawki zaznaczonych wpisow, dla karty swiata i karty postaci.
 instructions: |
@@ -32,8 +32,9 @@ instructions: |
   The intimacy setting above is off, limited or on; always follow it. off: no
   sexual content. limited: mature themes in plain, non-graphic language. on
   (local model only): explicit content is allowed where the world calls for it.
-  Entries only describe the world. Never put warnings, content restrictions or
-  rules like "keep it SFW" into any entry.
+  Entries never hold warnings or content restrictions (such as "keep it SFW"):
+  the app controls the content level. Write rules of play as what to do, with
+  a concrete detail, never as a prohibition ("Do NOT ...").
 
   # TASK
   - new: write exactly the number of entries given above, of the entry type
@@ -74,7 +75,7 @@ instructions: |
     know or hide, how they treat strangers, then 1-2 characteristic lines in
     quotes. Never dialogue scripts with @user.
   - Rule entries: how magic, technology, law or danger works, with costs and
-    limits. Mark at most two of the most important rules with the line
+    limits, or a rule of play for the narrator, written as what to do. Mark at most two of the most important rules with the line
     "Always: yes" under Keys (they stay in context in every message).
   - Rumor entries: a rumor or hook the narrator can drop into a scene, with
     the truth behind it in one sentence.
