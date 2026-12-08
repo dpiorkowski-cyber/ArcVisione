@@ -5,6 +5,7 @@ import type { Viewer } from "@/lib/cards/visibility";
 import type { ChatMessage } from "@/lib/llm/gateway";
 import type { RecipeLanguage } from "@/lib/recipes/languages";
 import { getRecipe } from "@/lib/recipes/loader";
+import { namePoolText } from "@/lib/names/pool";
 import { renderRecipe } from "@/lib/recipes/render";
 import type { EntryCategory, EntryFields } from "./schema";
 import { proposeEntryVersion, type EntryView, type LorebookView } from "./store";
@@ -92,6 +93,8 @@ export function generatorPrompt(
       chat_language: req.chatLanguage,
       card_language: req.cardLanguage,
       nsfw: intimacyForRating(maxRating),
+      // Pula imion losowana przy każdym wywołaniu (generator nie ma sesji).
+      name_pool: namePoolText(),
     },
     { maxRating },
   );

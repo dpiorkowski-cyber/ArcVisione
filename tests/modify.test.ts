@@ -144,6 +144,7 @@ describe("Zmodyfikuj kartę z AI", () => {
       "card_language",
       "nsfw",
       "scene_header",
+      "name_pool",
     ]);
     expect(recipe.instructions).toContain("NEVER output code blocks");
     expect(recipe.instructions).toContain("never an unchanged field");

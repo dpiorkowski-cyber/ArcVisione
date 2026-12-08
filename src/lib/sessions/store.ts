@@ -24,6 +24,7 @@ import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { contextUsage, estimateConversationTokens } from "@/lib/llm/tokens";
 import type { EntryFields } from "@/lib/lorebooks/schema";
 import { worldStateText } from "@/lib/lorebooks/world-state";
+import { namePoolText } from "@/lib/names/pool";
 import { getConnection } from "@/lib/providers/store";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
@@ -152,6 +153,9 @@ export async function createSession(
   } else {
     input = { ...input, world_state: undefined };
   }
+  // Pula imion (`name_pool`) losowana przez serwer raz na sesję; wartość od klienta nadpisana.
+  // Zapis w `params` = ta sama pula przez całą sesję (recipe bez parametru jej nie dostaje).
+  input = { ...input, name_pool: namePoolText() };
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
   const providerRef = extra.providerRef ?? LOCAL_PROVIDER;
   const rendered = renderRecipe(recipe, input, {

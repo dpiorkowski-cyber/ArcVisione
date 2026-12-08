@@ -179,6 +179,12 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   (klient robi `flush()` przed zapisem / eksportem). Generator wpisów (`lorebook-generator`) nie tworzy
   sesji: trasa SSE `/api/lorebooks/[id]/generate`, mock przez `mockScenario`. Dopasowanie kluczy jak w ST
   (`match.ts`): bez całych słów, polskie litery są granicą słowa - klucze z odmianą.
+- Z poprawek 2026-12-08: pula imion `name_pool` (`src/lib/names/`) losowana przez serwer -
+  `createSession` zawsze nadpisuje wartość od klienta (zapis w `params` = ta sama pula przez sesję),
+  generator wpisów losuje przy każdym wywołaniu. Parametr i sekcja `# NAMES` we wszystkich recipe
+  poza kompresorem; nowe recipe tworzące imiona też ją dostają (`tests/names.test.ts`).
+- `tests/external/` (gitignore): cudze przykłady kart i lorebooków do analizy, tylko lokalnie -
+  nigdy fixture w repo.
 - Skrypty jednorazowe z heredoc: template literal z `\n` / `\p` i zagnieżdżonymi backtickami psuje się -
   kod z regexami i `\n` wstawiaj przez Edit / Write.
 

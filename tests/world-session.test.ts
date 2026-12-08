@@ -163,6 +163,26 @@ describe("kreator świata: start sesji", () => {
     expect(toModelMessages(session, session.messages)[0]!.content).toContain("Nothing yet.");
   });
 
+  it("pula imion: losuje serwer raz na sesję, name_pool od klienta ignorowany", async () => {
+    asUser(userId);
+    const res = await startSession({ params: { concept: "x", name_pool: "HACK", nsfw: "off" } });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const { createSession, loadSession, systemPrompt } = await import("@/lib/sessions/store");
+    const session = (await loadSession(id, owner))!;
+    expect(session.params.name_pool).toMatch(/^NAME POOL/);
+    expect(systemPrompt(session)).toContain(session.params.name_pool);
+    expect(systemPrompt(session)).not.toContain("HACK");
+    // Wartość podana wprost do createSession (poza trasą) też jest nadpisywana.
+    const direct = await createSession(owner, "world", { concept: "x", name_pool: "HACK" });
+    const other = (await loadSession(direct, owner))!;
+    expect(other.params.name_pool).toMatch(/^NAME POOL/);
+    expect(systemPrompt(other)).not.toContain("HACK");
+    // Kompresor nie ma parametru: pula nie trafia ani do params, ani do promptu.
+    const compress = await createSession(owner, "compress", { card: "Name: Ann\nA baker." });
+    expect((await loadSession(compress, owner))!.params.name_pool).toBeUndefined();
+  });
+
   it("lorebook startowy: tylko własny; cudzy = 404, gość = 404, inny tryb = 400", async () => {
     const foreign = await createBook(otherId);
     asUser(userId);
