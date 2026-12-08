@@ -72,14 +72,19 @@ const CARD_FIELD =
   /^(?:first\s+message|description|image\s+prompt|user\s+persona|persona|tags|pierwsza\s+wiadomo\w*|opis(?:\s+świata)?)$/i;
 /** Notka z historii (`compactReply`) przepisana przez model jako etykieta: liczy się nazwa. */
 const APPLIED_NOTE_TAIL = /\s*[:\-–—]\s*applied to the card\b.*$/i;
+/** W notce także bez dwukropka po „Lorebook entry” (test na Lemonade 2026-12-08). */
+const NOTE_ENTRY_LABEL = /^(?:lorebook\s+entry|wpis\s+lorebooka)\s+(.+?)$/i;
 const GREETING_LABEL =
   /^(?:alternate\s+greeting|alternative\s+greeting|alt\.?\s+greeting|wariant\s+startu|alternatywne\s+powitanie)\s*(?:\d+)?\s*(?:[:\-–—]\s*(.*?))?\s*:?$/i;
 
 /** Rodzaj bloku świata z etykiety; inny blok = null. */
 export function worldBlockLabel(label: string): WorldBlockLabel | null {
-  const text = plain(label).replace(APPLIED_NOTE_TAIL, "");
+  const raw = plain(label);
+  const note = APPLIED_NOTE_TAIL.test(raw);
+  // Notka bywa w wariantach „[Lorebook entry X: applied…]” i „[[Lorebook entry X]: applied…]”.
+  const text = note ? plain(raw.replace(APPLIED_NOTE_TAIL, "")) : raw;
   if (!text || text.length > 160) return null;
-  const entry = ENTRY_LABEL.exec(text);
+  const entry = ENTRY_LABEL.exec(text) ?? (note ? NOTE_ENTRY_LABEL.exec(text) : null);
   if (entry) {
     const title = plain(entry[1]!).replace(/^["„“]|["”]$/g, "");
     // „Lorebook entry: First Message” (test na Lemonade 2026-12-08): blok karty, nie wpis.
@@ -106,6 +111,8 @@ export function entryCategoryOf(text: string): EntryCategory {
   const word = plain(text).toLowerCase();
   return CATEGORY_WORDS.find(([re]) => re.test(word))?.[1] ?? "other";
 }
+
+const STYLE_NAME = /writing|style|styl|narra|prose|proz|tone|ton\b/i;
 
 const HEADER =
   /^\W*(type|typ|kategoria|category|keys|key\s*words|klucze|słowa\s+kluczowe|uncertain|niepewn\w*|always|zawsze|name|nazwa)\s*:\s*(.*)$/i;
@@ -211,7 +218,10 @@ export function parseEntryBlock(
       .slice(0, 60)
       .trim();
   if (!name || !text) return null;
-  const cat = category ?? fallback ?? "other";
+  let cat = category ?? fallback ?? "other";
+  // „Type: style” z kluczami i nazwą spoza stylu to wpis o świecie (sztuka „Sztuka Pustych
+  // Ram”, test na Lemonade 2026-12-08), nie Writing Style - inaczej podmieniłby prawdziwy styl.
+  if (cat === "style" && keys.length > 0 && !STYLE_NAME.test(name)) cat = "other";
   const defaults = worldEntryDefaults(cat);
   return {
     uncertain,

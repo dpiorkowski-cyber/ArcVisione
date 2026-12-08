@@ -872,7 +872,9 @@ export function parseAssistantMessage(
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
   // Persona usera: osobne pole, nigdy Description / First Message (wyjęta przed resztą logiki).
-  const personaBlock = blocks.find((b) => b.kind === "persona");
+  const personaBlock =
+    blocks.find((b) => b.kind === "persona") ??
+    (options.world ? unlabeledPersona(blocks, outside) : undefined);
   if (personaBlock) {
     blocks.splice(blocks.indexOf(personaBlock), 1);
     const persona = parsePersonaBlock(personaBlock.content);
@@ -1148,6 +1150,24 @@ function extractWorldBlocks(
 }
 
 const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
+const PERSON_NAME_LINE = /^\W*(?:Name|Imię)\s*:\s*\S/i;
+
+/**
+ * Kreator świata: persona bez etykiety „User Persona” - blok zaczynający się od „Name: X”
+ * (bez nagłówków wpisu), a tekst obok mówi o personie (test na Lemonade 2026-12-08, „Tobias”).
+ */
+function unlabeledPersona(blocks: Block[], outside: string[]): Block | undefined {
+  if (!/persona/i.test(outside.join("\n"))) return undefined;
+  return blocks.find((b) => {
+    if (b.labeled) return false;
+    const lines = b.content.split("\n").filter((l) => l.trim());
+    return (
+      lines.length > 1 &&
+      PERSON_NAME_LINE.test(lines[0]!) &&
+      !lines.slice(1, 4).some((l) => startsWithEntryHeader(l))
+    );
+  });
+}
 
 /**
  * Blok „User Persona”: pierwsza linia „Name: …” (albo „Imię: …”) i opis persony. Bez linii

@@ -154,6 +154,30 @@ describe("parser (opcja world)", () => {
     expect(parsed.alternateGreetings).toHaveLength(1);
   });
 
+  it("persona bez etykiety „User Persona”: „Name: X” + tekst o personie obok", () => {
+    const parsed = parseAssistantMessage(mgla("04-persona-unlabeled"), undefined, {
+      world: true,
+    });
+    expect(parsed.userPersona?.name).toBe("Tobias");
+    expect(parsed.userPersona?.description).toMatch(/^Tobias budzi się/);
+    expect(parsed.firstMessage).toBeUndefined();
+    // bez wzmianki o personie ten sam blok nie jest personą
+    const plainBlock = mgla("04-persona-unlabeled").replace(/\(User Persona\)/, "");
+    expect(
+      parseAssistantMessage(plainBlock, undefined, { world: true }).userPersona,
+    ).toBeUndefined();
+  });
+
+  it("warianty notki „applied” i „Type: style” z kluczami spoza stylu = zwykły wpis", () => {
+    const parsed = parseAssistantMessage(mgla("05-extension-notes"), undefined, { world: true });
+    expect(parsed.lorebookEntries?.map((e) => [e.fields.name, e.fields.category])).toEqual([
+      ["Dzieci Mgły", "npc"],
+      ["Złomiarze Mgły", "faction"],
+      ["Sztuka Pustych Ram", "other"],
+    ]);
+    expect(parsed.lorebookEntries?.[2]?.fields.constant).toBe(false);
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";
