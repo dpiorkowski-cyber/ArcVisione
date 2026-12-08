@@ -203,16 +203,19 @@ describe("kreator świata: start sesji", () => {
 });
 
 describe("kreator świata: rozmowa i zapis", () => {
-  it("nowy lorebook: karta WORLD z narratorem, wariantami i 5 wpisami w jednej transakcji", async () => {
+  it("nowy lorebook: karta WORLD z narratorem, wariantami i 6 wpisami w jednej transakcji", async () => {
     asUser(userId);
     const { id } = (await (await startSession()).json()) as { id: string };
     const session = await reply(id, 1, 2, 3, 4, 5, 6, 7);
-    expect(session.draft.lorebook.entries).toHaveLength(5);
+    // 5 wpisów świata + Writing Style (zawsze w kontekście, @D).
+    expect(session.draft.lorebook.entries).toHaveLength(6);
+    const style = session.draft.lorebook.entries.find((e) => e.fields.category === "style")!;
+    expect(style.fields).toMatchObject({ constant: true, position: 4, keys: [], sticky: null });
 
     // Model widzi bieżący stan świata, a stare bloki są skompaktowane.
     const { toModelMessages } = await import("@/lib/sessions/store");
     const model = toModelMessages(session, session.messages);
-    expect(model[0]!.content).toContain("Lorebook index (5 entries)");
+    expect(model[0]!.content).toContain("Lorebook index (6 entries)");
     expect(model[0]!.content).toContain("[Powers & Factions]");
     expect(model[3]!.content).toContain("applied to the card");
 
@@ -232,6 +235,7 @@ describe("kreator świata: rozmowa i zapis", () => {
     expect(card.lorebook?.rating).toBe("SAFE");
     expect(card.lorebook?.visibility).toBe("PUBLIC");
     expect(card.lorebook?.entries.map((e) => e.name)).toEqual([
+      "Writing Style",
       "Gildia Popiołu",
       "Zakon Ciszy",
       "Rada Kupiecka",
@@ -239,7 +243,9 @@ describe("kreator świata: rozmowa i zapis", () => {
       "Mistrz Gildii Varro",
     ]);
     expect(card.lorebook?.entries.find((e) => e.name.includes("Varro"))?.uncertain).toBe(true);
-    expect(card.lorebook?.entries.every((e) => e.position === 1 && !e.matchWholeWords)).toBe(true);
+    const [styleRow, ...worldRows] = card.lorebook!.entries;
+    expect(styleRow).toMatchObject({ category: "style", constant: true, position: 4 });
+    expect(worldRows.every((e) => e.position === 1 && !e.matchWholeWords)).toBe(true);
     const finished = await db.creatorSession.findUniqueOrThrow({ where: { id } });
     expect(finished.status).toBe("FINISHED");
   });
@@ -297,7 +303,13 @@ describe("kreator świata: rozmowa i zapis", () => {
       where: { lorebookId: book.id },
       orderBy: { displayIndex: "asc" },
     });
-    expect(rows.map((r) => r.name)).toEqual(["Gildia Popiołu", "Zakon Ciszy", "Rada Kupiecka"]);
+    // Writing Style (fixture 03) dopisany po wpisach startowych.
+    expect(rows.map((r) => r.name)).toEqual([
+      "Gildia Popiołu",
+      "Writing Style",
+      "Zakon Ciszy",
+      "Rada Kupiecka",
+    ]);
     expect(rows[0]!.id).toBe(book.entries[0]!.id);
     expect(rows[0]!.content).toBe("Gildia handluje popiołem.");
     expect(rows[0]!.pending).toContain("szare rękawiczki");
@@ -323,12 +335,26 @@ describe("kreator świata: rozmowa i zapis", () => {
       data: {
         system_prompt: string;
         alternate_greetings: string[];
-        character_book?: { entries: { keys: string[]; content: string }[] };
+        character_book?: {
+          entries: {
+            keys: string[];
+            content: string;
+            constant: boolean;
+            position: string;
+            extensions: Record<string, unknown>;
+          }[];
+        };
       };
     };
     expect(v2.data.system_prompt).toContain("{{original}}");
     expect(v2.data.alternate_greetings).toHaveLength(2);
-    expect(v2.data.character_book?.entries).toHaveLength(5);
+    expect(v2.data.character_book?.entries).toHaveLength(6);
+    // Styl pisania w ST: zawsze w kontekście, @D na głębokości 4.
+    const style = v2.data.character_book!.entries.find(
+      (e) => e.extensions["arcvisione/category"] === "style",
+    )!;
+    expect(style.constant).toBe(true);
+    expect(style.extensions).toMatchObject({ position: 4, depth: 4 });
   });
 });
 
@@ -347,7 +373,7 @@ describe("szybki kreator świata (world-quick)", () => {
       const { draft } = session;
       expect(draft.name).toBe("Thornwall");
       expect(draft.systemPrompt?.startsWith("{{original}}")).toBe(true);
-      expect(draft.lorebook.entries).toHaveLength(7);
+      expect(draft.lorebook.entries).toHaveLength(8);
       expect(
         draft.lorebook.entries.find((e) => e.fields.name === "Memory Price")?.fields.constant,
       ).toBe(true);
@@ -356,7 +382,7 @@ describe("szybki kreator świata (world-quick)", () => {
 
       const { toModelMessages } = await import("@/lib/sessions/store");
       expect(toModelMessages(session, session.messages)[0]!.content).toContain(
-        "Lorebook index (7 entries)",
+        "Lorebook index (8 entries)",
       );
 
       const saved = await saveCard(id);
@@ -369,7 +395,7 @@ describe("szybki kreator świata (world-quick)", () => {
       });
       expect(card.kind).toBe("WORLD");
       expect(card.sourceRecipe).toBe("world-quick");
-      expect(card.lorebook?.entries).toHaveLength(7);
+      expect(card.lorebook?.entries).toHaveLength(8);
     } finally {
       recipeDir = "world";
     }

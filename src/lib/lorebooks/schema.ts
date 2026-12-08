@@ -26,13 +26,27 @@ export const LOREBOOK_SOFT = {
   firstMessageTokens: { min: 150, max: 400 },
   startEntries: { min: 8, max: 25 },
   entryTokens: { min: 50, max: 150, warn: 250 },
+  /** Wpis „Writing Style” (opis stylu prozy, zawsze w kontekście). */
+  styleTokens: { min: 150, max: 300, warn: 350 },
   keys: { min: 2, max: 6 },
   constantEntries: 2,
 } as const;
 
-export const entryCategories = ["faction", "location", "npc", "rule", "rumor", "other"] as const;
+export const entryCategories = [
+  "faction",
+  "location",
+  "npc",
+  "rule",
+  "rumor",
+  // Writing Style (krok 4b, 2026-12-08): jeden na lorebook, zawsze w kontekście, @D głębokość 4.
+  "style",
+  "other",
+] as const;
 export const entryCategorySchema = z.enum(entryCategories);
 export type EntryCategory = z.infer<typeof entryCategorySchema>;
+
+/** Pozycja ST wpisu stylu: 4 = @D (w historii czatu, domyślna głębokość 4, rola system). */
+export const STYLE_ENTRY_POSITION = 4;
 
 /** Kategorie z domyślnym sticky 3 (D8e): wpis zostaje aktywny 3 wiadomości po wzmiance. */
 export const STICKY_CATEGORIES: readonly EntryCategory[] = ["npc", "location"];
@@ -87,9 +101,10 @@ export function emptyEntry(category: EntryCategory = "other"): EntryFields {
     selective: false,
     selectiveLogic: 0,
     content: "",
-    constant: false,
+    // Styl pisania: zawsze w kontekście, @D (też przy ręcznym dodaniu w edytorze lorebooka).
+    constant: category === "style",
     enabled: true,
-    position: 0,
+    position: category === "style" ? STYLE_ENTRY_POSITION : 0,
     insertionOrder: 100,
     sticky: defaultStickyFor(category),
     matchWholeWords: null,

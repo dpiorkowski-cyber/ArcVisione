@@ -5,7 +5,7 @@ import {
   type EntryCategory,
   type EntryFields,
 } from "@/lib/lorebooks/schema";
-import { WORLD_ENTRY_POSITION, type ParsedEntry } from "@/lib/lorebooks/world-blocks";
+import { worldEntryDefaults, type ParsedEntry } from "@/lib/lorebooks/world-blocks";
 import { syncTagsSection } from "./description-sections";
 import { parseAssistantMessage, type ParseOptions } from "./parser";
 import { applyPendingSection, mergeModelDescription } from "./section-merge";
@@ -184,7 +184,12 @@ export function mergeEntries(
 ): DraftEntry[] {
   const entries = [...current];
   for (const entry of incoming) {
-    const i = entries.findIndex((e) => sameName(e.fields.name, entry.fields.name));
+    // Styl pisania jest jeden na lorebook: nowy wpis stylu to nowa wersja istniejącego.
+    const isStyle = entry.fields.category === "style";
+    const i = entries.findIndex(
+      (e) =>
+        sameName(e.fields.name, entry.fields.name) || (isStyle && e.fields.category === "style"),
+    );
     if (i >= 0) {
       const existing = entries[i]!;
       entries[i] = existing.edited
@@ -238,7 +243,7 @@ export function addEntry(draft: CardDraft, category: EntryCategory): CardDraft {
   const entry: DraftEntry = {
     key: newEntryKey(entries, `${category}-${entries.length}`),
     entryId: null,
-    fields: { ...emptyEntry(category), position: WORLD_ENTRY_POSITION, matchWholeWords: false },
+    fields: { ...emptyEntry(category), ...worldEntryDefaults(category) },
     stExtra: {},
     edited: true,
     pending: null,

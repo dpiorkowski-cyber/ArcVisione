@@ -20,7 +20,8 @@ export type LintCode =
   | "entry_too_long"
   | "dialogue_entry"
   | "inflection_whole_words"
-  | "too_many_constant";
+  | "too_many_constant"
+  | "duplicate_style";
 
 export type LintIssue = {
   code: LintCode;
@@ -125,8 +126,9 @@ export function lintLorebook(
     if (entry.position === 2 || entry.position === 3) push("author_note_position");
 
     const tokens = count(entry.content);
-    if (tokens > LOREBOOK_SOFT.entryTokens.warn)
-      push("entry_too_long", { params: { tokens, max: LOREBOOK_SOFT.entryTokens.warn } });
+    const warnAt =
+      entry.category === "style" ? LOREBOOK_SOFT.styleTokens.warn : LOREBOOK_SOFT.entryTokens.warn;
+    if (tokens > warnAt) push("entry_too_long", { params: { tokens, max: warnAt } });
 
     if (options.worldCard && DIALOGUE_LINE.test(entry.content)) push("dialogue_entry");
 
@@ -147,7 +149,14 @@ export function lintLorebook(
     }
   }
 
-  const constants = entries.filter((e) => e.enabled && e.constant).length;
+  // Styl pisania jest jeden na lorebook; drugi włączony = ostrzeżenie przy każdym z nich.
+  const styles = entries.flatMap((e, i) => (e.enabled && e.category === "style" ? [i] : []));
+  if (styles.length > 1)
+    for (const index of styles)
+      issues.push({ code: "duplicate_style", entry: index, params: { count: styles.length } });
+
+  // Wpis stylu (zawsze w kontekście z założenia) nie wlicza się do limitu wpisów stałych.
+  const constants = entries.filter((e) => e.enabled && e.constant && e.category !== "style").length;
   if (constants > LOREBOOK_SOFT.constantEntries)
     issues.push({
       code: "too_many_constant",

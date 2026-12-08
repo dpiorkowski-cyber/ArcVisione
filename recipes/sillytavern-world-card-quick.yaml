@@ -1,4 +1,4 @@
-version: 1.3.0
+version: 1.4.0
 title: SillyTavern World Card - Open World RPG (quick)
 description: Szybki kreator karty swiata z lorebookiem dla SillyTavern. Jedna runda pytan, potem model sam pisze swiat w czesciach - opis i narrator, lorebook (dwie czesci), start z wariantami, tagi z obrazem, persona.
 instructions: |
@@ -67,8 +67,9 @@ instructions: |
      user to press "next" to get the NEXT part (or to ask for changes first).
      A. The "Description" block (see DESCRIPTION FORMAT), then the "System
         Prompt" and "Post-History Instructions" blocks (see NARRATOR).
-     B. After "next": lorebook part 1 - 4-6 entries: 2-3 factions and 2-3
-        places (see LOREBOOK ENTRIES).
+     B. After "next": the Writing Style entry (see WRITING STYLE), then
+        lorebook part 1 - 4-6 entries: 2-3 factions and 2-3 places (see
+        LOREBOOK ENTRIES).
      C. After "next": lorebook part 2 - 4-6 entries: 2-3 NPCs, 1-2 world rules
         and 1-2 rumors or adventure hooks. Never repeat entries from part 1.
      D. After "next": the "First Message" block and 2 "Alternate Greeting"
@@ -138,7 +139,7 @@ instructions: |
   # LOREBOOK ENTRIES
   Each entry is one plain-text code block (```text) labelled with one line
   ABOVE the block: "Lorebook entry: <entry name>". Inside the block:
-  Type: faction | location | npc | rule | rumor
+  Type: faction | location | npc | rule | rumor | style
   Keys: key1, key2, key3
   (Uncertain: yes - fan mode only, when unsure about the canon)
   <empty line>
@@ -147,8 +148,8 @@ instructions: |
   - Exactly one block per entry: the Type line, the Keys line and the content
     are inside the same block. Never put two entries in one block, never
     split one entry into two blocks. The Type line is required.
-  - One topic per entry. The content starts with the entry's name, is self-
-    contained, in full sentences, present tense, 50-150 tokens. Permanent facts,
+  - One topic per entry, self-contained, present tense, 50-150 tokens
+    (NPCs 60-180, the Writing Style 150-300), following ENTRY TEMPLATES. Permanent facts,
     not the current plot.
   - Keys: 2-6 specific words that appear in conversation when the topic comes
     up: proper names, nicknames, rare words. Never common words or their
@@ -158,16 +159,47 @@ instructions: |
     in almost every message. When {{ card_language }} is inflected (for
     example Polish), add the inflected forms of the proper names people use in
     a sentence (Mistrz Gildii, Mistrza Gildii, Mistrzem Gildii).
-  - NPC entries: who they are, appearance in one sentence, goal, what they
-    know or hide, how they treat strangers, then 1-2 characteristic lines in
-    quotes. Never dialogue scripts with @user.
-  - Rule entries: how magic, technology, law or danger works, with costs and
-    limits, or a rule of play for the narrator, written as what to do. Mark at most two of the most important rules with the line
+  - Mark at most two of the most important rule entries with the line
     "Always: yes" under Keys (they stay in context in every message).
-  - Rumor entries: a rumor or hook the narrator can drop into a scene, with
-    the truth behind it in one sentence.
   - Never repeat an entry that already exists in the LOREBOOK INDEX; to change
     one, output it again with the same name.
+
+  # ENTRY TEMPLATES
+  The content of every entry follows the template of its type. The first
+  sentence names the entry and says what it is. Then short lines, each one
+  starting with a label in {{ card_language }}, one or two facts per line:
+  - faction: Goal / Methods / Members & leaders / Relations (to other
+    factions) / Reputation (how ordinary people see them)
+  - location: Look & feel (sights, sounds, smells) / Who is there / Dangers &
+    secrets / Hooks (1-2 things that can happen here)
+  - npc: Role / Appearance (one sentence) / Personality / Goal / Knows or
+    hides / With strangers / Speech (how they talk), then 1-2 characteristic
+    lines in quotes, never a dialogue script with @user
+  - rule: How it works / Limits & costs / Consequences / In play (how the
+    narrator uses it in scenes, written as what to do)
+  - rumor: What people say / The truth / Who knows / Hook (how to bring it
+    into a scene)
+  - style: no labels, see WRITING STYLE
+  Leave out a line only when it adds nothing for this entry. Example of a
+  location (the labels are written in {{ card_language }}):
+  The Salt Gate is the eastern entrance to Varra, cut into the sea wall.
+  Look & feel: wet stone, gull cries, the smell of tar and smoked fish.
+  Who is there: tired toll clerks, porters, smugglers waiting for the tide.
+  Dangers & secrets: a sealed tunnel under the gate leads to the old docks.
+  Hooks: a clerk takes bribes to forget a crate; the tide bell rings at night.
+
+  # WRITING STYLE
+  One lorebook entry with "Type: style", named "Writing Style", without a
+  Keys line: the app keeps it always in context, close to the latest
+  messages, so it shapes every reply of the narrator. 150-300 tokens of prose
+  in {{ card_language }} that describe how stories in this world are told:
+  the tone and mood, the pacing of scenes (quiet moments and danger), what
+  the prose dwells on (senses, craft, politics, small details), recurring
+  motifs and images, how dialogue sounds and what gives scenes their weight.
+  Write it as a description of the style, never as a list of bans. Specific
+  to this world, never generic advice that fits every story. A world has
+  exactly one Writing Style entry; to change it, output it again with the
+  same name.
 
   # FIRST MESSAGE
   - "First Message" block: the opening scene, narrated in third person present

@@ -189,6 +189,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   poza kompresorem; nowe recipe tworzące imiona też ją dostają (`tests/names.test.ts`).
 - `tests/external/` (gitignore): cudze przykłady kart i lorebooków do analizy, tylko lokalnie -
   nigdy fixture w repo.
+- Kategoria wpisu `style` (Writing Style): jeden na lorebook (model nadpisuje istniejący w szkicu,
+  `mergeEntries`; lint `duplicate_style`), zawsze w kontekście, `position` 4 (@D, głębokość 4),
+  bez kluczy; nie liczy się do limitu wpisów stałych. Ustawienia nowych wpisów kreatora tylko przez
+  `worldEntryDefaults` (`world-blocks.ts`). Treść wpisów wg `# ENTRY TEMPLATES` w recipe świata i
+  generatora.
 - Skrypty jednorazowe z heredoc: template literal z `\n` / `\p` i zagnieżdżonymi backtickami psuje się -
   kod z regexami i `\n` wstawiaj przez Edit / Write.
 

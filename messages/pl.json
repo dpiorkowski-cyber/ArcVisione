@@ -934,6 +934,7 @@
       "keysHint": "Jedno słowo albo fraza w linii. Dopisz warianty i formy odmiany (Mistrz Gildii, Mistrza Gildii, Mistrzem Gildii). /wzorzec/i = wyrażenie regularne.",
       "content": "Treść",
       "contentHint": "Jeden temat, zaczyna się od nazwy, pełne zdania w czasie teraźniejszym. Fakty stałe, nie bieżąca fabuła. Zalecane 50-150 tokenów.",
+      "styleHint": "Jak opowiada się historie w tym świecie: ton, tempo scen, motywy, na czym skupia się proza - opis stylu, nie lista zakazów. Zawsze w kontekście, w historii czatu na głębokości 4. Zalecane 150-300 tokenów, jeden wpis stylu na lorebook.",
       "enabled": "Włączony",
       "constant": "Zawsze w kontekście",
       "constantHint": "Wpis trafia do każdej wiadomości bez względu na słowa - tylko dla najważniejszych zasad świata (najwyżej 2).",
@@ -960,6 +961,7 @@
       "npc": "NPC",
       "rule": "Zasada świata",
       "rumor": "Plotka / zaczepka",
+      "style": "Styl pisania",
       "other": "Inne"
     },
     "logic": {
@@ -1012,7 +1014,8 @@
         "entry_too_long": "treść ma ok. {tokens} tokenów (zalecane do {max}) - podziel na mniejsze wpisy.",
         "dialogue_entry": "dialog w formacie '{{user}}:' / '{{char}}:' - w karcie świata narrator może go wziąć za przykład stylu; opisz fakty prozą.",
         "inflection_whole_words": "treść nie po angielsku: wyłącz „Tylko całe słowa” i dopisz formy odmiany w kluczach (SillyTavern nie rozpoznaje polskich liter jako części słowa).",
-        "too_many_constant": "{count} wpisy zawsze w kontekście (zalecane najwyżej {max}) - zajmują budżet w każdej wiadomości."
+        "too_many_constant": "{count} wpisy zawsze w kontekście (zalecane najwyżej {max}) - zajmują budżet w każdej wiadomości.",
+        "duplicate_style": "{count} wpisy stylu pisania - zostaw jeden (narrator dostałby sprzeczne style)."
       }
     },
     "tester": {

@@ -1,5 +1,6 @@
 import {
   LOREBOOK_LIMITS,
+  STYLE_ENTRY_POSITION,
   defaultStickyFor,
   emptyEntry,
   type EntryCategory,
@@ -26,6 +27,23 @@ export interface ParsedEntry {
 
 /** Parametry nowych wpisów z kreatora: po opisie postaci, bez całych słów (D8d1). */
 export const WORLD_ENTRY_POSITION = 1;
+
+/**
+ * Ustawienia nowego wpisu kreatora / generatora wg kategorii. Styl pisania: zawsze w kontekście,
+ * @D głębokość 4 (blisko ostatnich wiadomości = najsilniej wpływa na prozę), bez kluczy i sticky.
+ */
+export function worldEntryDefaults(
+  category: EntryCategory,
+): Pick<EntryFields, "constant" | "position" | "sticky" | "matchWholeWords"> {
+  return category === "style"
+    ? { constant: true, position: STYLE_ENTRY_POSITION, sticky: null, matchWholeWords: false }
+    : {
+        constant: false,
+        position: WORLD_ENTRY_POSITION,
+        sticky: defaultStickyFor(category),
+        matchWholeWords: false,
+      };
+}
 
 function plain(line: string): string {
   return line
@@ -62,6 +80,7 @@ const CATEGORY_WORDS: [RegExp, EntryCategory][] = [
   [/^(?:npc|character|posta[cć]|person|bohater)/i, "npc"],
   [/^(?:rule|zasad|law|prawo|magic|magia|mechanic)/i, "rule"],
   [/^(?:rumou?r|plotk|hook|zaczepk|quest|legend)/i, "rumor"],
+  [/^(?:style|styl|writing|prose|proza|narration style|tone)/i, "style"],
 ];
 
 export function entryCategoryOf(text: string): EntryCategory {
@@ -161,17 +180,17 @@ export function parseEntryBlock(
       .trim();
   if (!name || !text) return null;
   const cat = category ?? fallback ?? "other";
+  const defaults = worldEntryDefaults(cat);
   return {
     uncertain,
     fields: {
       ...emptyEntry(cat),
+      ...defaults,
       name,
-      keys: keys.length ? keys : [name],
+      // Wpis stylu jest zawsze w kontekście: klucze zbędne (ST ich nie sprawdza).
+      keys: cat === "style" ? [] : keys.length ? keys : [name],
       content: text,
-      constant,
-      position: WORLD_ENTRY_POSITION,
-      sticky: defaultStickyFor(cat),
-      matchWholeWords: false,
+      constant: defaults.constant || constant,
     },
   };
 }

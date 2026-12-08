@@ -10,9 +10,11 @@ import {
   defaultStickyFor,
   entryCategories,
   LOREBOOK_LIMITS,
+  STYLE_ENTRY_POSITION,
   type EntryCategory,
   type EntryFields,
 } from "@/lib/lorebooks/schema";
+import { WORLD_ENTRY_POSITION } from "@/lib/lorebooks/world-blocks";
 
 export const SELECT =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
@@ -115,7 +117,15 @@ export function EntryForm({
                 draft.sticky === defaultStickyFor(draft.category)
                   ? defaultStickyFor(category)
                   : draft.sticky;
-              onChange({ ...draft, category, sticky });
+              // Styl pisania: zawsze w kontekście i @D (głębokość 4); zmiana z powrotem
+              // przywraca zwykły wpis po opisie postaci.
+              const style =
+                category === "style"
+                  ? { constant: true, position: STYLE_ENTRY_POSITION }
+                  : draft.category === "style"
+                    ? { constant: false, position: WORLD_ENTRY_POSITION }
+                    : {};
+              onChange({ ...draft, category, sticky, ...style });
             }}
           >
             {entryCategories.map((c) => (
@@ -154,7 +164,9 @@ export function EntryForm({
           className="text-sm"
           onChange={(e) => set("content", e.target.value)}
         />
-        <p className="text-xs text-muted-foreground">{t("entry.contentHint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(draft.category === "style" ? "entry.styleHint" : "entry.contentHint")}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2">

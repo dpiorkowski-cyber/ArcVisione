@@ -934,6 +934,7 @@
       "keysHint": "One word or phrase per line. Add variants and inflected forms. /pattern/i = regular expression.",
       "content": "Content",
       "contentHint": "One topic, starts with the name, full sentences in present tense. Permanent facts, not the current plot. 50-150 tokens recommended.",
+      "styleHint": "How stories in this world are told: tone, pacing of scenes, motifs, what the prose focuses on - a description of the style, not a list of bans. Always in context, in the chat history at depth 4. 150-300 tokens recommended, one style entry per lorebook.",
       "enabled": "Enabled",
       "constant": "Always in context",
       "constantHint": "The entry goes into every message regardless of words - only for the most important world rules (at most 2).",
@@ -960,6 +961,7 @@
       "npc": "NPC",
       "rule": "World rule",
       "rumor": "Rumor / hook",
+      "style": "Writing style",
       "other": "Other"
     },
     "logic": {
@@ -1012,7 +1014,8 @@
         "entry_too_long": "content has ~{tokens} tokens (up to {max} recommended) - split into smaller entries.",
         "dialogue_entry": "dialogue in '{{user}}:' / '{{char}}:' format - in a world card the narrator may take it as a style example; describe facts in prose.",
         "inflection_whole_words": "non-English content: turn off “Whole words only” and add inflected forms to the keys (SillyTavern treats non-ASCII letters as word boundaries).",
-        "too_many_constant": "{count} entries always in context (at most {max} recommended) - they use budget in every message."
+        "too_many_constant": "{count} entries always in context (at most {max} recommended) - they use budget in every message.",
+        "duplicate_style": "{count} writing style entries - keep one (they would give the narrator conflicting styles)."
       }
     },
     "tester": {

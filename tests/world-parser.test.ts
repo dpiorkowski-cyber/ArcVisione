@@ -133,6 +133,7 @@ describe("szkic kreatora świata", () => {
     expect(draft.systemPrompt).toContain("narratorem świata Halcyon");
     expect(draft.postHistory?.startsWith("{{original}}")).toBe(true);
     expect(draft.lorebook.entries.map((e) => e.fields.name)).toEqual([
+      "Writing Style",
       "Gildia Popiołu",
       "Zakon Ciszy",
       "Rada Kupiecka",
@@ -142,7 +143,7 @@ describe("szkic kreatora świata", () => {
     expect(draft.lorebook.entries.find((e) => e.fields.name.includes("Varro"))?.uncertain).toBe(
       true,
     );
-    expect(new Set(draft.lorebook.entries.map((e) => e.key)).size).toBe(5);
+    expect(new Set(draft.lorebook.entries.map((e) => e.key)).size).toBe(6);
     expect(draft.firstMessage).toContain("Kessa");
     // 07: poprawiony jeden wariant zastępuje podobny, drugi zostaje
     expect(draft.alternateGreetings).toHaveLength(2);
@@ -155,8 +156,9 @@ describe("szkic kreatora świata", () => {
 
   it("wpis poprawiony ręcznie: wersja modelu do pending, przyjęcie / odrzucenie", () => {
     const base = run(4);
-    const key = base.lorebook.entries[0]!.key;
-    const edited = editEntry(base, key, { ...base.lorebook.entries[0]!.fields, content: "Moje." });
+    // [0] = Writing Style (etap 3), [1] = pierwszy wpis z etapu 4.
+    const key = base.lorebook.entries[1]!.key;
+    const edited = editEntry(base, key, { ...base.lorebook.entries[1]!.fields, content: "Moje." });
     const again = applyNewMessages(
       edited,
       [
@@ -166,13 +168,13 @@ describe("szkic kreatora świata", () => {
       ],
       { world: true },
     );
-    const entry = again.lorebook.entries[0]!;
+    const entry = again.lorebook.entries[1]!;
     expect(entry.fields.content).toBe("Moje.");
     expect(entry.pending?.content).toContain("szare rękawiczki");
-    expect(resolveEntryPending(again, key, "accept").lorebook.entries[0]!.fields.content).toContain(
+    expect(resolveEntryPending(again, key, "accept").lorebook.entries[1]!.fields.content).toContain(
       "szare rękawiczki",
     );
-    const rejected = resolveEntryPending(again, key, "reject").lorebook.entries[0]!;
+    const rejected = resolveEntryPending(again, key, "reject").lorebook.entries[1]!;
     expect(rejected.pending).toBeNull();
     expect(rejected.fields.content).toBe("Moje.");
   });
@@ -182,7 +184,43 @@ describe("szkic kreatora świata", () => {
     const added = addEntry(base, "rumor");
     const last = added.lorebook.entries.at(-1)!;
     expect(last).toMatchObject({ edited: true, fields: { category: "rumor", position: 1 } });
-    expect(removeEntry(added, last.key).lorebook.entries).toHaveLength(3);
+    expect(removeEntry(added, last.key).lorebook.entries).toHaveLength(4);
+    // Ręcznie dodany styl: zawsze w kontekście, @D.
+    const style = addEntry(base, "style").lorebook.entries.at(-1)!;
+    expect(style.fields).toMatchObject({ constant: true, position: 4, sticky: null });
+  });
+
+  it("Writing Style: blok bez kluczy = wpis stały @D; drugi styl od modelu podmienia pierwszy", () => {
+    const block = (name: string, text: string) =>
+      `Lorebook entry: ${name}\n\`\`\`text\nType: style\n\n${text}\n\`\`\``;
+    const first = parseAssistantMessage(
+      block("Writing Style", "Proza powolna i zmysłowa."),
+      undefined,
+      {
+        world: true,
+      },
+    ).lorebookEntries![0]!;
+    expect(first.fields).toMatchObject({
+      category: "style",
+      constant: true,
+      position: 4,
+      keys: [],
+      sticky: null,
+    });
+    const base = run(3);
+    expect(base.lorebook.entries.filter((e) => e.fields.category === "style")).toHaveLength(1);
+    const again = applyNewMessages(
+      base,
+      [
+        ...conversation(3),
+        { role: "user", content: "inny styl" },
+        { role: "assistant", content: block("Styl opowieści", "Krótkie, suche zdania.") },
+      ],
+      { world: true },
+    );
+    const styles = again.lorebook.entries.filter((e) => e.fields.category === "style");
+    expect(styles).toHaveLength(1);
+    expect(styles[0]!.fields.content).toBe("Krótkie, suche zdania.");
   });
 
   it("mergeGreetings: podobny wariant podmieniony, inny dopisany", () => {

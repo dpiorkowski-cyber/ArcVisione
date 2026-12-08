@@ -87,14 +87,16 @@ describe("kreator świata na Lemonade (Aetheron)", () => {
     expect(draft.warnings).toContain("blocks_omitted");
     // Stan świata dla modelu wymienia, czego brakuje (model pominął etap narratora).
     // (Tagi są: z sekcji [Tags] opisu świata.)
+    // Rozmowa z recipe 1.0.0 (przed etapem Writing Style) - wpisu stylu też brakuje.
     expect(missingParts(draft)).toEqual([
       "System Prompt",
       "Post-History Instructions",
+      "the Writing Style entry",
       "Image Prompt",
       "User Persona",
     ]);
     expect(worldStateText(draft)).toMatch(
-      /Still missing in the card: System Prompt, Post-History Instructions, Image Prompt, User Persona\.$/,
+      /Still missing in the card: System Prompt, Post-History Instructions, the Writing Style entry, Image Prompt, User Persona\.$/,
     );
   });
 });

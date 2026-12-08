@@ -211,6 +211,23 @@ describe("lintLorebook", () => {
     ).toEqual([]);
   });
 
+  it("Writing Style: poza limitem stałych, własny próg długości, dwa style = ostrzeżenie", () => {
+    const style = (name: string, content = "x") =>
+      entry({ name, category: "style", content, constant: true, position: 4 });
+    const one = lintLorebook(
+      [
+        style("Writing Style", "a".repeat(300)),
+        entry({ name: "S1", content: "x", constant: true }),
+        entry({ name: "S2", content: "x", constant: true }),
+      ],
+      { nonEnglish: false, countTokens: (t) => t.length },
+    );
+    // 300 tokenów: dla stylu w normie (próg 350), zwykły wpis miałby entry_too_long.
+    expect(one).toEqual([]);
+    const two = lintLorebook([style("Styl A"), style("Styl B")], { nonEnglish: false });
+    expect(two.filter((i) => i.code === "duplicate_style").map((i) => i.entry)).toEqual([0, 1]);
+  });
+
   it("importowany lorebook (Tide Crown): uwagi bez wyjątków", () => {
     const book = parseLorebookFile(
       JSON.parse(

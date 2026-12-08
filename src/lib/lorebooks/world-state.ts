@@ -93,7 +93,9 @@ export function worldStateText(draft: CardDraft, lastUserMessage = ""): string {
   return parts.join("\n\n");
 }
 
+// Kolejność etapów kreatora: styl pisania zaraz po narratorze, potem wpisy świata.
 const ENTRY_TYPES: [EntryCategory, string][] = [
+  ["style", "the Writing Style entry"],
   ["faction", "faction entries"],
   ["location", "place entries"],
   ["npc", "NPC entries"],

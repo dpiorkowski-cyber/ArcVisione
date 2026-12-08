@@ -42,7 +42,10 @@ describe("baza imion", () => {
     const rng = seeded(7);
     for (let i = 0; i < 2000; i++) {
       const name = inventedName(rng).toLowerCase();
-      expect(overused.some((o) => name.includes(o)), name).toBe(false);
+      expect(
+        overused.some((o) => name.includes(o)),
+        name,
+      ).toBe(false);
     }
   });
 });
