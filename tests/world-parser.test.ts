@@ -232,6 +232,20 @@ describe("parser (opcja world)", () => {
     expect(parsed.imagePrompt).toBeUndefined();
   });
 
+  it("nazwa świata bez „Name:” - „[World Overview] Qan-Zhara — a world…”; status „World - OK”", () => {
+    const parsed = parseAssistantMessage(mgla("10-world-name-dash"), undefined, { world: true });
+    expect(parsed.name).toBe("Qan-Zhara");
+    expect(parsed.phaseStatus?.items[1]).toEqual({ label: "World", state: "ok" });
+    // Myślnik dalej w zdaniu (nie zaraz po nazwie) nazwą nie jest.
+    expect(
+      parseAssistantMessage(
+        "Description\n```text\n[World Overview]\nThe great glass desert stretches far beyond every horizon and every map — endless.\n```",
+        undefined,
+        { world: true },
+      ).name,
+    ).toBeUndefined();
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";

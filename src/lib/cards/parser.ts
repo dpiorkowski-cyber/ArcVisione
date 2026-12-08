@@ -522,6 +522,9 @@ const BASIC_INFO = String.raw`\[(?:Basic Info|Core Identity|Podstawowe informacj
 const NOT_A_NAME =
   /^(?:Name|Imię|Nazwa|Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)$|^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
 
+const WORLD_OVERVIEW_NAME =
+  /\[(?:World Overview|Przegląd świata|O świecie)\]\s*\n?[ \t]*(\p{Lu}[^\n—–]{0,38}?)\s+[—–-]\s+\S/iu;
+
 export function extractName(description: string): string | undefined {
   // „Name:” na początku linii albo zaraz po nagłówku sekcji („[Podstawowe informacje] Imię: …”,
   // karta „Jozin z Bazin”).
@@ -534,7 +537,10 @@ export function extractName(description: string): string | undefined {
     String.raw`${BASIC_INFO}\s*(?:${NAME_LABEL}\s*:\s*)?([^\n[]+)`,
     "i",
   ).exec(description);
-  const raw = named?.[1] ?? basic?.[1];
+  // Karta świata bez „Name:”: „[World Overview]\nQan-Zhara — a world where…” (świat EN na
+  // Lemonade 2026-12-08) - nazwa przed myślnikiem na początku sekcji.
+  const overview = WORLD_OVERVIEW_NAME.exec(description);
+  const raw = named?.[1] ?? basic?.[1] ?? overview?.[1];
   if (!raw) return undefined;
   let first = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]);
   // Nazwa i opis w jednej linii (karta świata: „Name: Thornwall. A walled mining town…”).
@@ -569,7 +575,8 @@ export function extractPhaseStatus(text: string): PhaseStatus | undefined {
       const last = words.at(-1) ?? "";
       const state = PHASE_STATES.find(([re]) => re.test(last))?.[1];
       return state && words.length > 1
-        ? { label: words.slice(0, -1).join(" ").slice(0, 100), state }
+        ? // „World - OK”: myślnik przed stanem nie należy do etykiety.
+          { label: words.slice(0, -1).join(" ").replace(/\s+[-–—]$/, "").slice(0, 100), state }
         : { label: segment.slice(0, 100), state: "other" as const };
     });
   return { raw: raw.slice(0, 1000), items };
