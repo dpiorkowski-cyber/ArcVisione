@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUserRequest } from "@/lib/auth/require";
 import { minRating } from "@/lib/cards/rating";
 import { apiError } from "@/lib/http/responses";
+import { keepAlive } from "@/lib/http/sse";
 import { GatewayError, streamChat, type GatewayEvent } from "@/lib/llm/gateway";
 import { LOCAL_PROVIDER_REF, resolveProvider } from "@/lib/llm/providers";
 import {
@@ -123,6 +124,7 @@ export async function POST(
           // Klient już się rozłączył.
         }
       };
+      const stopPing = keepAlive(controller);
       try {
         const { text, truncated } = await streamChat({
           provider,
@@ -151,6 +153,7 @@ export async function POST(
           if (!(error instanceof GatewayError)) console.error("[lorebooks/generate]", error);
         }
       } finally {
+        stopPing();
         endGeneration(`lorebook:${book.id}`, generation);
         try {
           controller.close();
