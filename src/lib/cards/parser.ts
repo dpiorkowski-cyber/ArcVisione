@@ -1078,6 +1078,8 @@ function worldStageCategory(status: PhaseStatus | undefined): EntryCategory | un
   return undefined;
 }
 
+const INLINE_NARRATOR = /^\W*([^:\n]{3,40}?)\s*:\s*(\S.*)$/;
+
 /** Etykieta świata nad blokiem albo w jego pierwszej linii (wtedy wycięta z treści). */
 function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string } | null {
   const byLabel = worldBlockLabel(block.label);
@@ -1085,6 +1087,16 @@ function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string }
   const lines = block.content.split("\n");
   const first = lines.findIndex((l) => l.trim());
   const inner = first >= 0 ? worldBlockLabel(lines[first]!) : null;
+  // Etykieta narratora z treścią w tej samej linii („System Prompt: {{original}} The narrator…”,
+  // świat szybki EN na Lemonade 2026-12-08): treść od dwukropka, {{original}} zostaje.
+  const inline = !inner && first >= 0 ? INLINE_NARRATOR.exec(lines[first]!) : null;
+  const narrator = inline ? worldBlockLabel(inline[1]!) : null;
+  if (inline && (narrator?.kind === "systemPrompt" || narrator?.kind === "postHistory")) {
+    return {
+      label: narrator,
+      content: [inline[2]!, ...lines.slice(first + 1)].join("\n").trim(),
+    };
+  }
   // Bez etykiety, ale z nagłówkiem wpisu (Type / Keys): wpis, nazwa z kluczy.
   if (!inner && !block.labeled && startsWithEntryHeader(block.content)) {
     return { label: { kind: "entry", title: "" }, content: block.content };

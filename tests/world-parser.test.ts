@@ -246,6 +246,15 @@ describe("parser (opcja world)", () => {
     ).toBeUndefined();
   });
 
+  it("„System Prompt: {{original}} treść” w jednej linii bloku = narrator z {{original}}", () => {
+    const parsed = parseAssistantMessage(mgla("11-inline-system-prompt"), undefined, {
+      world: true,
+    });
+    expect(parsed.systemPrompt).toMatch(/^\{\{original\}\} The narrator plays the world of Huliun/);
+    expect(parsed.postHistory).toMatch(/^\{\{original\}\} Only \{\{user\}\} decides/);
+    expect(parsed.lorebookEntries).toBeUndefined();
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";
