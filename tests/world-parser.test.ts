@@ -178,6 +178,25 @@ describe("parser (opcja world)", () => {
     expect(parsed.lorebookEntries?.[2]?.fields.constant).toBe(false);
   });
 
+  it("zagnieżdżone „```text” pod etykietą wpisu: typ i klucze czytane", () => {
+    const parsed = parseAssistantMessage(mgla("06-nested-fences"), undefined, { world: true });
+    expect(parsed.lorebookEntries?.map((e) => [e.fields.name, e.fields.category])).toEqual([
+      ["Writing Style", "style"],
+      ["Cistern Hegemony", "faction"],
+      ["Star-Guided Conclave", "faction"],
+      ["Dust-Veiled", "faction"],
+      ["Zeth-Kaar", "location"],
+      ["The Shattered Well", "location"],
+      ["The Hum", "location"],
+    ]);
+    expect(parsed.lorebookEntries?.[1]?.fields.keys).toEqual([
+      "Hegemony",
+      "cistern-lords",
+      "water-credit",
+    ]);
+    expect(parsed.lorebookEntries?.[1]?.fields.content).toMatch(/^The Cistern Hegemony is/);
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";

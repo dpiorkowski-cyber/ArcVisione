@@ -116,6 +116,7 @@ interface Block {
 
 const FENCE_OPEN = /^\s*```\s*([\w-]*)\s*$/;
 const FENCE_CLOSE = /^\s*```\s*$/;
+const NESTED_FENCE_OPEN = /^\s*```\s*[\w-]+\s*$/;
 const SECTION_HEADER = /^\s*\[[^\]\n]{2,60}\]/gm;
 const CONTINUATION_HEADER = /^\s*\[[^\]\n]+\((?:continued|cont\.?|ciąg dalszy)\)\]/i;
 
@@ -245,7 +246,9 @@ function splitInnerBlocks(
   const tagLines: string[] = [];
   for (const line of lines) {
     const current = parts[parts.length - 1];
-    if (TAGS_LABEL.test(stripMarkdown(line))) {
+    // Sekcja „[Tags: a, b]” to część Description (layout z recipe), nie linia tagów - inaczej
+    // znika z karty, a ostatni tag ma „]” (Small na Lemonade 2026-12-08).
+    if (TAGS_LABEL.test(stripMarkdown(line)) && !/^\s*\[(?:tags|tagi)\b/i.test(line)) {
       tagLines.push(line);
       continue;
     }
@@ -302,6 +305,13 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
           continue;
         }
         blocks.push(...finished);
+      } else if (
+        // Zagnieżdżone otwarcie („```text\nLorebook entry: X\n```text\nType: …”, świat szybki
+        // na Lemonade 2026-12-08): pod samą etykietą to nie treść bloku.
+        NESTED_FENCE_OPEN.test(line) &&
+        current.lines.filter((l) => l.trim()).length <= 1
+      ) {
+        continue;
       } else {
         current.lines.push(line);
       }

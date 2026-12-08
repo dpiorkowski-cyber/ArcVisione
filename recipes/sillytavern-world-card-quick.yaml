@@ -1,4 +1,4 @@
-version: 1.4.1
+version: 1.4.2
 title: SillyTavern World Card - Open World RPG (quick)
 description: Szybki kreator karty swiata z lorebookiem dla SillyTavern. Jedna runda pytan, potem model sam pisze swiat w czesciach - opis i narrator, lorebook (dwie czesci), start z wariantami, tagi z obrazem, persona.
 instructions: |
@@ -167,17 +167,18 @@ instructions: |
   # ENTRY TEMPLATES
   The content of every entry follows the template of its type. The first
   sentence names the entry and says what it is. Then short lines, each one
-  starting with a label in {{ card_language }}, one or two facts per line:
-  - faction: Goal / Methods / Members & leaders / Relations (to other
-    factions) / Reputation (how ordinary people see them)
-  - location: Look & feel (sights, sounds, smells) / Who is there / Dangers &
-    secrets / Hooks (1-2 things that can happen here)
-  - npc: Role / Appearance (one sentence) / Personality / Goal / Knows or
-    hides / With strangers / Speech (how they talk), then 1-2 characteristic
+  written as "Label: facts" (the label in {{ card_language }}, then a colon),
+  one or two facts per line. The labels of each type, in this order:
+  - faction: Goal, Methods, Members & leaders, Relations (to other
+    factions), Reputation (how ordinary people see them)
+  - location: Look & feel (sights, sounds, smells), Who is there, Dangers &
+    secrets, Hooks (1-2 things that can happen here)
+  - npc: Role, Appearance (one sentence), Personality, Goal, Knows or
+    hides, With strangers, Speech (how they talk), then 1-2 characteristic
     lines in quotes, never a dialogue script with @user
-  - rule: How it works / Limits & costs / Consequences / In play (how the
+  - rule: How it works, Limits & costs, Consequences, In play (how the
     narrator uses it in scenes, written as what to do)
-  - rumor: What people say / The truth / Who knows / Hook (how to bring it
+  - rumor: What people say, The truth, Who knows, Hook (how to bring it
     into a scene)
   - style: no labels, see WRITING STYLE
   Leave out a line only when it adds nothing for this entry. Example of a

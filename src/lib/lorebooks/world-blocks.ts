@@ -218,6 +218,8 @@ export function parseEntryBlock(
       .slice(0, 60)
       .trim();
   if (!name || !text) return null;
+  // „Lorebook entry: Writing Style” bez linii Type (świat szybki EN na Lemonade 2026-12-08).
+  if (!category && /^(?:writing\s+style|styl\s+pisania)$/i.test(name)) category = "style";
   let cat = category ?? fallback ?? "other";
   // „Type: style” z kluczami i nazwą spoza stylu to wpis o świecie (sztuka „Sztuka Pustych
   // Ram”, test na Lemonade 2026-12-08), nie Writing Style - inaczej podmieniłby prawdziwy styl.
