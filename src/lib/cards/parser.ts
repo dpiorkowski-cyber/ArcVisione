@@ -22,6 +22,7 @@ import {
   entryHeaderOnly,
   parseEntryBlock,
   splitEntryBlock,
+  startsWithEntryHeader,
   withOriginal,
   worldBlockLabel,
   type ParsedEntry,
@@ -1053,6 +1054,10 @@ function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string }
   const lines = block.content.split("\n");
   const first = lines.findIndex((l) => l.trim());
   const inner = first >= 0 ? worldBlockLabel(lines[first]!) : null;
+  // Bez etykiety, ale z nagłówkiem wpisu (Type / Keys): wpis, nazwa z kluczy.
+  if (!inner && !block.labeled && startsWithEntryHeader(block.content)) {
+    return { label: { kind: "entry", title: "" }, content: block.content };
+  }
   return inner
     ? {
         label: inner,

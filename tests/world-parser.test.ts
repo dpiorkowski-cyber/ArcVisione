@@ -45,6 +45,12 @@ describe("etykiety bloków świata", () => {
     expect(worldBlockLabel("**Wpis lorebooka: Doki**")?.title).toBe("Doki");
     expect(worldBlockLabel("System Prompt")?.kind).toBe("systemPrompt");
     expect(worldBlockLabel("Post-History Instructions:")?.kind).toBe("postHistory");
+    expect(worldBlockLabel("System Prompt: {{original}}")?.kind).toBe("systemPrompt");
+    expect(
+      worldBlockLabel(
+        "[Lorebook entry: Ciche Ryby: applied to the card - see the current card. App note in the history only: never write it yourself, always write full blocks]",
+      ),
+    ).toEqual({ kind: "entry", title: "Ciche Ryby" });
     expect(worldBlockLabel("Alternate Greeting 2: Nowicjusz")).toEqual({
       kind: "greeting",
       title: "Nowicjusz",
@@ -110,6 +116,33 @@ describe("parser (opcja world)", () => {
     expect(parsed.firstMessage).toContain("Kessa");
     expect(parsed.alternateGreetings).toHaveLength(2);
     expect(parsed.greetingsReplaceAll).toBe(true);
+  });
+
+  // Test na Lemonade 2026-12-08 (świat „Vethora”): etykieta narratora z {{original}} w tej
+  // samej linii, notka „applied to the card” jako etykieta wpisu, kolejne wpisy bez etykiet.
+  const mgla = (name: string) =>
+    readFileSync(path.join("tests", "fixtures", "world-lemonade-mgla", `${name}.md`), "utf8");
+
+  it("narrator: „System Prompt: {{original}}” w pierwszej linii bloku", () => {
+    const parsed = parseAssistantMessage(mgla("01-narrator"), undefined, { world: true });
+    expect(parsed.systemPrompt).toMatch(/^\{\{original\}\}\nNarrator jest światem/);
+    expect(parsed.postHistory).toMatch(/^\{\{original\}\}\nTylko \{\{user\}\} decyduje/);
+    expect(parsed.lorebookEntries).toBeUndefined();
+  });
+
+  it("notka „applied to the card” jako etykieta i wpisy bez etykiet: nazwa z kluczy", () => {
+    const parsed = parseAssistantMessage(mgla("02-rumors"), undefined, { world: true });
+    expect(parsed.lorebookEntries?.map((e) => [e.fields.name, e.fields.category])).toEqual([
+      ["Ciche Ryby", "rumor"],
+      ["Skradzione muszle", "rumor"],
+      ["Złota Muszla", "rumor"],
+    ]);
+    expect(parsed.lorebookEntries?.[1]?.fields.keys).toEqual([
+      "skradzione muszle",
+      "złodziej wspomnień",
+      "kradzież muszli",
+    ]);
+    expect(parsed.firstMessage).toBeUndefined();
   });
 
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {

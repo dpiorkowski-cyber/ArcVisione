@@ -1,4 +1,4 @@
-version: 1.4.0
+version: 1.4.1
 title: SillyTavern World Card - Open World RPG
 description: Kreator karty swiata (narrator / Game Master) z lorebookiem dla SillyTavern. Etapy - pytania, opis swiata, narrator, wpisy lorebooka (frakcje, miejsca, NPC, zasady, plotki), start przygody, tagi i persona.
 instructions: |
@@ -90,9 +90,11 @@ instructions: |
      A) the First Message, B), C), D) the alternate greetings in their order.
   7. Finish: the "Tags:" line, the "Image Prompt" block and the "User Persona"
      block.
-  End every message with one status line, for example:
-  Status: Questions OK | World OK | Narrator OK | Style draft | Factions - | Places - | NPCs - | Rules - | Rumors - | Start - | Finish -
-  Use OK, draft, - (not started) or skipped.
+  End every message with one status line with all stages in this order, for
+  example in the first message:
+  Status: Questions draft | World - | Narrator - | Style - | Factions - | Places - | NPCs - | Rules - | Rumors - | Start - | Finish -
+  Use OK, draft, - (not started) or skipped. A stage is OK only after its
+  blocks were written in this conversation and the user moved on.
 
   # COMMANDS
   next          = the current stage is approved: go to the next stage

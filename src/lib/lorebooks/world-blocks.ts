@@ -56,14 +56,25 @@ function plain(line: string): string {
 
 const ENTRY_LABEL =
   /^(?:lorebook\s+entry|world\s+info\s+entry|entry|wpis(?:\s+lorebooka)?)\s*(?:\d+\s*)?[:\-–—]\s*(.+?)\s*:?$/i;
-const SYSTEM_LABEL = /^(?:system\s*prompt|narrator(?:\s+instructions)?|main\s+prompt)\s*:?$/i;
-const POST_HISTORY_LABEL = /^(?:post[-\s]?history(?:\s+instructions?)?|phi|jailbreak)\s*:?$/i;
+// „System Prompt: {{original}}” - makro w linii etykiety (test na Lemonade 2026-12-08);
+// withOriginal i tak dopisuje je na początku treści.
+const ORIGINAL_TAIL = String.raw`\s*(?::\s*\{\{original\}\}\s*|:)?$`;
+const SYSTEM_LABEL = new RegExp(
+  String.raw`^(?:system\s*prompt|narrator(?:\s+instructions)?|main\s+prompt)${ORIGINAL_TAIL}`,
+  "i",
+);
+const POST_HISTORY_LABEL = new RegExp(
+  String.raw`^(?:post[-\s]?history(?:\s+instructions?)?|phi|jailbreak)${ORIGINAL_TAIL}`,
+  "i",
+);
+/** Notka z historii (`compactReply`) przepisana przez model jako etykieta: liczy się nazwa. */
+const APPLIED_NOTE_TAIL = /\s*[:\-–—]\s*applied to the card\b.*$/i;
 const GREETING_LABEL =
   /^(?:alternate\s+greeting|alternative\s+greeting|alt\.?\s+greeting|wariant\s+startu|alternatywne\s+powitanie)\s*(?:\d+)?\s*(?:[:\-–—]\s*(.*?))?\s*:?$/i;
 
 /** Rodzaj bloku świata z etykiety; inny blok = null. */
 export function worldBlockLabel(label: string): WorldBlockLabel | null {
-  const text = plain(label);
+  const text = plain(label).replace(APPLIED_NOTE_TAIL, "");
   if (!text || text.length > 160) return null;
   const entry = ENTRY_LABEL.exec(text);
   if (entry) return { kind: "entry", title: plain(entry[1]!).replace(/^["„“]|["”]$/g, "") };
@@ -108,6 +119,16 @@ export function parseEntryKeys(text: string): string[] {
     keys.push(key);
   }
   return keys.slice(0, LOREBOOK_LIMITS.keys);
+}
+
+/**
+ * Blok bez etykiety zaczynający się od nagłówka wpisu (`Type:` albo `Keys:`): model pominął
+ * etykietę „Lorebook entry: X” (test na Lemonade 2026-12-08, plotki świata „Vethora”).
+ */
+export function startsWithEntryHeader(content: string): boolean {
+  const first = content.split("\n").find((l) => l.trim());
+  const m = first ? HEADER.exec(plain(first)) : null;
+  return Boolean(m && /^(?:type|typ|kategoria|category|keys|key|klucze|słowa)/i.test(m[1]!));
 }
 
 /** Blok z samym nagłówkiem wpisu (`Type:` / `Keys:` …), bez treści - treść w następnym bloku. */
@@ -173,6 +194,9 @@ export function parseEntryBlock(
   }
   const text = lines.slice(i).join("\n").trim().slice(0, LOREBOOK_LIMITS.content);
   name = name.slice(0, LOREBOOK_LIMITS.entryName).trim();
+  // Blok bez etykiety (test na Lemonade 2026-12-08): nazwa z pierwszego klucza.
+  if (!name && (category ?? fallback) === "style") name = "Writing Style";
+  if (!name && keys[0]) name = keys[0].charAt(0).toUpperCase() + keys[0].slice(1);
   if (!name && text)
     name = text
       .split(/[.!?\n]/)[0]!
