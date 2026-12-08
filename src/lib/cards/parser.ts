@@ -548,8 +548,9 @@ export function extractName(description: string): string | undefined {
 }
 
 const PHASE_STATES: [RegExp, PhaseState][] = [
-  [/^(ok|done|✓|✔|approved|gotowe)$/i, "ok"],
-  [/^(draft|szkic|in progress|wip)$/i, "draft"],
+  // Emoji zamiast „OK” („Factions ✅”, świat na Lemonade 2026-12-08), także z U+FE0F.
+  [/^(ok|done|[✓✔✅☑]️?|approved|gotowe)$/iu, "ok"],
+  [/^(draft|szkic|in progress|wip|\(now\)|\(teraz\))$/i, "draft"],
   [/^(-|–|—|todo|pending|brak)$/i, "todo"],
   [/^(skipped|skip|pominięte)$/i, "skipped"],
 ];
@@ -1050,7 +1051,8 @@ export function parseAssistantMessage(
 }
 
 /** Notka z historii dla modelu (`compactReply`), przepisana przez model do odpowiedzi. */
-const FAKE_APPLIED_NOTE = /\[[^\]\n]{0,80}applied to the card[^\]\n]{0,80}\]/i;
+// Ogon do 300 znaków: notka z compactReply ma ~110 znaków po „applied to the card”.
+const FAKE_APPLIED_NOTE = /\[[^\]\n]{0,80}applied to the card[^\]\n]{0,300}\]/i;
 
 /**
  * Etap wpisów z linii Status: ostatni etap lorebooka oznaczony OK albo draft (etapy idą po

@@ -209,6 +209,29 @@ describe("parser (opcja world)", () => {
     expect(parsed.lorebookEntries ?? []).toEqual([]);
   });
 
+  it("Status z ✅ zamiast OK: etap Factions daje kategorię wpisom bez Type", () => {
+    const parsed = parseAssistantMessage(mgla("08-status-checkmarks"), undefined, {
+      world: true,
+    });
+    expect(parsed.phaseStatus?.items.find((i) => i.label === "Factions")?.state).toBe("ok");
+    expect(parsed.lorebookEntries?.map((e) => [e.fields.name, e.fields.category])).toEqual([
+      ["Gildia Mnemonów", "faction"],
+      ["Kult Mgły", "faction"],
+      ["Syndykat Przesmyk", "faction"],
+      ["Bractwo Pustej Muszli", "faction"],
+    ]);
+    const now = parseAssistantMessage("Status: World ✔️ | Style (now) | Factions -");
+    expect(now?.phaseStatus?.items.map((i) => i.state)).toEqual(["ok", "draft", "todo"]);
+  });
+
+  it("Finish z samymi notkami z historii (długa notka compactReply) = blocks_omitted", () => {
+    const parsed = parseAssistantMessage(mgla("09-finish-notes-only"), undefined, {
+      world: true,
+    });
+    expect(parsed.warnings).toEqual(["blocks_omitted"]);
+    expect(parsed.imagePrompt).toBeUndefined();
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";
