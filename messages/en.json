@@ -470,6 +470,25 @@
     "language": "Card language",
     "languageNone": "Not set"
   },
+  "CardHistory": {
+    "title": "Change history",
+    "show": "Show",
+    "hide": "Hide",
+    "loading": "Loading…",
+    "hint": "Previous versions of the card's content (not the image, category or visibility). Only you can see them.",
+    "empty": "No earlier versions.",
+    "item": "Version {version} · {date} · {name}",
+    "preview": "Preview",
+    "closePreview": "Close preview",
+    "restore": "Restore",
+    "confirmRestore": "Yes, restore",
+    "cancel": "Cancel",
+    "restoreHint": "This version's content will replace the current one. The current content stays in the history.",
+    "description": "Description",
+    "firstMessage": "First Message",
+    "greetings": "Alternate greetings: {count}",
+    "error": "Something went wrong. Refresh the page and try again."
+  },
   "CardPage": {
     "back": "Gallery",
     "imageAlt": "Image of {name}",

@@ -4,6 +4,7 @@ import { getFormatter, getTranslations, setRequestLocale } from "next-intl/serve
 import { Suspense } from "react";
 import { cardImageUrl, isBlurred } from "@/components/cards/card-image";
 import { CardBadges } from "@/components/cards/card-badges";
+import { CardHistory } from "@/components/cards/card-history";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
@@ -327,6 +328,8 @@ async function CardContent({
                   {t("personaCreate")}
                 </Link>
               </section>
+
+              {card.canEdit && <CardHistory cardId={card.id} />}
             </>
           )}
         </div>

@@ -470,6 +470,25 @@
     "language": "Język karty",
     "languageNone": "Nie określono"
   },
+  "CardHistory": {
+    "title": "Historia zmian",
+    "show": "Pokaż",
+    "hide": "Ukryj",
+    "loading": "Wczytywanie…",
+    "hint": "Poprzednie wersje treści karty (bez obrazu, kategorii i widoczności). Widzisz je tylko Ty.",
+    "empty": "Brak wcześniejszych wersji.",
+    "item": "Wersja {version} · {date} · {name}",
+    "preview": "Podgląd",
+    "closePreview": "Zamknij podgląd",
+    "restore": "Przywróć",
+    "confirmRestore": "Tak, przywróć",
+    "cancel": "Anuluj",
+    "restoreHint": "Treść tej wersji zastąpi bieżącą. Bieżąca treść zostanie w historii.",
+    "description": "Description",
+    "firstMessage": "First Message",
+    "greetings": "Warianty startu: {count}",
+    "error": "Nie udało się. Odśwież stronę i spróbuj ponownie."
+  },
   "CardPage": {
     "back": "Galeria",
     "imageAlt": "Obraz postaci {name}",

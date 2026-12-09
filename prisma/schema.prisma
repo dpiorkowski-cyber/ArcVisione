@@ -112,37 +112,37 @@ model Verification {
 // ---------------------------------------------------------------------------
 
 model Card {
-  id               String    @id @default(cuid())
-  ownerId          String?
-  guestId          String?
-  guestEditUntil   DateTime? // createdAt + 24 h dla kart gości
-  visibility       String // PUBLIC | PRIVATE
-  status           String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
-  name             String
-  searchName       String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
-  description      String
-  firstMessage     String
-  sceneHeaderModel String? // znacznik sceny od modelu (przełącznik model / stałe w First Message)
-  imagePrompt      String? // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
-  userPersona      String? // JSON {name, description}: propozycja persony usera; nie w eksporcie ST
-  rating           String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
-  artStyle         String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
-  cardSize         String    @default("BIG") // BIG | SMALL
-  language         String? // język treści karty: Polish | English (src/lib/recipes/languages.ts)
-  imageKey         String?
-  tokenEstimate    Int?
-  version          Int       @default(1)
-  sourceRecipe     String?
-  sourceRecipeVer  String?
-  forkedFromId     String?
+  id                 String    @id @default(cuid())
+  ownerId            String?
+  guestId            String?
+  guestEditUntil     DateTime? // createdAt + 24 h dla kart gości
+  visibility         String // PUBLIC | PRIVATE
+  status             String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
+  name               String
+  searchName         String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
+  description        String
+  firstMessage       String
+  sceneHeaderModel   String? // znacznik sceny od modelu (przełącznik model / stałe w First Message)
+  imagePrompt        String? // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
+  userPersona        String? // JSON {name, description}: propozycja persony usera; nie w eksporcie ST
+  rating             String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
+  artStyle           String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
+  cardSize           String    @default("BIG") // BIG | SMALL
+  language           String? // język treści karty: Polish | English (src/lib/recipes/languages.ts)
+  imageKey           String?
+  tokenEstimate      Int?
+  version            Int       @default(1)
+  sourceRecipe       String?
+  sourceRecipeVer    String?
+  forkedFromId       String?
   // Open World RPG (docs/OPEN-WORLD.md)
-  kind               String  @default("CHARACTER") // CHARACTER | WORLD (src/lib/cards/kind.ts)
+  kind               String    @default("CHARACTER") // CHARACTER | WORLD (src/lib/cards/kind.ts)
   lorebookId         String? // lorebook główny (eksport jako character_book)
   systemPrompt       String? // tylko WORLD: rola narratora ({{original}} + tekst)
   postHistory        String? // tylko WORLD: post_history_instructions ({{original}} + tekst)
   alternateGreetings String? // JSON string[]: alternate_greetings (wszystkie karty)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   owner      User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   forkedFrom Card?            @relation("CardForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
@@ -153,6 +153,7 @@ model Card {
   comments   Comment[]
   sessions   CreatorSession[]
   personas   Persona[]
+  versions   CardVersion[]
 
   @@index([visibility, status, rating, createdAt])
   @@index([kind, visibility, status, rating, createdAt])
@@ -301,6 +302,25 @@ model CreatorSession {
 
 // Persona użytkownika do SillyTavern (Persona Creator albo propozycja z karty). Zawsze prywatna
 // (tylko właściciel). `cardId` = karta, do której pasuje; link pokazywany tylko przez visibility.ts.
+/// Poprzednia wersja treści karty (Faza 5.2, M3): migawka zapisywana przez `updateCard` przed
+/// zmianą. Obraz nie jest wersjonowany. Limit wersji na kartę w `src/lib/cards/versions.ts`.
+model CardVersion {
+  id        String   @id @default(cuid())
+  cardId    String
+  /// `Card.version` w chwili, gdy ta treść była aktualna.
+  version   Int
+  /// JSON pól treści (`versionSnapshotSchema`).
+  snapshot  String
+  /// Kiedy ta treść powstała (`Card.updatedAt` przed zmianą).
+  savedAt   DateTime
+  createdAt DateTime @default(now())
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, version])
+  @@index([cardId, createdAt])
+}
+
 model Persona {
   id          String   @id @default(cuid())
   ownerId     String

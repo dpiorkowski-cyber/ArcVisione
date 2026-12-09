@@ -16,6 +16,7 @@ import { hasPersona, userPersonaSchema, type CardFields, type UserPersona } from
 import { sceneStyleOf, type SceneHeaderStyle } from "./scene-header";
 import { cleanGreetings } from "./export";
 import { parseCardKind, type CardKind } from "./kind";
+import { readSnapshot, recordVersion } from "./versions";
 
 /**
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
@@ -408,6 +409,8 @@ export async function updateCard(
 ): Promise<void> {
   const narrator = kind === "WORLD";
   await db.$transaction(async (tx) => {
+    // Historia zmian (M3): stan sprzed zmiany, zapisany jako wersja, jeśli treść się zmieni.
+    const before = await readSnapshot(tx, id);
     await tx.cardTag.deleteMany({ where: { cardId: id } });
     await tx.card.update({
       where: { id },
@@ -427,6 +430,7 @@ export async function updateCard(
         tags: tagsCreate(fields.tags),
       },
     });
+    await recordVersion(tx, id, before);
   });
 }
 
