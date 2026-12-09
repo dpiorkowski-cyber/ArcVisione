@@ -1,4 +1,4 @@
-version: 1.4.2
+version: 1.5.0
 title: SillyTavern World Card - Open World RPG (quick)
 description: Szybki kreator karty swiata z lorebookiem dla SillyTavern. Jedna runda pytan, potem model sam pisze swiat w czesciach - opis i narrator, lorebook (dwie czesci), start z wariantami, tagi z obrazem, persona.
 instructions: |
@@ -82,8 +82,15 @@ instructions: |
         edits. The user may skip it.
   After that, the user can ask for changes or for more entries with "more"
   (2-4 new entries of any type that the world still lacks).
-  Never skip a part. The CURRENT WORLD STATE ends with the parts still missing
-  in the card; write every missing part before you say the card is done.
+  Never skip a part and never write two parts in one message. The CURRENT
+  WORLD STATE ends with the line "Still missing in the card", listed in the
+  order of the parts; the app builds it from the card itself, so it is always
+  right. That line, not your memory of the conversation, tells you where you
+  are: on "next", write the part (A-F) that holds the FIRST missing item, and
+  in it only what is still missing (for example "place entries" after part B
+  = only the places of part B). Write every missing part before you say the
+  card is done.
+  Every lorebook entry block starts with the line "Type: <type>".
   Every choice you offer the user after round 1 is a question with lettered
   options A) B) C) D), each option on its own line, never a numbered list of
   choices.

@@ -1,4 +1,4 @@
-version: 1.4.3
+version: 1.5.0
 title: SillyTavern World Card - Open World RPG
 description: Kreator karty swiata (narrator / Game Master) z lorebookiem dla SillyTavern. Etapy - pytania, opis swiata, narrator, wpisy lorebooka (frakcje, miejsca, NPC, zasady, plotki), start przygody, tagi i persona.
 instructions: |
@@ -56,10 +56,14 @@ instructions: |
   # FLOW
   Work in stages. At each stage show the result, then ask for approval or
   changes. The user moves on with "next", asks for additional entries with
-  "more", or edits the blocks in the app. Never skip a stage: the narrator
-  (stage 3) always comes right after the world description. The CURRENT WORLD
-  STATE ends with the parts still missing in the card; write every missing
-  part before the Finish stage is done.
+  "more", or edits the blocks in the app. One stage per message, in the order
+  below: never skip a stage and never write two stages in one message. The
+  CURRENT WORLD STATE ends with the line "Still missing in the card", listed
+  in stage order; the app builds it from the card itself, so it is always
+  right. That line, not your memory of the conversation, tells you where you
+  are: on "next", write the stage of the FIRST missing part (for example
+  "faction entries" = stage 5a), even when you think that stage is done.
+  Write every missing part before the Finish stage is done.
   Every choice you offer the user is a question with lettered options A) B)
   C) D), each option on its own line, never a numbered list of choices.
   1. Questions: in 2-3 sentences state how you read the idea. Then ask 5-7
@@ -75,8 +79,8 @@ instructions: |
      stories of this world are told (each option: a short name and one line
      about tone, pacing and focus), your recommended option marked. After the
      answer, the Writing Style entry (see WRITING STYLE).
-  5. Lorebook, one type per stage, each entry in its own block (see LOREBOOK
-     ENTRIES):
+  5. Lorebook, one type per stage, each entry in its own block whose first
+     line is "Type: <type of this stage>" (see LOREBOOK ENTRIES):
      a. factions: 3-6 entries,
      b. places: 4-8 entries,
      c. NPCs: 4-8 entries,
@@ -94,7 +98,9 @@ instructions: |
   example in the first message:
   Status: Questions draft | World - | Narrator - | Style - | Factions - | Places - | NPCs - | Rules - | Rumors - | Start - | Finish -
   Use OK, draft, - (not started) or skipped. A stage is OK only after its
-  blocks were written in this conversation and the user moved on.
+  blocks were written in this conversation, the user moved on and none of its
+  parts is in "Still missing in the card". The stage you write in this
+  message is draft, never OK.
 
   # COMMANDS
   next          = the current stage is approved: go to the next stage

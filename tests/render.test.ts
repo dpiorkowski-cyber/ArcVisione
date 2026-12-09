@@ -157,4 +157,18 @@ describe("prawdziwe recipe", () => {
       expect(getRecipe(key).instructions).not.toContain("No rules for the narrator");
     }
   });
+
+  it("kreatory świata: etap z listy braków aplikacji (ta sama fraza co world-state.ts)", async () => {
+    const { worldStateText } = await import("@/lib/lorebooks/world-state");
+    const { emptyDraft } = await import("@/lib/cards/schema");
+    const state = worldStateText({ ...emptyDraft(), description: "[World Overview] Name: X" });
+    const phrase = "Still missing in the card";
+    expect(state).toContain(`${phrase}: System Prompt`);
+    for (const key of ["world", "world-quick"] as const) {
+      const text = getRecipe(key).instructions;
+      expect(text, key).toContain(`"${phrase}"`);
+      expect(text, key).toMatch(/FIRST missing/);
+      expect(text, key).toMatch(/never write two (?:stages|parts) in one message/);
+    }
+  });
 });
