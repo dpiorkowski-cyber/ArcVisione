@@ -208,6 +208,7 @@ export function CreatorScreen({
           onSessionRating={setRatings}
           beforeSave={card.flush}
           accountRequired={worldMode}
+          firstMessageChoice={session.mode === "first-message" && !!card.draft.sourceCardId}
         />
       )}
 

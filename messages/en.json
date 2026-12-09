@@ -413,8 +413,12 @@
     "saveHintGuest": "Guest cards are public. For 24 h you can edit and delete them from this browser.",
     "saveErrors": {
       "rate_limited": "Daily limit of saved cards reached.",
+      "greetings_full": "The card already has the maximum number of alternate greetings. Remove one on the card page or replace the First Message.",
       "generic": "Could not save the card."
     },
+    "firstMessageAs": "New First Message",
+    "firstMessageAsReplace": "Replace the current one",
+    "firstMessageAsVariant": "Add as an alternate greeting",
     "visibility": "Visibility",
     "visibilityPublic": "Public (in the gallery)",
     "visibilityPrivate": "Private (only me)",

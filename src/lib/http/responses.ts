@@ -25,6 +25,8 @@ export type ApiErrorCode =
   | "nothing_to_undo"
   /** Lorebook: źródło kopii prywatne / usunięte („Pobierz zmiany ze źródła”). */
   | "source_unavailable"
+  /** FM Builder „Dodaj jako wariant”: karta ma już maks. liczbę wariantów startu (M5). */
+  | "greetings_full"
   | "internal";
 
 export function apiError(code: ApiErrorCode, status: number): Response {

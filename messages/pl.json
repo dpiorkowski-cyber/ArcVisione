@@ -413,8 +413,12 @@
     "saveHintGuest": "Karty gości są publiczne. Przez 24 h możesz je edytować i usunąć z tej przeglądarki.",
     "saveErrors": {
       "rate_limited": "Osiągnięto dzienny limit zapisanych kart.",
+      "greetings_full": "Karta ma już maksymalną liczbę wariantów startu. Usuń któryś na stronie karty albo zastąp First Message.",
       "generic": "Nie udało się zapisać karty."
     },
+    "firstMessageAs": "Nowy First Message",
+    "firstMessageAsReplace": "Zastąp obecny",
+    "firstMessageAsVariant": "Dodaj jako wariant startu",
     "visibility": "Widoczność",
     "visibilityPublic": "Publiczna (w galerii)",
     "visibilityPrivate": "Prywatna (tylko dla mnie)",
