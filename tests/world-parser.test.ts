@@ -255,6 +255,38 @@ describe("parser (opcja world)", () => {
     expect(parsed.lorebookEntries).toBeUndefined();
   });
 
+  it("bez Type i ze statusem przesuniętym o etap: kategoria z etykiet szablonu", () => {
+    const categories = (name: string) =>
+      parseAssistantMessage(mgla(name), undefined, { world: true }).lorebookEntries?.map(
+        (e) => e.fields.category,
+      );
+    // Status mówi „Factions OK | Places -”, a bloki to miejsca (Wygląd / Kto tam jest / Haki).
+    expect(categories("12-places-status-lag")).toEqual(Array(6).fill("location"));
+    // Status „Places OK | NPCs -”, bloki to NPC (Rola / Wygląd / Osobowość / Mowa).
+    expect(categories("13-npcs-status-lag")).toEqual(Array(6).fill("npc"));
+    // Status „… Rules OK | Rumors OK”: 3 zasady (Jak to działa) i 5 plotek (Prawda / Haczyk).
+    expect(categories("14-rules-rumors-headings")).toEqual([
+      ...Array(3).fill("rule"),
+      ...Array(5).fill("rumor"),
+    ]);
+  });
+
+  it("etykiety szablonu po angielsku; jedna etykieta albo remis = kategoria ze statusu", () => {
+    const block = (body: string) =>
+      parseAssistantMessage(
+        `Lorebook entry: X\n\`\`\`text\nKeys: X\n\n${body}\n\`\`\`\nStatus: World OK | Factions draft | Places -`,
+        undefined,
+        { world: true },
+      ).lorebookEntries?.[0]?.fields.category;
+    expect(block("X is a rule.\nHow it works: a.\nLimits & costs: b.\nIn play: c.")).toBe("rule");
+    expect(block("X is a rumor.\nWhat people say: a.\nThe truth: b.\nHook: c.")).toBe("rumor");
+    expect(block("X is a place.\nLook & feel: a.\nWho is there: b.\nHooks: c.")).toBe("location");
+    expect(block("X is a man.\nRole: a.\nAppearance: b.\nSpeech: c.")).toBe("npc");
+    expect(block("X is a guild.\nGoal: a.\nMethods: b.\nReputation: c.")).toBe("faction");
+    expect(block("X is something.\nGoal: a.")).toBe("faction");
+    expect(block("X is something.\nAppearance: a.\nGoal: b.")).toBe("faction");
+  });
+
   it("ucięty wpis + „continue” bez etykiety = jeden wpis", () => {
     const cut =
       "Lorebook entry: Latarnia\n```text\nType: location\nKeys: Latarnia\n\nLatarnia stoi na";

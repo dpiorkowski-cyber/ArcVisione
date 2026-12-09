@@ -112,7 +112,85 @@ export function entryCategoryOf(text: string): EntryCategory {
   return CATEGORY_WORDS.find(([re]) => re.test(word))?.[1] ?? "other";
 }
 
-const STYLE_NAME = /writing|style|styl|narra|prose|proz|tone|ton\b/i;
+/**
+ * Etykiety linii z `# ENTRY TEMPLATES` w recipe świata (po angielsku i polsku). Etykieta wspólna
+ * dla kilku kategorii (np. Wygląd, Cel, Hook) liczy się ułamkowo.
+ */
+const TEMPLATE_LABELS: [EntryCategory, RegExp[]][] = [
+  [
+    "faction",
+    [
+      /^(?:goal|cel)$/,
+      /^(?:methods|metody)/,
+      /^(?:members|leaders|członkowie|przywódc)/,
+      /^(?:relations|relacje|stosunki)/,
+      /^(?:reputation|reputacja|opinia)/,
+    ],
+  ],
+  [
+    "location",
+    [
+      /^(?:look|wygląd)/,
+      /^(?:who is there|who's there|kto tam (?:jest|bywa))/,
+      /^(?:dangers|zagrożenia|niebezpieczeństwa)/,
+      /^(?:hooks?|haki|haczyk)/,
+    ],
+  ],
+  [
+    "npc",
+    [
+      /^(?:role|rola)$/,
+      /^(?:appearance|wygląd)/,
+      /^(?:personality|osobowość|charakter)$/,
+      /^(?:goal|cel)$/,
+      /^(?:knows|hides|wiadomo|wie|ukrywa)/,
+      /^(?:with strangers|z nieznajomymi|wobec obcych)/,
+      /^(?:speech|mowa|sposób mówienia)/,
+    ],
+  ],
+  [
+    "rule",
+    [
+      /^(?:how it works|jak to działa|działanie)/,
+      /^(?:limits|ograniczenia|koszty)/,
+      /^(?:consequences|konsekwencje|skutki)/,
+      /^(?:in play|w grze)/,
+    ],
+  ],
+  [
+    "rumor",
+    [
+      /^(?:what people say|co mówią|co się mówi|plotka)/,
+      /^(?:the truth|truth|prawda)/,
+      /^(?:who knows|kto wie)/,
+      /^(?:hooks?|haczyk|haki)/,
+    ],
+  ],
+];
+
+/**
+ * Kategoria z etykiet szablonu w treści wpisu („Wygląd: …”, „Jak to działa: …”). Wymaga co
+ * najmniej 2 punktów i jednoznacznego zwycięzcy, inaczej null. Test na Lemonade 2026-12-09: bez
+ * `Type:` model miał status przesunięty o etap (miejsca przy „Factions OK | Places -”).
+ */
+export function templateCategoryOf(content: string): EntryCategory | null {
+  const labels = new Set<string>();
+  for (const line of content.split("\n")) {
+    const m = /^([^:\n]{2,40}):/.exec(plain(line));
+    if (m) labels.add(m[1]!.trim().toLowerCase());
+  }
+  const scores = new Map<EntryCategory, number>();
+  for (const label of labels) {
+    const hits = TEMPLATE_LABELS.filter(([, res]) => res.some((re) => re.test(label)));
+    for (const [cat] of hits) scores.set(cat, (scores.get(cat) ?? 0) + 1 / hits.length);
+  }
+  const ranked = [...scores].sort((a, b) => b[1] - a[1]);
+  const [best, second] = ranked;
+  if (!best || best[1] < 2 || (second && second[1] === best[1])) return null;
+  return best[0];
+}
+
+const STYLE_NAME =/writing|style|styl|narra|prose|proz|tone|ton\b/i;
 
 const HEADER =
   /^\W*(type|typ|kategoria|category|keys|key\s*words|klucze|słowa\s+kluczowe|uncertain|niepewn\w*|always|zawsze|name|nazwa)\s*:\s*(.*)$/i;
@@ -180,7 +258,8 @@ export function splitEntryBlock(
 /**
  * Treść bloku wpisu: linie nagłówka (`Type:`, `Keys:`, `Uncertain:`, `Always:`) i treść.
  * Bez nazwy (ani w etykiecie, ani w bloku) i bez treści = null. Bez linii `Type:` kategoria
- * z `fallback` (etap kreatora z linii Status), inaczej „other”.
+ * z etykiet szablonu (`templateCategoryOf`), potem z `fallback` (etap kreatora z linii Status),
+ * inaczej „other”.
  */
 export function parseEntryBlock(
   title: string,
@@ -220,7 +299,8 @@ export function parseEntryBlock(
   if (!name || !text) return null;
   // „Lorebook entry: Writing Style” bez linii Type (świat szybki EN na Lemonade 2026-12-08).
   if (!category && /^(?:writing\s+style|styl\s+pisania)$/i.test(name)) category = "style";
-  let cat = category ?? fallback ?? "other";
+  // Bez `Type:` etykiety szablonu są pewniejsze niż etap z linii Status (bywa przesunięty).
+  let cat = category ?? templateCategoryOf(text) ?? fallback ?? "other";
   // „Type: style” z kluczami i nazwą spoza stylu to wpis o świecie (sztuka „Sztuka Pustych
   // Ram”, test na Lemonade 2026-12-08), nie Writing Style - inaczej podmieniłby prawdziwy styl.
   if (cat === "style" && keys.length > 0 && !STYLE_NAME.test(name)) cat = "other";
