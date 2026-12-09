@@ -54,19 +54,26 @@ function textKeyword(chunk: PngChunk): string | null {
   return zero === -1 ? null : chunk.data.toString("latin1", 0, zero);
 }
 
-/** Osadza JSON karty w chunku tEXt `chara` (przed IEND), usuwając wcześniejsze karty. */
-export function embedCharaJson(png: Buffer, json: string): Buffer {
+function textChunk(keyword: string, json: string): PngChunk {
+  const payload = Buffer.from(json, "utf8").toString("base64");
+  return {
+    type: "tEXt",
+    data: Buffer.concat([Buffer.from(`${keyword}\0`, "latin1"), Buffer.from(payload, "latin1")]),
+  };
+}
+
+/**
+ * Osadza JSON karty w chunku tEXt `chara` (V2) i opcjonalnie `ccv3` (V3) przed IEND, usuwając
+ * wcześniejsze karty. Kolejność jak w SillyTavern: `chara`, potem `ccv3`.
+ */
+export function embedCharaJson(png: Buffer, json: string, ccv3Json?: string): Buffer {
   const chunks = readChunks(png).filter((c) => {
     const keyword = textKeyword(c);
     return keyword === null || !CHARA_KEYWORDS.has(keyword.toLowerCase());
   });
-  const payload = Buffer.from(json, "utf8").toString("base64");
-  const chara: PngChunk = {
-    type: "tEXt",
-    data: Buffer.concat([Buffer.from("chara\0", "latin1"), Buffer.from(payload, "latin1")]),
-  };
+  const cards = [textChunk("chara", json), ...(ccv3Json ? [textChunk("ccv3", ccv3Json)] : [])];
   const iend = chunks.length - 1;
-  return encodeChunks([...chunks.slice(0, iend), chara, chunks[iend]]);
+  return encodeChunks([...chunks.slice(0, iend), ...cards, chunks[iend]]);
 }
 
 /**

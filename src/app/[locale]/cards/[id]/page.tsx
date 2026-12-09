@@ -80,6 +80,12 @@ async function CardContent({
             >
               {t("downloadJson")}
             </a>
+            <a
+              href={`/api/cards/${card.id}/export?format=json-v3`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("downloadJsonV3")}
+            </a>
           </div>
           <p className="text-xs text-muted-foreground">{t("downloadHint")}</p>
           <Link

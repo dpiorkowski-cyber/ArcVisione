@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { cardDownloadResponse } from "@/lib/cards/download";
+import { z } from "zod";
+import { cardDownloadResponse, EXPORT_FORMATS } from "@/lib/cards/download";
 import { GUEST_CREATOR } from "@/lib/cards/export";
 import { getVisibleCard } from "@/lib/cards/store";
 import { apiError } from "@/lib/http/responses";
@@ -9,6 +10,9 @@ import { getViewer } from "@/lib/viewer";
 
 // Pobranie zapisanej karty (PNG/JSON). Dostęp wyłącznie przez visibility.ts:
 // karta NSFW dla gościa nie istnieje (404), tak samo prywatna dla obcych.
+// `?format=`: png (domyślnie, V2 + V3 w chunkach), json (V2), json-v3.
+
+const formatSchema = z.enum(EXPORT_FORMATS).catch("png");
 
 export async function GET(
   request: Request,
@@ -16,7 +20,7 @@ export async function GET(
 ): Promise<Response> {
   await connection();
   const { id } = await params;
-  const format = new URL(request.url).searchParams.get("format") === "json" ? "json" : "png";
+  const format = formatSchema.parse(new URL(request.url).searchParams.get("format"));
 
   const viewer = await getViewer();
   const card = await getVisibleCard(viewer, id);
@@ -43,6 +47,8 @@ export async function GET(
       cardId: card.id,
       recipe: card.sourceRecipe,
       recipeVersion: card.sourceRecipeVersion,
+      createdAt: new Date(card.createdAt),
+      updatedAt: new Date(card.updatedAt),
     },
     book ? toCharacterBook(book, book.entries) : undefined,
   );

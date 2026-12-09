@@ -76,7 +76,7 @@ export function CardPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [imageError, setImageError] = useState<ImageErrorKey | null>(null);
-  const [exporting, setExporting] = useState<"png" | "json" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "json" | "json-v3" | null>(null);
   const [exportError, setExportError] = useState(false);
   const [tagsRaw, setTagsRaw] = useState<string | null>(null);
 
@@ -116,7 +116,7 @@ export function CardPanel({
     }
   }
 
-  async function download(format: "png" | "json") {
+  async function download(format: "png" | "json" | "json-v3") {
     setExporting(format);
     setExportError(false);
     try {
@@ -130,7 +130,7 @@ export function CardPanel({
       const blob = await res.blob();
       const fileName =
         /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") ?? "")?.[1] ??
-        `character.${format}`;
+        `character.${format === "png" ? "png" : "json"}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -336,6 +336,13 @@ export function CardPanel({
             onClick={() => void download("json")}
           >
             {exporting === "json" ? t("exporting") : t("exportJson")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!canExport || exporting !== null}
+            onClick={() => void download("json-v3")}
+          >
+            {exporting === "json-v3" ? t("exporting") : t("exportJsonV3")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
