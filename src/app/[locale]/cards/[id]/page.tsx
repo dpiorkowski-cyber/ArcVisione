@@ -7,6 +7,7 @@ import { CardBadges } from "@/components/cards/card-badges";
 import { CardHistory } from "@/components/cards/card-history";
 import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
+import { ForkButton } from "@/components/cards/fork-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
 import { CardLorebookPicker } from "@/components/lorebooks/card-lorebook-picker";
@@ -14,7 +15,7 @@ import { SavePersonaButton } from "@/components/personas/save-persona-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { getVisibleCard } from "@/lib/cards/store";
+import { cardLineage, getVisibleCard } from "@/lib/cards/store";
 import { listMyLorebooks, visibleLorebookRef } from "@/lib/lorebooks/store";
 import { getViewer } from "@/lib/viewer";
 
@@ -37,7 +38,7 @@ async function CardContent({
   setRequestLocale(locale as Locale);
   // Dane per żądanie: najpierw dynamiczne wejścia, potem `new Date()` w getVisibleCard
   // (inaczej prerender zgłasza „unstable value new Date()”).
-  const { reveal } = await searchParams;
+  const { reveal, fork } = await searchParams;
   await connection();
   const viewer = await getViewer();
   const card = await getVisibleCard(viewer, id);
@@ -50,6 +51,8 @@ async function CardContent({
   const lorebook = card.lorebookId ? await visibleLorebookRef(viewer, card.lorebookId) : null;
   const canAttach = card.canEdit && viewer.kind === "user";
   const myLorebooks = canAttach ? await listMyLorebooks(viewer) : [];
+  // Atrybucja forka: źródło tylko widoczne, licznik tylko widocznych forków (visibility.ts).
+  const lineage = await cardLineage(viewer, card);
 
   return (
     <article className="flex flex-col gap-6">
@@ -109,6 +112,10 @@ async function CardContent({
           <p className="text-xs text-muted-foreground">
             {card.isAuthor && card.canEdit ? t("modifyHint") : t("modifyHintFork")}
           </p>
+          {viewer.kind === "user" ? <ForkButton cardId={card.id} /> : null}
+          <p className="text-xs text-muted-foreground">
+            {viewer.kind === "user" ? t("forkHint") : t("forkGuest")}
+          </p>
           {card.cardSize === "BIG" && (
             <>
               <Link
@@ -163,6 +170,28 @@ async function CardContent({
                 version: card.version,
               })}
             </p>
+            {(lineage.source || lineage.forkCount > 0) && (
+              <p className="text-sm text-muted-foreground">
+                {lineage.source && (
+                  <>
+                    {t("forkedFrom")}{" "}
+                    <Link
+                      href={`/cards/${lineage.source.id}`}
+                      className="underline underline-offset-4"
+                    >
+                      {lineage.source.name}
+                    </Link>
+                  </>
+                )}
+                {lineage.source && lineage.forkCount > 0 && " · "}
+                {lineage.forkCount > 0 && t("forkCount", { count: lineage.forkCount })}
+              </p>
+            )}
+            {fork === "nolore" && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("forkNoLorebook")}
+              </p>
+            )}
             <CardBadges
               visibility={card.visibility}
               rating={card.rating}

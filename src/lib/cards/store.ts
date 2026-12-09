@@ -363,6 +363,81 @@ export async function saveSessionToCard(
   return previous;
 }
 
+/** Maks. liczba forków na konto na dobę (M4). */
+export const FORKS_PER_DAY = 30;
+
+/**
+ * Fork karty (M4): prywatna kopia widocznej karty dla zalogowanego, z atrybucją
+ * (`forkedFromId`). Kopiuje treść, kategorię, styl, rozmiar, język, typ i obraz (wspólny klucz -
+ * `imageInUse` chroni go przed usunięciem). Lorebook kopiuje wywołujący (`copyLorebook`).
+ * Null = karta niewidoczna dla oglądającego (visibility.ts).
+ */
+export async function forkCard(
+  viewer: Viewer & { kind: "user" },
+  sourceId: string,
+  now = new Date(),
+): Promise<{ id: string; lorebookId: string | null } | null> {
+  const source = await db.card.findFirst({
+    where: { AND: [{ id: sourceId }, visibleCardsWhere(viewer)] },
+    include: cardInclude,
+  });
+  if (!source) return null;
+  const view = toView(source, viewer, now);
+  const id = await createCard(
+    {
+      imageKey: source.imageKey,
+      recipeKey: source.sourceRecipe ?? "manual",
+      recipeVersion: source.sourceRecipeVer,
+      forkedFromId: source.id,
+      owner: {
+        kind: "user",
+        userId: viewer.userId,
+        visibility: "PRIVATE",
+        rating: view.rating,
+      },
+      artStyle: view.artStyle,
+      cardSize: view.cardSize,
+      language: view.language,
+      kind: view.kind,
+    },
+    {
+      name: view.name,
+      description: view.description,
+      firstMessage: view.firstMessage,
+      tags: view.tags,
+      imagePrompt: view.imagePrompt ?? "",
+      sceneHeaderModel: view.sceneHeaderModel,
+      userPersona: view.userPersona,
+      alternateGreetings: view.alternateGreetings,
+      systemPrompt: view.systemPrompt,
+      postHistory: view.postHistory,
+    },
+    now,
+  );
+  return { id, lorebookId: source.lorebookId };
+}
+
+/**
+ * Atrybucja na stronie karty (M4): karta źródłowa tylko, gdy oglądający ją widzi, i liczba
+ * forków widocznych dla oglądającego.
+ */
+export async function cardLineage(
+  viewer: Viewer,
+  card: { id: string },
+): Promise<{ source: { id: string; name: string } | null; forkCount: number }> {
+  const row = await db.card.findUnique({ where: { id: card.id }, select: { forkedFromId: true } });
+  const source = row?.forkedFromId
+    ? await db.card.findFirst({
+        where: { AND: [{ id: row.forkedFromId }, visibleCardsWhere(viewer)] },
+        select: { id: true, name: true },
+      })
+    : null;
+  const forkCount = await db.card.count({
+    where: { AND: [{ forkedFromId: card.id }, visibleCardsWhere(viewer)] },
+  });
+  return { source, forkCount };
+}
+
 /**
  * Kategoria, rozmiar i styl karty źródłowej niezależnie od widoczności (fork dziedziczy
  * kategorię i styl; rozmiar - gdy recipe nie ma własnego). Brak karty = SAFE / BIG.
