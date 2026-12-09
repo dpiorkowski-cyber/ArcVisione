@@ -28,6 +28,7 @@ import {
 } from "@/lib/cards/rating";
 import type { CardKind } from "@/lib/cards/kind";
 import { CARD_LIMITS } from "@/lib/cards/schema";
+import { monogramUrl } from "@/lib/images/monogram-url";
 import type { EntryFields } from "@/lib/lorebooks/schema";
 import { parseTagField } from "@/lib/cards/tags";
 import {
@@ -446,7 +447,7 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           {/* Podgląd lokalnego pliku (blob:), więc bez next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={preview ?? "/default-avatar.png"}
+            src={preview ?? monogramUrl(name)}
             alt=""
             width={512}
             height={768}

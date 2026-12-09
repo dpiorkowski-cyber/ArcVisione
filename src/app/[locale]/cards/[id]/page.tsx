@@ -64,7 +64,7 @@ async function CardContent({
           {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={cardImageUrl(card.imageKey, { blur: hidden })}
+            src={cardImageUrl(card, { blur: hidden })}
             alt={t("imageAlt", { name: card.name })}
             width={512}
             height={768}

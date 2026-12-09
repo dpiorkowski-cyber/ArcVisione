@@ -29,7 +29,7 @@ function CardTile({ item, reveal }: { item: GalleryItem; reveal: boolean }) {
       {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={cardImageUrl(item.imageKey, { blur: isBlurred(item) && !reveal })}
+        src={cardImageUrl(item, { blur: isBlurred(item) && !reveal })}
         alt=""
         width={512}
         height={768}

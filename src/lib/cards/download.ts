@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { monogramPng } from "@/lib/images/monogram";
 import { imageStorage } from "@/lib/images/storage";
 import { buildCardV2, exportFileName, type CharacterBookV2, type ExportMeta } from "./export";
 import { embedCharaJson } from "./png";
@@ -7,8 +6,6 @@ import type { CardFields } from "./schema";
 
 // Odpowiedź HTTP z plikiem karty (PNG z chunkiem `chara` albo JSON V2).
 // Wołać dopiero po sprawdzeniu dostępu (visibility.ts / właściciel sesji).
-
-const DEFAULT_AVATAR = path.join(process.cwd(), "public", "default-avatar.png");
 
 export async function cardDownloadResponse(
   format: "png" | "json",
@@ -31,8 +28,9 @@ export async function cardDownloadResponse(
     });
   }
 
+  // Karta bez obrazu: monogram z imienia (decyzja autora 2026-12-09: także w pliku).
   const image =
-    (imageKey ? await imageStorage().get(imageKey) : null) ?? (await readFile(DEFAULT_AVATAR));
+    (imageKey ? await imageStorage().get(imageKey) : null) ?? (await monogramPng(card.name));
   return new Response(new Uint8Array(embedCharaJson(image, JSON.stringify(v2))), {
     headers: { ...headers, "Content-Type": "image/png" },
   });

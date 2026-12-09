@@ -21,6 +21,7 @@ import {
   type EditableField,
 } from "@/lib/cards/schema";
 import { parseTagField } from "@/lib/cards/tags";
+import { monogramUrl } from "@/lib/images/monogram-url";
 import { estimateTokens } from "@/lib/llm/tokens";
 import { useTokenCount } from "./use-token-count";
 import type { SaveState } from "@/components/creator/use-card-draft";
@@ -182,7 +183,7 @@ export function CardPanel({
         {/* Obraz z endpointu z kontrolą dostępu (cookie), więc bez next/image. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={draft.imageKey ? `/api/images/${draft.imageKey}` : "/default-avatar.png"}
+          src={draft.imageKey ? `/api/images/${draft.imageKey}` : monogramUrl(draft.name)}
           alt={t("imageAlt")}
           width={128}
           height={192}
