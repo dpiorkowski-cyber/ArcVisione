@@ -194,8 +194,9 @@ Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każde
   przy każdym połączeniu (ochrona przed SSRF). Do ustalenia: czy taki serwer traktujemy jak
   lokalny przy kategorii NSFW (dziś NSFW tylko `providerRef: local`).
 - Kompresja kontekstu rozmowy kreatora, także lokalnie (Lemonade, `LOCAL_LLM_CONTEXT`) i dla
-  providerów z mniejszym oknem: gdy sesja zbliża się do limitu (dziś tylko ostrzeżenie z
-  `contextUsage`), starsze wiadomości streszczane / kompaktowane jak w Modyfikatorze 2.0
+  providerów z mniejszym oknem: włącza się dopiero wtedy, gdy rozmowa (z rezerwą na odpowiedź)
+  przekroczyłaby kontekst (dziś tylko ostrzeżenie z `contextUsage`); wtedy starsze wiadomości
+  streszczane / kompaktowane jak w Modyfikatorze 2.0
   (`toModelMessages`). Bieżący szkic karty zawsze w całości. Tryb mock musi to pokrywać.
 
 ---

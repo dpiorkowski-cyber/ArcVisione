@@ -223,6 +223,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
 - [x] Faza 5.1 - Open World RPG: lorebooki, karty świata, kreatory, generatory (`docs/OPEN-WORLD.md`; do testów ręcznych autora)
+- [ ] Faza 5.2 - Wersje kart, forki, warianty FM, eksport V3, serwery LLM w tailnecie, kompresja kontekstu
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)
