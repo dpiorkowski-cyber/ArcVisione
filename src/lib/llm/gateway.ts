@@ -4,7 +4,15 @@ import type { RecipeKey } from "@/lib/recipes/schema";
 import { assertMockAllowed, isMockMode, mockReply, streamMockReply } from "./mock";
 import { ensureLocalModelOptions } from "./model-load";
 import { redactSecret } from "@/lib/providers/check";
-import { localModel, localProviderOptions, publicModel, type ResolvedProvider } from "./providers";
+import { assertTailnetUrl } from "@/lib/providers/tailnet-url";
+import {
+  isTailnetProvider,
+  localModel,
+  localProviderOptions,
+  publicModel,
+  tailnetProviderOptions,
+  type ResolvedProvider,
+} from "./providers";
 import { AsyncQueue } from "./queue";
 import { loopDetector } from "./repetition";
 
@@ -104,6 +112,9 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
   const { system, messages, signal, onEvent, provider } = options;
   const config = env();
   const local = provider.kind === "local";
+  // Serwer w tailnecie (M7): limity czasu i max_tokens jak lokalnie, bez kolejki Lemonade.
+  const tailnet = isTailnetProvider(provider);
+  const localLike = local || tailnet;
   // Klucz providera publicznego nigdy nie trafia do komunikatu błędu.
   const redact = (text: string) =>
     provider.kind === "public" ? redactSecret(text, provider.connection.key) : text;
@@ -115,7 +126,7 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
       })
     : () => {};
 
-  const idle = local
+  const idle = localLike
     ? idleTimer(config.LOCAL_LLM_TIMEOUT_MS, config.LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS)
     : idleTimer(config.PUBLIC_LLM_TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, idle.signal]) : idle.signal;
@@ -139,6 +150,16 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
     // Argumenty llama.cpp z panelu admina: inne niż w załadowanym modelu = przeładowanie
     // (w kolejce GPU, przed pierwszym tokenem). Błąd = odpowiedź na obecnych ustawieniach.
     if (local) await ensureLocalModelOptions();
+    // TAILNET: adres sprawdzany przed każdym połączeniem (nazwa mogła zmienić adres - SSRF).
+    const connection =
+      provider.kind === "public" && tailnet
+        ? {
+            ...provider.connection,
+            baseUrl: await assertTailnetUrl(provider.connection.baseUrl ?? ""),
+          }
+        : provider.kind === "public"
+          ? provider.connection
+          : null;
 
     // Pętla powtórzeń (decyzja autora 2026-11-22): żądanie przerwane od razu (Lemonade przestaje
     // liczyć), tekst odrzucony, jedno automatyczne ponowienie; druga pętla = błąd `repetition`.
@@ -146,13 +167,10 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
       const loop = new AbortController();
       const detector = loopDetector();
       const result = streamText({
-        model:
-          provider.kind === "local"
-            ? localModel()
-            : publicModel(provider.connection, options.fetch),
+        model: connection ? publicModel(connection, options.fetch) : localModel(),
         instructions: system,
         messages,
-        maxOutputTokens: local ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
+        maxOutputTokens: localLike ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
         maxRetries: 0,
         abortSignal: AbortSignal.any([combined, loop.signal]),
         // Domyślnie AI SDK wypisuje błąd strumienia przez console.error z pełną odpowiedzią
@@ -160,6 +178,7 @@ export async function streamChat(options: StreamChatOptions): Promise<ChatResult
         // zredagowany opis), więc domyślny log jest wyłączony.
         onError: () => {},
         ...(local ? { providerOptions: localProviderOptions() } : {}),
+        ...(tailnet ? { providerOptions: tailnetProviderOptions() } : {}),
       });
 
       let text = "";

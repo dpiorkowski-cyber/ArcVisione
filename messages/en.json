@@ -750,9 +750,17 @@
     "types": {
       "OPENROUTER": "OpenRouter",
       "OPENAI": "OpenAI",
-      "ANTHROPIC": "Anthropic"
+      "ANTHROPIC": "Anthropic",
+      "TAILNET": "Tailnet server"
     },
+    "keyOptional": "API key (optional)",
+    "noKey": "no key",
+    "baseUrl": "Server address (OpenAI-compatible API)",
+    "baseUrlHint": "Only an address in your tailnet: a *.ts.net name or a Tailscale IP (100.64.0.0/10), e.g. http://gpu-box.tail1234.ts.net:8000/api/v1. A tailnet server works like the local model (NSFW included).",
     "errors": {
+      "admin_only": "Only an administrator can add tailnet servers.",
+      "tailnet_url_invalid": "Invalid address. Use http(s)://name.ts.net[:port]/path, without credentials or parameters.",
+      "tailnet_address": "The address does not point to a server in the tailnet (*.ts.net or 100.64.0.0/10), or the name cannot be resolved.",
       "invalid_key": "The provider rejected the key. Check that it is correct and active.",
       "provider_unavailable": "The provider is unavailable. Try again in a moment.",
       "timeout": "The provider did not respond in time.",

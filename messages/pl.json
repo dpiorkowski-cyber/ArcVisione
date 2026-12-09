@@ -750,9 +750,17 @@
     "types": {
       "OPENROUTER": "OpenRouter",
       "OPENAI": "OpenAI",
-      "ANTHROPIC": "Anthropic"
+      "ANTHROPIC": "Anthropic",
+      "TAILNET": "Serwer w tailnecie"
     },
+    "keyOptional": "Klucz API (opcjonalnie)",
+    "noKey": "bez klucza",
+    "baseUrl": "Adres serwera (API zgodne z OpenAI)",
+    "baseUrlHint": "Tylko adres w Twoim tailnecie: nazwa *.ts.net albo IP Tailscale (100.64.0.0/10), np. http://gpu-box.tail1234.ts.net:8000/api/v1. Serwer w tailnecie działa jak model lokalny (także NSFW).",
     "errors": {
+      "admin_only": "Serwery w tailnecie może dodawać tylko administrator.",
+      "tailnet_url_invalid": "Nieprawidłowy adres. Podaj http(s)://nazwa.ts.net[:port]/ścieżka, bez loginu i parametrów.",
+      "tailnet_address": "Adres nie wskazuje na serwer w tailnecie (*.ts.net albo 100.64.0.0/10) albo nazwy nie da się rozwiązać.",
       "invalid_key": "Provider odrzucił klucz. Sprawdź, czy jest poprawny i aktywny.",
       "provider_unavailable": "Provider jest niedostępny. Spróbuj ponownie za chwilę.",
       "timeout": "Provider nie odpowiedział na czas.",

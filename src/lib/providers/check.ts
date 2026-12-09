@@ -1,4 +1,5 @@
-import { PROVIDER_BASE_URLS, type ProviderType } from "./types";
+import { TailnetUrlError, assertTailnetUrl } from "./tailnet-url";
+import { PROVIDER_BASE_URLS, isPublicProviderType, type ProviderType } from "./types";
 
 // Test klucza i lista modeli providera (Faza 5 krok 3). Base URL stały (types.ts).
 // `fetchImpl` wstrzykiwany - testy nigdy nie wołają prawdziwych API.
@@ -23,6 +24,8 @@ type FetchImpl = typeof fetch;
 /** Nagłówki autoryzacji per typ providera. */
 export function authHeaders(type: ProviderType, key: string): Record<string, string> {
   if (type === "ANTHROPIC") return { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION };
+  // Serwer w tailnecie bez klucza: bez nagłówka.
+  if (type === "TAILNET" && !key.trim()) return {};
   return { authorization: `Bearer ${key}` };
 }
 
@@ -88,8 +91,16 @@ export async function listModels(
   key: string,
   fetchImpl: FetchImpl = fetch,
   timeoutMs: number = CHECK_TIMEOUT_MS,
+  /** Tylko TAILNET: adres serwera (sprawdzany tu przez assertTailnetUrl, przed każdym żądaniem). */
+  baseUrl?: string | null,
 ): Promise<ProviderModel[]> {
-  const base = PROVIDER_BASE_URLS[type];
+  let base: string;
+  if (isPublicProviderType(type)) {
+    base = PROVIDER_BASE_URLS[type];
+  } else {
+    if (!baseUrl) throw new TailnetUrlError("tailnet_url_invalid");
+    base = await assertTailnetUrl(baseUrl);
+  }
   const headers = authHeaders(type, key);
   if (type === "OPENROUTER") await getJson(`${base}/auth/key`, headers, fetchImpl, timeoutMs);
   const url = type === "ANTHROPIC" ? `${base}/models?limit=1000` : `${base}/models`;

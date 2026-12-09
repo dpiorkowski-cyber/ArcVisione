@@ -64,6 +64,7 @@ const conn = (type: ConnectionForUse["type"], model: string): ConnectionForUse =
   type,
   model,
   key: KEY,
+  baseUrl: null,
 });
 
 beforeEach(() => {
@@ -200,7 +201,88 @@ describe("resolveProvider", () => {
     expect(await resolveProvider(c.id, b.id)).toBeNull();
     expect(await resolveProvider(c.id, a.id)).toEqual({
       kind: "public",
-      connection: { id: c.id, type: "OPENAI", model: "m", key: KEY },
+      connection: { id: c.id, type: "OPENAI", model: "m", key: KEY, baseUrl: null },
     });
+  });
+
+  it("TAILNET tylko dla admina: po odebraniu roli połączenie znika (M7)", async () => {
+    const { randomUUID } = await import("node:crypto");
+    const { db } = await import("@/lib/db");
+    const { createConnection, listConnections } = await import("@/lib/providers/store");
+    const { resolveProvider } = await import("@/lib/llm/providers");
+    const admin = await db.user.create({
+      data: {
+        email: `${randomUUID()}@t.local`,
+        username: randomUUID(),
+        name: "A",
+        status: "ACTIVE",
+        role: "ADMIN",
+      },
+    });
+    const c = await createConnection(admin.id, {
+      label: "gpu",
+      type: "TAILNET",
+      model: "qwen",
+      key: "",
+      baseUrl: "http://100.101.102.103:8000/v1",
+    });
+    expect(c.keyHint).toBe("");
+    expect(c.baseUrl).toBe("http://100.101.102.103:8000/v1");
+    expect(await resolveProvider(c.id, admin.id)).toEqual({
+      kind: "public",
+      connection: {
+        id: c.id,
+        type: "TAILNET",
+        model: "qwen",
+        key: "",
+        baseUrl: "http://100.101.102.103:8000/v1",
+      },
+    });
+    await db.user.update({ where: { id: admin.id }, data: { role: "USER" } });
+    expect(await resolveProvider(c.id, admin.id)).toBeNull();
+    expect(await listConnections(admin.id)).toEqual([]);
+  });
+});
+
+describe("gateway: serwer w tailnecie (M7)", () => {
+  const tailnet = (baseUrl: string, key = ""): ConnectionForUse => ({
+    id: "t1",
+    type: "TAILNET",
+    model: "qwen",
+    key,
+    baseUrl,
+  });
+
+  it("adres z połączenia, bez klucza = bez autoryzacji, limity lokalne, bez kolejki Lemonade", async () => {
+    const { env } = await import("@/lib/env");
+    const seen: Seen[] = [];
+    const { result, events } = await run(
+      tailnet("http://100.101.102.103:8000/v1"),
+      fakeFetch(openAiStream, seen),
+    );
+    expect(result).toEqual({ text: "Hello", truncated: false });
+    expect(events).not.toContain("queue");
+    expect(seen[0].url).toBe("http://100.101.102.103:8000/v1/chat/completions");
+    expect(seen[0].headers.get("authorization")).toBeNull();
+    expect(seen[0].body.max_tokens).toBe(env().LOCAL_LLM_MAX_TOKENS);
+    expect(seen[0].body.chat_template_kwargs).toEqual({
+      enable_thinking: env().LOCAL_LLM_THINKING === "on",
+    });
+  });
+
+  it("klucz serwera = Bearer", async () => {
+    const seen: Seen[] = [];
+    await run(tailnet("http://100.101.102.103:8000/v1", KEY), fakeFetch(openAiStream, seen));
+    expect(seen[0].headers.get("authorization")).toBe(`Bearer ${KEY}`);
+  });
+
+  it("adres spoza tailnetu w bazie: błąd providera bez żądania (SSRF)", async () => {
+    const { GatewayError } = await import("@/lib/llm/gateway");
+    for (const url of ["http://127.0.0.1:13305/api/v1", "http://192.168.1.10/v1", ""]) {
+      const seen: Seen[] = [];
+      const err = await run(tailnet(url), fakeFetch(openAiStream, seen)).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(GatewayError);
+      expect(seen).toHaveLength(0);
+    }
   });
 });

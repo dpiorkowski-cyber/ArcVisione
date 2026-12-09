@@ -341,7 +341,9 @@ model ProviderConnection {
   id            String   @id @default(cuid())
   userId        String
   label         String
-  type          String // OPENROUTER | OPENAI | ANTHROPIC
+  type          String // OPENROUTER | OPENAI | ANTHROPIC | TAILNET
+  /// Faza 5.2: adres serwera w tailnecie (tylko TAILNET, tylko admin; tailnet-url.ts).
+  baseUrl       String?
   model         String
   keyCipher     Bytes
   keyIv         Bytes

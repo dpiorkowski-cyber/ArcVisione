@@ -4,7 +4,12 @@ import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { getConnection } from "@/lib/providers/store";
 import { sessionFromRequest } from "@/lib/sessions/access";
 import { beginGeneration, endGeneration } from "@/lib/sessions/generations";
-import { loadSession, setSessionProvider, toSessionView } from "@/lib/sessions/store";
+import {
+  connectionIsLocalLike,
+  loadSession,
+  setSessionProvider,
+  toSessionView,
+} from "@/lib/sessions/store";
 
 // Zmiana modelu trwającej sesji (Faza 5, fallback): np. Lemonade offline -> własne połączenie,
 // albo z powrotem na model lokalny. Tylko własne połączenie właściciela; sesja NSFW nigdy
@@ -27,8 +32,12 @@ export async function POST(
 
   if (providerRef !== LOCAL_PROVIDER_REF) {
     if (owner.kind !== "user") return apiError("not_found", 404);
-    if (!(await getConnection(owner.userId, providerRef))) return apiError("not_found", 404);
-    if (session.requestedRating === "NSFW") return apiError("rating_not_allowed", 403);
+    const connection = await getConnection(owner.userId, providerRef);
+    if (!connection) return apiError("not_found", 404);
+    // Serwer w tailnecie (M7) jak model lokalny: sesja NSFW może na niego przejść.
+    if (session.requestedRating === "NSFW" && !connectionIsLocalLike(connection)) {
+      return apiError("rating_not_allowed", 403);
+    }
   }
 
   const generation = beginGeneration(id);

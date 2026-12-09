@@ -18,6 +18,7 @@ import {
 import { ensureOwner, ownerSubject } from "@/lib/sessions/access";
 import {
   createSession,
+  connectionIsLocalLike,
   ownerMaxRating,
   type SourceCard,
   type StartLorebook,
@@ -137,9 +138,13 @@ export async function POST(request: Request): Promise<Response> {
   // Model: gość tylko lokalny; cudze / nieistniejące połączenie = 404.
   const owner = await ensureOwner();
   const providerRef = parsed.data.providerRef ?? LOCAL_PROVIDER_REF;
+  // Model lokalny albo serwer w tailnecie (M7): NSFW dozwolone.
+  let localModel = true;
   if (providerRef !== LOCAL_PROVIDER_REF) {
     if (owner.kind !== "user") return apiError("not_found", 404);
-    if (!(await getConnection(owner.userId, providerRef))) return apiError("not_found", 404);
+    const connection = await getConnection(owner.userId, providerRef);
+    if (!connection) return apiError("not_found", 404);
+    localModel = connectionIsLocalLike(connection);
   }
 
   // Lorebook startowy: tylko taki, który właściciel sesji może edytować (zapis karty go
@@ -179,7 +184,7 @@ export async function POST(request: Request): Promise<Response> {
   // createSession / loadSession.
   if (
     params.nsfw &&
-    !ratingAllowed(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, providerRef))
+    !ratingAllowed(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, localModel))
   ) {
     return apiError("rating_not_allowed", 403);
   }

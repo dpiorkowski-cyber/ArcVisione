@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { keepAlive } from "@/lib/http/sse";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
-import { resolveProvider } from "@/lib/llm/providers";
+import { isLocalLikeProvider, resolveProvider } from "@/lib/llm/providers";
 import { countTokens } from "@/lib/llm/tokenize";
 import { draftContextText, fitToContext } from "@/lib/sessions/compress";
 import { ConnectionKeyError } from "@/lib/providers/store";
@@ -107,8 +107,9 @@ export async function POST(
           system,
           messages: toModelMessages(session, messages),
           limit: session.contextLimit,
-          reserve:
-            provider.kind === "local" ? config.LOCAL_LLM_MAX_TOKENS : config.PUBLIC_LLM_MAX_TOKENS,
+          reserve: isLocalLikeProvider(provider)
+            ? config.LOCAL_LLM_MAX_TOKENS
+            : config.PUBLIC_LLM_MAX_TOKENS,
           exactCount:
             provider.kind === "local"
               ? async (text) => {

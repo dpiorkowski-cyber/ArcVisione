@@ -246,6 +246,47 @@ describe("przełączenie modelu trwającej sesji (fallback)", () => {
     expect((await switchProvider(id, aliceConn)).status).toBe(403);
   });
 
+  it("serwer w tailnecie (M7): NSFW jak lokalny, sesja NSFW może na niego przejść", async () => {
+    const { db } = await import("@/lib/db");
+    const { createConnection } = await import("@/lib/providers/store");
+    await db.user.update({ where: { id: aliceId }, data: { role: "ADMIN" } });
+    try {
+      owner = alice();
+      const gpu = await createConnection(aliceId, {
+        label: "GPU",
+        type: "TAILNET",
+        model: "qwen",
+        key: "",
+        baseUrl: "http://100.101.102.103:8000/v1",
+      });
+      const started = await start({ providerRef: gpu.id, params: { concept: "x", nsfw: "on" } });
+      expect(started.status).toBe(201);
+      const { id } = (await started.json()) as { id: string };
+      const { loadSession } = await import("@/lib/sessions/store");
+      const session = (await loadSession(id, owner))!;
+      expect(session.rating).toBe("NSFW");
+      expect(session.maxRating).toBe("NSFW");
+      // Mock: bez sieci, bez kolejki Lemonade.
+      const events = await generate(id);
+      expect(events.at(-1)?.type).toBe("done");
+      expect(events.some((e) => e.type === "queue")).toBe(false);
+
+      const local = (await (await start({ params: { concept: "x", nsfw: "on" } })).json()) as {
+        id: string;
+      };
+      expect((await switchProvider(local.id, gpu.id)).status).toBe(200);
+      expect((await switchProvider(local.id, aliceConn)).status).toBe(403);
+
+      // Po odebraniu roli admina połączenie znika: sesja widzi brak modelu.
+      const fresh = (await (await start({ providerRef: gpu.id })).json()) as { id: string };
+      await db.user.update({ where: { id: aliceId }, data: { role: "USER" } });
+      expect((await loadSession(id, owner))!.provider).toEqual({ kind: "missing" });
+      expect(await generate(fresh.id)).toEqual([{ type: "error", code: "provider_missing" }]);
+    } finally {
+      await db.user.update({ where: { id: aliceId }, data: { role: "USER" } });
+    }
+  });
+
   it("cudze połączenie 404, gość 404, cudza sesja 404", async () => {
     owner = alice();
     const { id } = (await (await start({})).json()) as { id: string };

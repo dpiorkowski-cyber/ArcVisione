@@ -34,6 +34,7 @@ const viewSelect = {
   label: true,
   type: true,
   model: true,
+  baseUrl: true,
   keyHint: true,
   contextLength: true,
   createdAt: true,
@@ -44,6 +45,7 @@ function toView(row: {
   label: string;
   type: string;
   model: string;
+  baseUrl: string | null;
   keyHint: string;
   contextLength: number | null;
   createdAt: Date;
@@ -53,6 +55,7 @@ function toView(row: {
     label: row.label,
     type: providerTypeSchema.parse(row.type),
     model: row.model,
+    baseUrl: row.baseUrl,
     keyHint: row.keyHint,
     contextLength: row.contextLength,
     createdAt: row.createdAt.toISOString(),
@@ -65,13 +68,24 @@ function encryptedKey(key: string) {
     keyCipher: secret.cipher,
     keyIv: secret.iv,
     keyTag: secret.tag,
-    keyHint: secretHint(key),
+    keyHint: key.trim() ? secretHint(key) : "",
+  };
+}
+
+/**
+ * Połączenia użytkownika, których może używać. TAILNET tylko dla admina: po odebraniu roli
+ * połączenie znika z listy i nie da się go użyć (zostaje w bazie, wraca z rolą).
+ */
+function usableWhere(userId: string) {
+  return {
+    userId,
+    OR: [{ type: { not: "TAILNET" } }, { user: { role: "ADMIN" } }],
   };
 }
 
 export async function listConnections(userId: string): Promise<ConnectionView[]> {
   const rows = await db.providerConnection.findMany({
-    where: { userId },
+    where: usableWhere(userId),
     select: viewSelect,
     orderBy: { createdAt: "asc" },
   });
@@ -79,7 +93,10 @@ export async function listConnections(userId: string): Promise<ConnectionView[]>
 }
 
 export async function getConnection(userId: string, id: string): Promise<ConnectionView | null> {
-  const row = await db.providerConnection.findFirst({ where: { id, userId }, select: viewSelect });
+  const row = await db.providerConnection.findFirst({
+    where: { id, ...usableWhere(userId) },
+    select: viewSelect,
+  });
   return row ? toView(row) : null;
 }
 
@@ -90,6 +107,8 @@ export async function createConnection(
     type: ProviderType;
     model: string;
     key: string;
+    /** Tylko TAILNET, już sprawdzony przez assertTailnetUrl (trasa sprawdza też rolę admina). */
+    baseUrl?: string | null;
     contextLength?: number | null;
   },
 ): Promise<ConnectionView> {
@@ -101,6 +120,7 @@ export async function createConnection(
       label: input.label,
       type: input.type,
       model: input.model,
+      baseUrl: input.type === "TAILNET" ? (input.baseUrl ?? null) : null,
       contextLength: input.contextLength ?? null,
       ...encryptedKey(input.key),
     },
@@ -113,11 +133,18 @@ export async function createConnection(
 export async function updateConnection(
   userId: string,
   id: string,
-  input: { label?: string; model?: string; key?: string; contextLength?: number | null },
+  input: {
+    label?: string;
+    model?: string;
+    key?: string;
+    /** Tylko TAILNET (sprawdzony przez wołającego). */
+    baseUrl?: string;
+    contextLength?: number | null;
+  },
 ): Promise<ConnectionView | null> {
   const existing = await db.providerConnection.findFirst({
-    where: { id, userId },
-    select: { id: true },
+    where: { id, ...usableWhere(userId) },
+    select: { id: true, type: true },
   });
   if (!existing) return null;
   const row = await db.providerConnection.update({
@@ -125,6 +152,9 @@ export async function updateConnection(
     data: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       ...(input.model !== undefined ? { model: input.model } : {}),
+      ...(input.baseUrl !== undefined && existing.type === "TAILNET"
+        ? { baseUrl: input.baseUrl }
+        : {}),
       ...(input.contextLength !== undefined ? { contextLength: input.contextLength } : {}),
       ...(input.key !== undefined ? encryptedKey(input.key) : {}),
     },
@@ -147,7 +177,7 @@ export async function connectionForUse(
   userId: string,
   id: string,
 ): Promise<ConnectionForUse | null> {
-  const row = await db.providerConnection.findFirst({ where: { id, userId } });
+  const row = await db.providerConnection.findFirst({ where: { id, ...usableWhere(userId) } });
   if (!row) return null;
   let key: string;
   try {
@@ -159,5 +189,11 @@ export async function connectionForUse(
     );
     throw new ConnectionKeyError();
   }
-  return { id: row.id, type: providerTypeSchema.parse(row.type), model: row.model, key };
+  return {
+    id: row.id,
+    type: providerTypeSchema.parse(row.type),
+    model: row.model,
+    key,
+    baseUrl: row.baseUrl,
+  };
 }

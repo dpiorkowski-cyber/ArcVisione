@@ -64,6 +64,8 @@ export interface ProviderOption {
   id: string;
   label: string;
   model: string;
+  /** Serwer w tailnecie (M7): NSFW jak na modelu lokalnym. */
+  localLike?: boolean;
 }
 
 const LOCAL_REF = "local";
@@ -124,9 +126,10 @@ export function StartForm({
   const [rating, setRating] = useState<CardRating>(
     mode === "modify" ? (initialSource?.rating ?? "SAFE") : "SAFE",
   );
-  // Model: lokalny albo własne połączenie. NSFW tylko na modelu lokalnym.
+  // Model: lokalny albo własne połączenie. NSFW tylko na modelu lokalnym (i w tailnecie).
   const [providerRef, setProviderRef] = useState(LOCAL_REF);
-  const publicProvider = providerRef !== LOCAL_REF;
+  const publicProvider =
+    providerRef !== LOCAL_REF && !providerOptions.find((p) => p.id === providerRef)?.localLike;
   // Fallback: gdy Lemonade jest offline, podpowiedź użycia własnego połączenia.
   const [localOffline, setLocalOffline] = useState(false);
   const hasProviders = providerOptions.length > 0;
