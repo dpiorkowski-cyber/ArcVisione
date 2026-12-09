@@ -193,6 +193,10 @@ Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każde
   admina, dozwolony tylko w tailnecie (`*.ts.net` / 100.64.0.0/10), sprawdzany przy zapisie i
   przy każdym połączeniu (ochrona przed SSRF). Do ustalenia: czy taki serwer traktujemy jak
   lokalny przy kategorii NSFW (dziś NSFW tylko `providerRef: local`).
+- Kompresja kontekstu rozmowy kreatora, także lokalnie (Lemonade, `LOCAL_LLM_CONTEXT`) i dla
+  providerów z mniejszym oknem: gdy sesja zbliża się do limitu (dziś tylko ostrzeżenie z
+  `contextUsage`), starsze wiadomości streszczane / kompaktowane jak w Modyfikatorze 2.0
+  (`toModelMessages`). Bieżący szkic karty zawsze w całości. Tryb mock musi to pokrywać.
 
 ---
 
@@ -224,9 +228,6 @@ Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każde
 
 ## Faza 9 - Backlog
 
-- Kompresja kontekstu rozmowy kreatora: gdy sesja zbliża się do limitu okna (dziś tylko
-  ostrzeżenie z `contextUsage`), starsze wiadomości streszczane / kompaktowane jak w
-  Modyfikatorze 2.0 (`toModelMessages`). Dotyczy też Lemonade (`LOCAL_LLM_CONTEXT`).
 - Obrazy domyślne: dziś każda karta bez obrazu ma ten sam `public/default-avatar.png`;
   zamiast tego kilka wariantów albo monogram (inicjały imienia na kolorowym tle, kolor z nazwy).
 
