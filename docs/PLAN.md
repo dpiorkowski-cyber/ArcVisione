@@ -198,6 +198,9 @@ Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każde
   przekroczyłaby kontekst (dziś tylko ostrzeżenie z `contextUsage`); wtedy starsze wiadomości
   streszczane / kompaktowane jak w Modyfikatorze 2.0
   (`toModelMessages`). Bieżący szkic karty zawsze w całości. Tryb mock musi to pokrywać.
+- Obrazy domyślne: dziś każda karta bez obrazu ma ten sam `public/default-avatar.png`;
+  zamiast tego kilka wariantów albo monogram (inicjały imienia na kolorowym tle, kolor z nazwy).
+  Dotyczy galerii, strony karty, kreatora i eksportu PNG (`download.ts`).
 
 ---
 
@@ -229,11 +232,10 @@ Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każde
 
 ## Faza 9 - Backlog
 
-- Obrazy domyślne: dziś każda karta bez obrazu ma ten sam `public/default-avatar.png`;
-  zamiast tego kilka wariantów albo monogram (inicjały imienia na kolorowym tle, kolor z nazwy).
-
 Zrobione poza backlogiem (dla porządku): edycja recipe z panelu admina (`RecipeOverride`,
 poprawki 2026-11-21), `alternate_greetings` i `character_book` w eksporcie V2 (Faza 5.1).
+Przeniesione do Fazy 5.2: wersjonowanie, forki, warianty FM, eksport V3, serwery LLM w
+tailnecie, kompresja kontekstu, obrazy domyślne / monogram.
 
 - Ręczne testy własnych połączeń API (Faza 5) z prawdziwym kluczem OpenRouter / OpenAI /
   Anthropic - lista w `docs/HANDOFF.md` („Backlog: testy własnych połączeń API”); odłożone
