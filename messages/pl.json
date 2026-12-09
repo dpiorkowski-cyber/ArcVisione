@@ -223,6 +223,7 @@
     "queue": "W kolejce: pozycja {position}",
     "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Kliknij „Dokończ uciętą odpowiedź” (albo napisz „continue”), żeby model dokończył.",
     "loopRestarted": "Model zaczął się powtarzać – ten tekst został odrzucony, a model napisał odpowiedź od nowa.",
+    "contextCompressed": "Rozmowa przekroczyła okno kontekstu modelu, więc model dostał ją skróconą: bez starszych bloków karty i najstarszych wiadomości. Bieżąca karta i ostatnia wymiana zostały w całości.",
     "stopped": "Zatrzymano. Fragment odpowiedzi został zapisany – „Kontynuuj” pozwala go dokończyć, a „Cofnij i popraw” – zmienić Twoją wiadomość.",
     "expandMessage": "Pokaż całość",
     "choicesInsert": "Wstaw odpowiedzi do pola",

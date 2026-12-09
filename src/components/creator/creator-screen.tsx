@@ -56,6 +56,7 @@ export function CreatorScreen({
     truncated,
     stopped,
     restarted,
+    compressed,
     stopping,
     send,
     stop,
@@ -257,6 +258,11 @@ export function CreatorScreen({
             {truncated && <p className="text-sm text-amber-600">{t("truncated")}</p>}
             {stopped && <p className="text-sm text-amber-600">{t("stopped")}</p>}
             {restarted && !error && <p className="text-sm text-amber-600">{t("loopRestarted")}</p>}
+            {compressed && !error && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("contextCompressed")}
+              </p>
+            )}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {t(`errors.${error}`)}

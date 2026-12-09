@@ -356,6 +356,14 @@ export function systemPrompt(session: LoadedSession): string {
   return renderTemplate(recipe.instructions, params);
 }
 
+/**
+ * Czy pierwsza wiadomość dla modelu ma już bieżący szkic (`toModelMessages`: modyfikator i
+ * kreatory świata). Inne kreatory przy kompresji kontekstu dostają szkic dopisany (M6).
+ */
+export function modelSeesCurrentDraft(recipeKey: LoadedSession["recipeKey"]): boolean {
+  return recipeKey === "modifier" || isWorldRecipe(recipeKey);
+}
+
 export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
   return messages.map(({ role, content }) => ({ role, content }));
 }

@@ -42,6 +42,8 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
   const [stopped, setStopped] = useState(false);
   /** W ostatniej odpowiedzi wykryto pętlę powtórzeń i model zaczął od nowa. */
   const [restarted, setRestarted] = useState(false);
+  /** Ostatnia odpowiedź powstała na skróconej rozmowie (M6, okno kontekstu). */
+  const [compressed, setCompressed] = useState(false);
   const [stopping, setStopping] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -54,6 +56,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
       setTruncated(false);
       setStopped(false);
       setRestarted(false);
+      setCompressed(false);
       setDraft("");
       setPhase({ kind: "waiting" });
 
@@ -109,6 +112,9 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
               case "restart":
                 setDraft("");
                 setRestarted(true);
+                break;
+              case "compressed":
+                setCompressed(true);
                 break;
               case "done":
                 setMessages((prev) => [...prev, event.message]);
@@ -206,6 +212,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     truncated,
     stopped,
     restarted,
+    compressed,
     stopping,
     send,
     stop,

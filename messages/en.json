@@ -223,6 +223,7 @@
     "queue": "In queue: position {position}",
     "truncated": "The reply was cut off by the length limit (max_tokens). Click “Finish cut-off reply” (or write “continue”) to let the model finish.",
     "loopRestarted": "The model started repeating itself – that text was discarded and the model wrote the reply again.",
+    "contextCompressed": "The conversation exceeded the model's context window, so the model got a shortened version: without older card blocks and the oldest messages. The current card and the latest exchange were kept in full.",
     "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it, “Undo and edit” lets you change your message.",
     "expandMessage": "Show all",
     "choicesInsert": "Put answers in the reply box",

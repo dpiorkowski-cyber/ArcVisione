@@ -68,6 +68,11 @@ export type StreamEvent =
   | { type: "token"; text: string }
   /** Pętla powtórzeń: dotychczasowy tekst odrzucony, model odpowiada od nowa. */
   | { type: "restart" }
+  /**
+   * Rozmowa nie mieściła się w oknie kontekstu (M6): model dostał wersję skróconą (bloki ze
+   * starszych odpowiedzi usunięte, `dropped` najstarszych wiadomości pominiętych).
+   */
+  | { type: "compressed"; dropped: number }
   | { type: "done"; message: StoredMessage; context: ContextUsageView; truncated: boolean }
   /** Przerwane przyciskiem Stop; `message` = zapisany fragment (null, gdy nic nie powstało). */
   | { type: "stopped"; message: StoredMessage | null; context: ContextUsageView }
