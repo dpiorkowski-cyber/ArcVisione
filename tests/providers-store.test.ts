@@ -46,7 +46,7 @@ describe("providers store", () => {
     });
     expect(c.keyHint).toBe("sk-...zz99");
     expect(Object.keys(c).sort()).toEqual(
-      ["contextLength", "createdAt", "id", "keyHint", "label", "model", "type"].sort(),
+      ["baseUrl", "contextLength", "createdAt", "id", "keyHint", "label", "model", "type"].sort(),
     );
     expect(JSON.stringify(c)).not.toContain("TOPSECRET");
 
@@ -66,7 +66,13 @@ describe("providers store", () => {
     expect(stored).not.toContain(KEY);
 
     const use = await connectionForUse(alice, c.id);
-    expect(use).toEqual({ id: c.id, type: "OPENROUTER", model: "openai/gpt-4o-mini", key: KEY });
+    expect(use).toEqual({
+      id: c.id,
+      type: "OPENROUTER",
+      model: "openai/gpt-4o-mini",
+      key: KEY,
+      baseUrl: null,
+    });
   });
 
   it("cudze połączenie = brak dostępu", async () => {

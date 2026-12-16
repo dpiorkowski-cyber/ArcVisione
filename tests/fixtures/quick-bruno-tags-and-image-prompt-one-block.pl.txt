@@ -1,0 +1,6 @@
+```text
+Tags: baśniowy, ojciec, melancholijny, opiekuńczy, mądrze mówiący, baśniowa przygoda, emocjonalny
+
+[Image Prompt]
+A large anthropomorphic creature, a warm-looking father figure with aged white-grey fur, round soft body, a slightly hooked nose with a small scar on the left side, bushy stiff whiskers, kind amber eyes with fine wrinkles at the corners. Wearing a loose grey diamond-patterned sweater, brown trousers with many visible pockets containing strings and old paper scraps, heavy leather boots. Standing in a cozy rustic kitchen with amber evening light, holding a steaming teacup, looking warmly at the viewer with a gentle smile mixed with subtle worry. Background features a wooden kitchen counter, a steaming teapot, a window with warm golden light from sunset. Painterly illustration style like a classic fairytale book, warm colour palette, rich textures of fur and wood, soft lighting, masterpiece, vertical portrait, 2:3 aspect ratio, 512x768
+```

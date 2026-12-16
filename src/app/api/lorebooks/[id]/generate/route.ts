@@ -4,7 +4,7 @@ import { minRating } from "@/lib/cards/rating";
 import { apiError } from "@/lib/http/responses";
 import { keepAlive } from "@/lib/http/sse";
 import { GatewayError, streamChat, type GatewayEvent } from "@/lib/llm/gateway";
-import { LOCAL_PROVIDER_REF, resolveProvider } from "@/lib/llm/providers";
+import { LOCAL_PROVIDER_REF, isLocalLikeProvider, resolveProvider } from "@/lib/llm/providers";
 import {
   applyRevision,
   GENERATOR_MAX_ENTRIES,
@@ -105,7 +105,8 @@ export async function POST(
   }
 
   await ensureRuntimeConfig();
-  const maxRating = minRating(book.rating, ownerMaxRating(owner, providerRef));
+  // NSFW: model lokalny albo serwer w tailnecie (M7).
+  const maxRating = minRating(book.rating, ownerMaxRating(owner, isLocalLikeProvider(provider)));
   const { system, messages } = generatorPrompt(
     book,
     body,

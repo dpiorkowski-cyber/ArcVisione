@@ -350,3 +350,85 @@ describe("GET /api/sessions/[id]/rating: kategoria obniżona w trakcie sesji", (
     expect((await db.card.findUniqueOrThrow({ where: { id: cardId } })).rating).toBe("ADULT");
   });
 });
+
+describe("FM Builder: „Dodaj jako wariant startu” (M5)", () => {
+  async function saveFm(sessionId: string, firstMessageAs: "replace" | "variant") {
+    const { POST } = await import("@/app/api/sessions/[id]/card/route");
+    return POST(
+      new Request(`${ORIGIN}/api/sessions/${sessionId}/card`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({
+          card: {
+            name: "Var",
+            description: "Var description",
+            firstMessage: "New start",
+            tags: [],
+          },
+          firstMessageAs,
+        }),
+      }),
+      { params: Promise.resolve({ id: sessionId }) },
+    );
+  }
+
+  async function ownCard(greetings: string[]) {
+    const author = await db.user.findUniqueOrThrow({ where: { username: "author" } });
+    const row = await db.card.create({
+      data: {
+        ownerId: author.id,
+        visibility: "PUBLIC",
+        name: "Var",
+        searchName: "var",
+        description: "Var description",
+        firstMessage: "Old start",
+        sceneHeaderModel: "[Old scene]",
+        alternateGreetings: greetings.length ? JSON.stringify(greetings) : null,
+      },
+    });
+    return row.id;
+  }
+
+  it("własna karta: stary First Message zostaje, nowy dopisany jako ostatni wariant", async () => {
+    const cardId = await ownCard(["Second"]);
+    as("author");
+    const { id } = (await (await fmStart(cardId)).json()) as { id: string };
+    const res = await saveFm(id, "variant");
+    expect(res.status).toBe(200);
+    const card = await db.card.findUniqueOrThrow({ where: { id: cardId } });
+    expect(card.firstMessage).toBe("Old start");
+    expect(card.sceneHeaderModel).toBe("[Old scene]");
+    expect(JSON.parse(card.alternateGreetings!)).toEqual(["Second", "New start"]);
+  });
+
+  it("cudza karta: fork z First Message źródła i nowym wariantem; źródło bez zmian", async () => {
+    const cardId = await ownCard([]);
+    // „other” zablokowany wcześniej w tym pliku; „minor” widzi kartę SAFE.
+    as("minor");
+    const { id } = (await (await fmStart(cardId)).json()) as { id: string };
+    const res = await saveFm(id, "variant");
+    expect(res.status).toBe(201);
+    const { id: forkId } = (await res.json()) as { id: string };
+    const fork = await db.card.findUniqueOrThrow({ where: { id: forkId } });
+    expect(fork.forkedFromId).toBe(cardId);
+    expect(fork.firstMessage).toBe("Old start");
+    expect(JSON.parse(fork.alternateGreetings!)).toEqual(["New start"]);
+    const source = await db.card.findUniqueOrThrow({ where: { id: cardId } });
+    expect(source.alternateGreetings).toBeNull();
+  });
+
+  it("limit wariantów = 409 greetings_full; „zastąp” działa jak dotąd", async () => {
+    const { CARD_LIMITS } = await import("@/lib/cards/schema");
+    const full = Array.from({ length: CARD_LIMITS.alternateGreetings }, (_, i) => `G${i}`);
+    const cardId = await ownCard(full);
+    as("author");
+    const { id } = (await (await fmStart(cardId)).json()) as { id: string };
+    const denied = await saveFm(id, "variant");
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toEqual({ error: "greetings_full" });
+    expect((await saveFm(id, "replace")).status).toBe(200);
+    const card = await db.card.findUniqueOrThrow({ where: { id: cardId } });
+    expect(card.firstMessage).toBe("New start");
+    expect(JSON.parse(card.alternateGreetings!)).toHaveLength(CARD_LIMITS.alternateGreetings);
+  });
+});

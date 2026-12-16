@@ -40,9 +40,10 @@ export function ProviderSwitch({
   const currentId = current.kind === "public" ? current.id : null;
   const targets: { ref: string; label: string }[] = [];
   if (current.kind !== "local") targets.push({ ref: LOCAL_REF, label: t("switchLocal") });
-  if (!nsfwSession) {
-    for (const o of options) {
-      if (o.id !== currentId) targets.push({ ref: o.id, label: `${o.label} (${o.model})` });
+  // Sesja NSFW: tylko modele lokalne (Lemonade, serwer w tailnecie).
+  for (const o of options) {
+    if (o.id !== currentId && (!nsfwSession || o.localLike)) {
+      targets.push({ ref: o.id, label: `${o.label} (${o.model})` });
     }
   }
   if (targets.length === 0) return null;

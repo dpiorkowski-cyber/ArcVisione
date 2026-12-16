@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  cardLineage,
   getEditableCard,
   getVisibleCard,
   imageVisibleTo,
@@ -171,6 +172,32 @@ describe("NSFW: gość i użytkownik bez 18+ nigdy nie dostają karty NSFW", () 
       reveal: false,
     };
     expect(await popularTags(adultUser, safeOnly, 1000)).not.toContain(nsfwOnlyTag);
+  });
+});
+
+describe("forki (M4): atrybucja i licznik tylko przez visibility.ts", () => {
+  it("źródło NSFW / prywatne nie wycieka przez link „na podstawie”; licznik liczy widoczne", async () => {
+    const adultId = adultUser.kind === "user" ? adultUser.userId : "";
+    const fromNsfw = await card(`Fork nsfw ${run}`, {
+      ownerId: adultId,
+      rating: "NSFW",
+      forkedFromId: ids.nsfw,
+    });
+    const fromPrivate = await card(`Fork private ${run}`, {
+      ownerId: adultId,
+      forkedFromId: ids.private,
+    });
+    await card(`Fork hidden ${run}`, { forkedFromId: ids.adult, status: "HIDDEN" });
+    await card(`Fork public ${run}`, { forkedFromId: ids.adult });
+
+    expect((await cardLineage(adultUser, { id: fromNsfw })).source?.id).toBe(ids.nsfw);
+    expect((await cardLineage(minorUser, { id: fromPrivate })).source).toBeNull();
+    expect((await cardLineage(author, { id: fromPrivate })).source?.id).toBe(ids.private);
+    expect((await cardLineage(anonymous, { id: fromNsfw })).source).toBeNull();
+    // Licznik: ukryty fork się nie liczy; fork NSFW karty NSFW widzi tylko ten, kto widzi NSFW.
+    expect((await cardLineage(adultUser, { id: ids.adult })).forkCount).toBe(1);
+    expect((await cardLineage(adultUser, { id: ids.nsfw })).forkCount).toBe(1);
+    expect((await cardLineage(minorUser, { id: ids.nsfw })).forkCount).toBe(0);
   });
 });
 

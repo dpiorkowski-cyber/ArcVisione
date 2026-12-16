@@ -86,7 +86,8 @@ describe("kategoria w kreatorze: serwer przycina do uprawnień", () => {
     const owner: Owner = { kind: "user", userId: adultId, adultAllowed: true, nsfwAllowed: true };
     const s = await sessionFor(owner, "on");
     expect(s.rating).toBe("NSFW");
-    expect(ownerMaxRating(owner, "openrouter-connection")).toBe("ADULT");
+    expect(ownerMaxRating(owner, false)).toBe("ADULT");
+    expect(ownerMaxRating(owner, true)).toBe("NSFW");
     const off = await loadSession(s.id, {
       kind: "user",
       userId: adultId,

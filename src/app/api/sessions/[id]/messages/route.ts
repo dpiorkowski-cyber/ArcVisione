@@ -3,13 +3,16 @@ import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { keepAlive } from "@/lib/http/sse";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
-import { resolveProvider } from "@/lib/llm/providers";
+import { isLocalLikeProvider, resolveProvider } from "@/lib/llm/providers";
+import { countTokens } from "@/lib/llm/tokenize";
+import { draftContextText, fitToContext } from "@/lib/sessions/compress";
 import { ConnectionKeyError } from "@/lib/providers/store";
 import { currentOwner } from "@/lib/sessions/access";
 import { beginGeneration, endGeneration } from "@/lib/sessions/generations";
 import {
   countUserMessages,
   loadSession,
+  modelSeesCurrentDraft,
   saveMessages,
   sessionContext,
   systemPrompt,
@@ -99,11 +102,31 @@ export async function POST(
       const stopPing = keepAlive(controller);
       let partial = "";
       try {
+        // M6: skrócenie tylko wtedy, gdy rozmowa z rezerwą na odpowiedź przekroczyłaby okno.
+        const fitted = await fitToContext({
+          system,
+          messages: toModelMessages(session, messages),
+          limit: session.contextLimit,
+          reserve: isLocalLikeProvider(provider)
+            ? config.LOCAL_LLM_MAX_TOKENS
+            : config.PUBLIC_LLM_MAX_TOKENS,
+          exactCount:
+            provider.kind === "local"
+              ? async (text) => {
+                  const counted = await countTokens(text);
+                  return counted.exact ? counted.count : null;
+                }
+              : undefined,
+          draftText: modelSeesCurrentDraft(session.recipeKey)
+            ? undefined
+            : draftContextText(session.draft),
+        });
+        if (fitted.level !== "none") send({ type: "compressed", dropped: fitted.dropped });
         const { text, truncated } = await streamChat({
           provider,
           recipeKey: session.recipeKey,
           system,
-          messages: toModelMessages(session, messages),
+          messages: fitted.messages,
           signal,
           onEvent: (event) => {
             if (event.type === "token") partial += event.text;

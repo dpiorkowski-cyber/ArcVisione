@@ -41,7 +41,19 @@ beforeAll(async () => {
     });
   alice = mkUser((await create()).id);
   bob = mkUser((await create()).id);
+  const adminRow = await db.user.create({
+    data: {
+      email: `${randomUUID()}@test.local`,
+      username: randomUUID(),
+      name: "A",
+      status: "ACTIVE",
+      role: "ADMIN",
+    },
+  });
+  admin = { ...mkUser(adminRow.id), role: "ADMIN" };
 });
+
+let admin: CurrentUser;
 
 let providerStatus = 200;
 const seenUrls: string[] = [];
@@ -214,5 +226,78 @@ describe("/api/me/providers", () => {
       (await call("POST", "/api/me/providers", { ...valid, key: "a b c d e f g h" })).status,
     ).toBe(400);
     expect((await call("PATCH", "/api/me/providers/x", {})).status).toBe(400);
+  });
+});
+
+describe("/api/me/providers: serwer w tailnecie (M7)", () => {
+  const TAILNET_URL = "http://100.101.102.103:8000/v1";
+  const tailnet = { label: "GPU", type: "TAILNET", model: "meta/llama", baseUrl: TAILNET_URL };
+
+  it("tylko admin: zwykły użytkownik dostaje 403 admin_only (zapis i lista modeli)", async () => {
+    user = alice;
+    stubProvider();
+    expect(await call("POST", "/api/me/providers", tailnet)).toMatchObject({
+      status: 403,
+      json: { error: "admin_only" },
+    });
+    expect(
+      await call("POST", "/api/me/providers/models", { type: "TAILNET", baseUrl: TAILNET_URL }),
+    ).toMatchObject({ status: 403, json: { error: "admin_only" } });
+    expect(seenUrls.some((u) => u.startsWith(TAILNET_URL))).toBe(false);
+  });
+
+  it("adres spoza tailnetu: 400 bez żądania do serwera", async () => {
+    user = admin;
+    stubProvider();
+    seenUrls.length = 0;
+    for (const baseUrl of [
+      "http://127.0.0.1:13305/api/v1",
+      "http://192.168.1.10:8000/v1",
+      "http://169.254.169.254/latest",
+    ]) {
+      expect(await call("POST", "/api/me/providers", { ...tailnet, baseUrl })).toMatchObject({
+        status: 400,
+        json: { error: "tailnet_address" },
+      });
+    }
+    expect(
+      await call("POST", "/api/me/providers", { ...tailnet, baseUrl: "http://u:p@gpu.ts.net/v1" }),
+    ).toMatchObject({ status: 400, json: { error: "tailnet_url_invalid" } });
+    expect(seenUrls).toEqual([]);
+  });
+
+  it("zapis bez klucza, lista modeli z adresu, zmiana adresu; klucz nie wraca", async () => {
+    user = admin;
+    stubProvider();
+    seenUrls.length = 0;
+    const created = await call("POST", "/api/me/providers", tailnet);
+    expect(created.status).toBe(201);
+    const conn = (created.json as { connection: { id: string } }).connection;
+    expect(created.json).toMatchObject({
+      connection: { type: "TAILNET", baseUrl: TAILNET_URL, keyHint: "" },
+    });
+    expect(seenUrls).toEqual([`${TAILNET_URL}/models`]);
+
+    expect((await call("POST", "/api/me/providers/models", { id: conn.id })).status).toBe(200);
+    const moved = "http://100.101.102.104:8000/v1";
+    const patched = await call("PATCH", `/api/me/providers/${conn.id}`, {
+      baseUrl: `${moved}/`,
+      key: KEY,
+    });
+    expect(patched).toMatchObject({ status: 200, json: { connection: { baseUrl: moved } } });
+    expect(seenUrls.at(-1)).toBe(`${moved}/models`);
+    expect(
+      (await call("PATCH", `/api/me/providers/${conn.id}`, { baseUrl: "http://10.0.0.1/v1" }))
+        .status,
+    ).toBe(400);
+
+    // Publiczne połączenie nie przyjmuje adresu ani pustego klucza.
+    const pub = await call("POST", "/api/me/providers", valid);
+    const pubId = (pub.json as { connection: { id: string } }).connection.id;
+    expect(
+      (await call("PATCH", `/api/me/providers/${pubId}`, { baseUrl: TAILNET_URL })).status,
+    ).toBe(400);
+    expect((await call("PATCH", `/api/me/providers/${pubId}`, { key: "" })).status).toBe(400);
+    expect((await call("POST", "/api/me/providers", { ...valid, key: "" })).status).toBe(400);
   });
 });

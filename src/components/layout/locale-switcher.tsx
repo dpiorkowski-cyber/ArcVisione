@@ -24,9 +24,22 @@ function InteractiveLocaleSwitcher() {
   return (
     <LocaleButtons
       disabled={isPending}
-      onSelect={(locale) => startTransition(() => router.replace(pathname, { locale }))}
+      onSelect={(locale) => {
+        saveAccountLocale(locale);
+        startTransition(() => router.replace(pathname, { locale }));
+      }}
     />
   );
+}
+
+// Zalogowanemu zapisujemy język w koncie (ten sam, co w Ustawieniach), żeby logowanie nie
+// przywracało starego. Gość dostaje 401 - wybór i tak pamięta ciasteczko NEXT_LOCALE.
+function saveAccountLocale(locale: Locale) {
+  void fetch("/api/me/settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale }),
+  }).catch(() => {});
 }
 
 function LocaleButtons({

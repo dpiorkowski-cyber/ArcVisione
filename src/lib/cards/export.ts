@@ -11,6 +11,9 @@ export interface ExportMeta {
   sessionId?: string;
   recipe: string | null;
   recipeVersion: string | null;
+  /** Daty karty do V3 (`creation_date`, `modification_date`); brak = pole pominięte. */
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export interface CharacterCardV2 {
@@ -122,6 +125,72 @@ export function buildCardV2(
           recipeVersion: meta.recipeVersion,
         },
       },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Character Card V3 (spec: chara_card_v3, Faza 5.2 M2). Te same dane co V2 plus pola V3;
+// w PNG chunk `ccv3` obok `chara` (V2), jak w eksporcie SillyTavern.
+// ---------------------------------------------------------------------------
+
+export interface CharacterBookEntryV3 extends CharacterBookEntryV2 {
+  /** V3: klucze jako wyrażenia regularne. ST rozpoznaje `/wzorzec/flagi` sam. */
+  use_regex: boolean;
+}
+
+export interface CharacterBookV3 extends Omit<CharacterBookV2, "entries"> {
+  entries: CharacterBookEntryV3[];
+}
+
+export interface CharacterCardV3 {
+  spec: "chara_card_v3";
+  spec_version: "3.0";
+  data: Omit<CharacterCardV2["data"], "character_book"> & {
+    character_book?: CharacterBookV3;
+    assets: { type: string; uri: string; name: string; ext: string }[];
+    group_only_greetings: string[];
+    creation_date?: number;
+    modification_date?: number;
+  };
+}
+
+const REGEX_KEY = /^\/[\s\S]+\/[a-z]*$/;
+
+function toBookV3(book: CharacterBookV2): CharacterBookV3 {
+  return {
+    ...book,
+    entries: book.entries.map((entry) => ({
+      ...entry,
+      use_regex: [...entry.keys, ...entry.secondary_keys].some((k) => REGEX_KEY.test(k)),
+    })),
+  };
+}
+
+function unixSeconds(date: Date | undefined): number | undefined {
+  return date ? Math.floor(date.getTime() / 1000) : undefined;
+}
+
+export function buildCardV3(
+  card: CardFields,
+  meta: ExportMeta,
+  characterBook?: CharacterBookV2,
+): CharacterCardV3 {
+  // Bez lorebooka: V2 nie dostaje go tutaj, V3 ma własny (z `use_regex`).
+  const { data } = buildCardV2(card, meta);
+  const created = unixSeconds(meta.createdAt);
+  const modified = unixSeconds(meta.updatedAt);
+  return {
+    spec: "chara_card_v3",
+    spec_version: "3.0",
+    data: {
+      ...(data as Omit<typeof data, "character_book">),
+      ...(characterBook ? { character_book: toBookV3(characterBook) } : {}),
+      // Obraz karty to sam PNG (`ccdefault:`); w JSON-ie ST bierze obraz domyślny.
+      assets: [{ type: "icon", uri: "ccdefault:", name: "main", ext: "png" }],
+      group_only_greetings: [],
+      ...(created !== undefined ? { creation_date: created } : {}),
+      ...(modified !== undefined ? { modification_date: modified } : {}),
     },
   };
 }

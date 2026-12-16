@@ -26,6 +26,7 @@ import type { EntryFields } from "@/lib/lorebooks/schema";
 import { worldStateText } from "@/lib/lorebooks/world-state";
 import { namePoolText } from "@/lib/names/pool";
 import { getConnection } from "@/lib/providers/store";
+import type { ConnectionView } from "@/lib/providers/types";
 import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import {
@@ -103,12 +104,28 @@ export function ownerWhere(owner: Owner): { guestId: string } | { userId: string
 const LOCAL_PROVIDER = LOCAL_PROVIDER_REF;
 
 /**
- * Najostrzejsza kategoria, jaką właściciel może tworzyć. NSFW wyłącznie na modelu lokalnym,
- * +18 (bez dosłownych opisów) także na publicznych.
+ * Najostrzejsza kategoria, jaką właściciel może tworzyć. NSFW wyłącznie na modelu lokalnym
+ * (Lemonade albo serwer w tailnecie, M7), +18 (bez dosłownych opisów) także na publicznych.
+ * `localModel` liczy `providerIsLocalLike` (albo `connectionIsLocalLike`).
  */
-export function ownerMaxRating(owner: Owner, providerRef = LOCAL_PROVIDER): CardRating {
+export function ownerMaxRating(owner: Owner, localModel = true): CardRating {
   if (owner.kind !== "user" || !owner.adultAllowed) return "SAFE";
-  return owner.nsfwAllowed && providerRef === LOCAL_PROVIDER ? "NSFW" : "ADULT";
+  return owner.nsfwAllowed && localModel ? "NSFW" : "ADULT";
+}
+
+/** Połączenie (widok bez klucza) traktowane jak model lokalny: serwer w tailnecie. */
+export function connectionIsLocalLike(connection: Pick<ConnectionView, "type"> | null): boolean {
+  return connection?.type === "TAILNET";
+}
+
+/**
+ * Ref dostawcy -> czy to model lokalny (Lemonade) albo serwer w tailnecie właściciela.
+ * Nieistniejące / cudze połączenie = nie (kategoria jak dla publicznego).
+ */
+export async function providerIsLocalLike(owner: Owner, providerRef: string): Promise<boolean> {
+  if (providerRef === LOCAL_PROVIDER) return true;
+  if (owner.kind !== "user") return false;
+  return connectionIsLocalLike(await getConnection(owner.userId, providerRef));
 }
 
 /** Karta źródłowa (FM Builder, kompresor, modyfikator; już sprawdzona przez visibility.ts). */
@@ -159,7 +176,7 @@ export async function createSession(
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
   const providerRef = extra.providerRef ?? LOCAL_PROVIDER;
   const rendered = renderRecipe(recipe, input, {
-    maxRating: ownerMaxRating(owner, providerRef),
+    maxRating: ownerMaxRating(owner, await providerIsLocalLike(owner, providerRef)),
   });
   const messages: StoredMessage[] = [
     { role: "user", content: rendered.firstUserMessage, createdAt: new Date().toISOString() },
@@ -257,7 +274,8 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
   });
   if (!row) return null;
   const params = paramsSchema.parse(JSON.parse(row.params));
-  const { provider, contextLimit } = await sessionProvider(owner, row.providerRef);
+  const { provider, contextLimit, localLike } = await sessionProvider(owner, row.providerRef);
+  const maxRating = ownerMaxRating(owner, localLike);
   return {
     id: row.id,
     recipeKey: recipeKeySchema.parse(row.recipeKey),
@@ -265,11 +283,9 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
     params,
     messages: storedMessagesSchema.parse(JSON.parse(row.messages)),
     draft: parseDraft(row.draft),
-    rating: params.nsfw
-      ? minRating(ratingForIntimacy(params.nsfw), ownerMaxRating(owner, row.providerRef))
-      : "SAFE",
+    rating: params.nsfw ? minRating(ratingForIntimacy(params.nsfw), maxRating) : "SAFE",
     requestedRating: ratingForIntimacy(params.nsfw),
-    maxRating: ownerMaxRating(owner, row.providerRef),
+    maxRating,
     ownerKind: owner.kind,
     providerRef: row.providerRef,
     provider,
@@ -281,22 +297,35 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
 async function sessionProvider(
   owner: Owner,
   providerRef: string,
-): Promise<{ provider: SessionProviderView; contextLimit: number }> {
+): Promise<{ provider: SessionProviderView; contextLimit: number; localLike: boolean }> {
   const config = env();
   if (providerRef === LOCAL_PROVIDER) {
-    return { provider: { kind: "local" }, contextLimit: config.LOCAL_LLM_CONTEXT };
+    return {
+      provider: { kind: "local" },
+      contextLimit: config.LOCAL_LLM_CONTEXT,
+      localLike: true,
+    };
   }
   const connection = owner.kind === "user" ? await getConnection(owner.userId, providerRef) : null;
   if (!connection)
-    return { provider: { kind: "missing" }, contextLimit: config.PUBLIC_LLM_CONTEXT };
+    return {
+      provider: { kind: "missing" },
+      contextLimit: config.PUBLIC_LLM_CONTEXT,
+      localLike: false,
+    };
+  const localLike = connectionIsLocalLike(connection);
   return {
+    localLike,
     provider: {
       kind: "public",
       id: connection.id,
       label: connection.label,
       model: connection.model,
     },
-    contextLimit: connection.contextLength ?? config.PUBLIC_LLM_CONTEXT,
+    // Serwer w tailnecie bez podanego okna: jak Lemonade (lokalny model autora).
+    contextLimit:
+      connection.contextLength ??
+      (localLike ? config.LOCAL_LLM_CONTEXT : config.PUBLIC_LLM_CONTEXT),
   };
 }
 
@@ -354,6 +383,14 @@ export function systemPrompt(session: LoadedSession): string {
   const recipe = getRecipe(session.recipeKey);
   const params = resolveParams(recipe, session.params, { maxRating: session.rating });
   return renderTemplate(recipe.instructions, params);
+}
+
+/**
+ * Czy pierwsza wiadomość dla modelu ma już bieżący szkic (`toModelMessages`: modyfikator i
+ * kreatory świata). Inne kreatory przy kompresji kontekstu dostają szkic dopisany (M6).
+ */
+export function modelSeesCurrentDraft(recipeKey: LoadedSession["recipeKey"]): boolean {
+  return recipeKey === "modifier" || isWorldRecipe(recipeKey);
 }
 
 export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {

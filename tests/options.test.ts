@@ -127,6 +127,20 @@ describe("findQuestions: prawdziwe odpowiedzi modelu", () => {
     }
   });
 
+  it("FM Builder na Lemonade (2026-12-09): opcje jako punkty listy „- A) …” pod „1. **Pytanie?**”", () => {
+    const qs = questionsOf(fixture("fm-bulleted-options.pl.txt"));
+    expect(qs.map((q) => q.number)).toEqual([1, 2, 3, 4]);
+    for (const q of qs) {
+      expect(q.options.map((o) => o.letter)).toEqual(["A", "B", "C", "D"]);
+      expect(q.options.map((o) => o.ownIdea)).toEqual([false, false, false, true]);
+    }
+    // Inne warianty punktu i litery; zwykła lista nadal bez opcji.
+    expect(
+      questionsOf("**1. Wiek?**\n* A. 24\n• B. 30\n- **C)** 40")[0]!.options.map((o) => o.letter),
+    ).toEqual(["A", "B", "C"]);
+    expect(questionsOf("**1. Wiek?**\n- 24 lata\n- 30 lat")).toEqual([]);
+  });
+
   it("powtórzone numery z tekstu: numeracja kolejna", () => {
     const qs = questionsOf("**1. A?**\nA) x\nB) y\n\n**1. B?**\nA) x\nB) y");
     expect(qs.map((q) => q.number)).toEqual([1, 2]);

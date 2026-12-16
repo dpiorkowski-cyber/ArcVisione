@@ -124,7 +124,7 @@ Autor zgodził się na zmiany recipe (nowe i istniejące w zakresie tej fazy) i 
   wbudowują lorebook tylko, gdy oglądający go widzi.
 - **D2d eksport**: karta -> `data.character_book` (pola standardowe V2); wpisy wyłączone jako
   `enabled: false`. Lorebook osobno -> format World Info ST (fixture:
-  `tests/fixtures/Frost Marshal The General  of Ice and Affection's Lorebook.json`).
+  `tests/fixtures/lorebooks/frost-marshal-world-info.json`).
 - **D2e import**: `character_book` z karty ST -> `Lorebook` podpięty do karty; plik World Info ST ->
   samodzielny `Lorebook`.
 - **D2f kolejność**: najpierw wszystkie decyzje, potem cały projekt w bieżącej fazie.
@@ -142,7 +142,7 @@ Autor zgodził się na zmiany recipe (nowe i istniejące w zakresie tej fazy) i 
 - `originalData` = `character_book` V2, z którego ST zrobił plik (z `name` wpisów). W `entries` ST
   `comment` jest pusty - **ST przy imporcie z karty gubi `name`** -> eksport V2 ustawia tytuł wpisu
   także w `comment`.
-- Słabe klucze w przykładzie („General”, „Power”, „Order”) odpalają się ciągle - kreator i
+- Słabe klucze w przykładzie („Command”, „Power”, „Order”) odpalają się ciągle - kreator i
   generatory mają dawać klucze konkretne (nazwy własne, rzadkie słowa).
 
 ## Mapowanie ST <-> `character_book` (kod SillyTavern, gałąź release, 2026-12-07)
@@ -185,7 +185,7 @@ Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko
 - **K5 Format ST**: `src/lib/lorebooks/st-format.ts` (World Info <-> model, `character_book` <->
   model, `stExtra` snake_case / camelCase, tytuł w `name` + `comment`, zawsze `enabled`); osadzenie w
   `export.ts`; `api/lorebooks/[id]/export`, `api/lorebooks/import`, import karty ST z lorebookiem;
-  fixture'y Frost Marshal i Tide Crown (nazwy plików ASCII); testy round-trip.
+  fixture'y w formacie eksportu ST (nowy i stary, treść własna); testy round-trip.
 - **K6 Przegląd i test kluczy**: `src/lib/lorebooks/lint.ts`, `src/lib/lorebooks/match.ts`
   (reguły ST: bez rozróżniania wielkości liter, całe słowa, klucze `/regex/`, logika kluczy
   drugorzędnych); testy, w tym polska odmiana.

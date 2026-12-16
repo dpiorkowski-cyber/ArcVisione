@@ -2,6 +2,7 @@ import { EncryptionKeyMissingError } from "@/lib/crypto";
 import { apiError } from "@/lib/http/responses";
 import { ProviderCheckError, listModels, type ProviderModel } from "./check";
 import { ConnectionKeyError, ConnectionLimitError } from "./store";
+import { TailnetUrlError } from "./tailnet-url";
 import type { ProviderType } from "./types";
 
 // Wspólne dla tras /api/me/providers: mapowanie błędów na odpowiedzi (bez treści błędu,
@@ -13,6 +14,7 @@ export function providerErrorResponse(err: unknown): Response {
     if (err.code === "timeout") return apiError("timeout", 504);
     return apiError("provider_unavailable", 502);
   }
+  if (err instanceof TailnetUrlError) return apiError(err.code, 400);
   if (err instanceof ConnectionLimitError) return apiError("connection_limit", 409);
   if (err instanceof ConnectionKeyError) return apiError("key_unreadable", 409);
   if (err instanceof EncryptionKeyMissingError) {
@@ -31,8 +33,9 @@ export async function verifyKeyAndModel(
   type: ProviderType,
   key: string,
   model: string,
+  baseUrl?: string | null,
 ): Promise<{ ok: true; contextLength: number | null } | { ok: false; response: Response }> {
-  const models: ProviderModel[] = await listModels(type, key);
+  const models: ProviderModel[] = await listModels(type, key, fetch, undefined, baseUrl);
   const found = models.find((m) => m.id === model);
   if (models.length > 0 && !found) {
     return { ok: false, response: apiError("model_not_available", 400) };

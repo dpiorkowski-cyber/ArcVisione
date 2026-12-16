@@ -36,7 +36,12 @@ async function SessionContent({
   // Własne połączenia (bez klucza): przełączenie modelu po błędzie (Faza 5).
   const providerOptions =
     owner.kind === "user"
-      ? (await listConnections(owner.userId)).map(({ id, label, model }) => ({ id, label, model }))
+      ? (await listConnections(owner.userId)).map(({ id, label, model, type }) => ({
+          id,
+          label,
+          model,
+          localLike: type === "TAILNET",
+        }))
       : [];
 
   return (

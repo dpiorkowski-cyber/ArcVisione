@@ -26,7 +26,12 @@ describe("rozmyty wariant obrazu NSFW", () => {
     expect(isBlurred({ rating: "NSFW" })).toBe(true);
     expect(isBlurred({ rating: "ADULT" })).toBe(false);
     expect(isBlurred({ rating: "SAFE" })).toBe(false);
-    expect(cardImageUrl("a".repeat(32), { blur: true })).toMatch(/variant=blur$/);
-    expect(cardImageUrl(null, { blur: true })).toBe("/default-avatar.png");
+    expect(cardImageUrl({ imageKey: "a".repeat(32), name: "X" }, { blur: true })).toMatch(
+      /variant=blur$/,
+    );
+    // Karta bez obrazu: monogram (same inicjały), nierozmyty.
+    expect(cardImageUrl({ imageKey: null, name: "Łucja Żak" }, { blur: true })).toBe(
+      `/api/monogram?name=${encodeURIComponent("Łucja Żak")}`,
+    );
   });
 });

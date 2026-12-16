@@ -348,10 +348,7 @@ describe("modyfikator: bloki bez etykiet (karta „Oren Vale”)", () => {
   );
   const orenFirstMessage = /```text\n(Oren Vale drops[\s\S]*?)\n```/
     .exec(unlabeled)![1]!
-    .replace(
-      "I am Oren Vale.",
-      "I am Oren Vale — they call me GREYCLOAK. The Ridge Runner.",
-    );
+    .replace("I am Oren Vale.", "I am Oren Vale — they call me GREYCLOAK. The Ridge Runner.");
 
   async function draftWith(options: { matchDraft?: boolean }) {
     const { emptyDraft } = await import("@/lib/cards/schema");
@@ -444,7 +441,7 @@ describe("modyfikator: poprawki FIND/REPLACE (recipe 1.1)", () => {
     expect(draft.firstMessage).toBe(
       'He lands about two paces away. "I am Oren Vale. And you," he points at {{user}}.',
     );
-    // Fragmentu o tukanie nie ma w karcie: ostrzeżenie, reszta poprawek wprowadzona.
+    // Fragmentu o sójce nie ma w karcie: ostrzeżenie, reszta poprawek wprowadzona.
     expect(draft.warnings).toContain("edit_not_found");
   });
 

@@ -9,6 +9,7 @@ export const rateLimitActionSchema = z.enum([
   "message_undo",
   "comment",
   "card_save",
+  "card_fork",
 ]);
 export type RateLimitAction = z.infer<typeof rateLimitActionSchema>;
 

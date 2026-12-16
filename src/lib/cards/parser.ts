@@ -576,7 +576,14 @@ export function extractPhaseStatus(text: string): PhaseStatus | undefined {
       const state = PHASE_STATES.find(([re]) => re.test(last))?.[1];
       return state && words.length > 1
         ? // „World - OK”: myślnik przed stanem nie należy do etykiety.
-          { label: words.slice(0, -1).join(" ").replace(/\s+[-–—]$/, "").slice(0, 100), state }
+          {
+            label: words
+              .slice(0, -1)
+              .join(" ")
+              .replace(/\s+[-–—]$/, "")
+              .slice(0, 100),
+            state,
+          }
         : { label: segment.slice(0, 100), state: "other" as const };
     });
   return { raw: raw.slice(0, 1000), items };

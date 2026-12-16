@@ -179,7 +179,12 @@ async function StartFormForViewer({
 
   // Własne połączenia API (Faza 5): tylko zalogowany, bez klucza.
   const providerOptions = user
-    ? (await listConnections(user.id)).map(({ id, label, model }) => ({ id, label, model }))
+    ? (await listConnections(user.id)).map(({ id, label, model, type }) => ({
+        id,
+        label,
+        model,
+        localLike: type === "TAILNET",
+      }))
     : [];
 
   // Kreator świata: własne lorebooki (lub edytowalne) jako lorebook startowy.

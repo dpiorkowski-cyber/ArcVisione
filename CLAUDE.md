@@ -197,6 +197,12 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - Skrypty jednorazowe z heredoc: template literal z `\n` / `\p` i zagnieżdżonymi backtickami psuje się -
   kod z regexami i `\n` wstawiaj przez Edit / Write.
 
+- Z Fazy 5.2: połączenie `TAILNET` (serwer LLM w tailnecie) tylko dla admina (`usableWhere` w
+  `providers/store.ts`), adres tylko przez `assertTailnetUrl` (`tailnet-url.ts`: `*.ts.net` /
+  100.64.0.0/10 po DNS, także przed każdym żądaniem w gatewayu). NSFW: `ownerMaxRating(owner,
+  localModel)` z `providerIsLocalLike` / `connectionIsLocalLike` - tailnet = jak lokalny. Edycja
+  karty zapisuje wersję (`cards/versions.ts`) w tej samej transakcji co `updateCard`.
+
 ## Komendy
 - `pnpm dev` - tryb deweloperski
 - `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)
@@ -210,6 +216,10 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   (ręczne zmiany kodu = przerwanie), kopia `data\` + `.env` do `data\backups\<czas>\`, błąd builda /
   migracji = powrót do poprzedniej wersji. Zapamiętany katalog produkcji: `data\update-prod.json`.
   Test: `-Target <katalog>` (bez zapamiętywania), odpowiedzi na stdin.
+- `SKRYPTY\publish-public.bat` (`-DryRun` = podgląd, `-Target <url>` za pierwszym razem) - publikacja
+  `main` do publicznego repo przez `git filter-repo` (bez plików prywatnych i starych fixture'ów,
+  e-mail -> noreply). Push bez --force; listy w skrypcie zmieniać tylko świadomie (inne hashe).
+  Fixture'y i przykłady: tylko własne treści, bez cudzych postaci / lorebooków (repo publiczne).
 - `pnpm exec prisma migrate dev` - migracje (`pnpm db:migrate`)
 - `pnpm test` - testy; `pnpm typecheck`, `pnpm lint`, `pnpm format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
@@ -223,6 +233,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
 - [x] Faza 5.1 - Open World RPG: lorebooki, karty świata, kreatory, generatory (`docs/OPEN-WORLD.md`; do testów ręcznych autora)
+- [x] Faza 5.2 - Wersje kart, forki, warianty FM, eksport V3, serwery LLM w tailnecie, kompresja kontekstu, monogram (do testów ręcznych autora)
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)

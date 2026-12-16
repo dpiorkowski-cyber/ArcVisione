@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cardDownloadResponse } from "@/lib/cards/download";
+import { cardDownloadResponse, EXPORT_FORMATS } from "@/lib/cards/download";
 import { GUEST_CREATOR } from "@/lib/cards/export";
 import { cardFieldsSchema } from "@/lib/cards/schema";
 import { apiError } from "@/lib/http/responses";
@@ -14,7 +14,7 @@ import { getCurrentUser } from "@/lib/viewer";
 // i narrator przychodzą w polach karty).
 
 const bodySchema = z.object({
-  format: z.enum(["png", "json"]),
+  format: z.enum(EXPORT_FORMATS),
   card: cardFieldsSchema,
 });
 
@@ -56,6 +56,8 @@ export async function POST(
       sessionId: session.id,
       recipe: session.recipeKey,
       recipeVersion: session.recipeVersion,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     },
     book,
   );

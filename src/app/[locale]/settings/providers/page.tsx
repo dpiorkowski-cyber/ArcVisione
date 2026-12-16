@@ -39,5 +39,7 @@ async function Providers() {
       </p>
     );
   }
-  return <ProviderManager initial={await listConnections(user.id)} />;
+  return (
+    <ProviderManager initial={await listConnections(user.id)} isAdmin={user.role === "ADMIN"} />
+  );
 }

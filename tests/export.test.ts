@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { buildCardV2, exportFileName } from "@/lib/cards/export";
+import { buildCardV2, buildCardV3, exportFileName } from "@/lib/cards/export";
+import { parseImportedCardWithLorebook } from "@/lib/cards/import";
+import { toCharacterBook } from "@/lib/lorebooks/st-format";
 import { embedCharaJson, extractCharaJson, readChunks } from "@/lib/cards/png";
 import { ImageError, processCardImage } from "@/lib/images/process";
 
@@ -117,6 +119,98 @@ describe("przetwarzanie obrazu", () => {
     await expect(processCardImage(Buffer.from("not an image"))).rejects.toEqual(
       new ImageError("invalid"),
     );
+  });
+});
+
+describe("Character Card V3 (M2)", () => {
+  const book = toCharacterBook({ name: "Lore", description: "" }, [
+    {
+      name: "Miasto",
+      category: "location",
+      keys: ["miasto", "/stoli[cy]a/i"],
+      secondaryKeys: [],
+      selective: false,
+      selectiveLogic: 0,
+      content: "Stolica.",
+      constant: false,
+      enabled: true,
+      position: 1,
+      insertionOrder: 100,
+      sticky: null,
+      matchWholeWords: null,
+    },
+    {
+      name: "Zasada",
+      category: "rule",
+      keys: ["magia"],
+      secondaryKeys: [],
+      selective: false,
+      selectiveLogic: 0,
+      content: "Magia kosztuje.",
+      constant: false,
+      enabled: true,
+      position: 1,
+      insertionOrder: 100,
+      sticky: null,
+      matchWholeWords: null,
+    },
+  ]);
+  const dated = {
+    ...meta,
+    createdAt: new Date("2026-12-01T10:00:00Z"),
+    updatedAt: new Date("2026-12-09T10:00:00Z"),
+  };
+  const v3 = buildCardV3({ ...card, alternateGreetings: ["Drugi start"] }, dated, book);
+
+  it("ma spec V3, te same dane co V2 i pola V3", () => {
+    const v2 = buildCardV2({ ...card, alternateGreetings: ["Drugi start"] }, dated);
+    expect(v3.spec).toBe("chara_card_v3");
+    expect(v3.spec_version).toBe("3.0");
+    expect(v3.data.name).toBe(v2.data.name);
+    expect(v3.data.description).toBe(v2.data.description);
+    expect(v3.data.first_mes).toBe(v2.data.first_mes);
+    expect(v3.data.alternate_greetings).toEqual(["Drugi start"]);
+    expect(v3.data.description).toContain("{{char}}");
+    expect(v3.data.group_only_greetings).toEqual([]);
+    expect(v3.data.assets).toEqual([{ type: "icon", uri: "ccdefault:", name: "main", ext: "png" }]);
+    expect(v3.data.creation_date).toBe(Date.parse("2026-12-01T10:00:00Z") / 1000);
+    expect(v3.data.modification_date).toBe(Date.parse("2026-12-09T10:00:00Z") / 1000);
+    // V3 nie ma pól V1 na górnym poziomie.
+    expect(v3).not.toHaveProperty("name");
+  });
+
+  it("lorebook w character_book z use_regex tylko dla wpisów z kluczem /regex/", () => {
+    expect(v3.data.character_book?.entries.map((e) => e.use_regex)).toEqual([true, false]);
+    expect(v3.data.character_book?.entries[0].keys).toEqual(["miasto", "/stoli[cy]a/i"]);
+    expect(buildCardV3(card, meta).data).not.toHaveProperty("character_book");
+    expect(buildCardV3(card, meta).data).not.toHaveProperty("creation_date");
+  });
+
+  it("PNG: chunk chara (V2) i ccv3 (V3), import czyta kartę z lorebookiem", () => {
+    const v2 = buildCardV2(card, dated, book);
+    const out = embedCharaJson(defaultAvatar(), JSON.stringify(v2), JSON.stringify(v3));
+    const keywords = readChunks(out)
+      .filter((c) => c.type === "tEXt")
+      .map((c) => c.data.toString("latin1", 0, c.data.indexOf(0)));
+    expect(keywords).toEqual(["chara", "ccv3"]);
+    const ccv3 = readChunks(out).find((c) => c.data.toString("latin1", 0, 5) === "ccv3\0")!;
+    const decoded = JSON.parse(
+      Buffer.from(ccv3.data.toString("latin1", 5), "base64").toString("utf8"),
+    );
+    expect(decoded).toEqual(v3);
+    const imported = parseImportedCardWithLorebook(out);
+    expect(imported.card.name).toBe("Kael Venn");
+    expect(imported.lorebook?.entries).toHaveLength(2);
+    // Ponowny eksport zastępuje oba chunki.
+    const again = embedCharaJson(out, "{}", "{}");
+    expect(readChunks(again).filter((c) => c.type === "tEXt")).toHaveLength(2);
+  });
+
+  it("import samego JSON-a V3", () => {
+    const imported = parseImportedCardWithLorebook(Buffer.from(JSON.stringify(v3)));
+    expect(imported.card.name).toBe("Kael Venn");
+    expect(imported.card.alternateGreetings).toEqual(["Drugi start"]);
+    expect(imported.lorebook?.entries.map((e) => e.fields.name)).toEqual(["Miasto", "Zasada"]);
   });
 });
 

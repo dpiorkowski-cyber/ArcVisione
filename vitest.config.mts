@@ -17,6 +17,9 @@ export default defineConfig({
     // Jedna baza SQLite = jeden zapisujący naraz; równoległe pliki testowe powodowały
     // sporadyczne "Operation has timed out". Testy i tak trwają kilka sekund.
     fileParallelism: false,
+    // next-intl (ESM) importuje "next/server" bez rozszerzenia - Node tego nie rozwiąże,
+    // więc pakiet przechodzi przez Vite (test proxy w locale-routing.test.ts).
+    server: { deps: { inline: ["next-intl"] } },
     env: {
       DATABASE_URL: `file:${path.join(testDir, "test.db").replaceAll("\\", "/")}`,
       STORAGE_DIR: path.join(testDir, "images"),

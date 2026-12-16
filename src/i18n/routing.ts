@@ -16,4 +16,8 @@ export const routing = defineRouting({
   locales,
   defaultLocale: isLocale(envLocale) ? envLocale : "pl",
   localePrefix: "always",
+  // Wybór języka (przełącznik w menu) pamiętany rok, także dla gościa. Bez ciasteczka
+  // język z nagłówka Accept-Language przeglądarki, potem DEFAULT_LOCALE.
+  localeDetection: true,
+  localeCookie: { maxAge: 60 * 60 * 24 * 365 },
 });

@@ -12,6 +12,8 @@ import type { ConnectionView, ProviderType } from "@/lib/providers/types";
 // Klucz jest tylko w polu formularza i w treści żądania POST/PATCH; serwer go nie odsyła.
 
 const TYPES: ProviderType[] = ["OPENROUTER", "OPENAI", "ANTHROPIC"];
+// Serwer w tailnecie (M7): tylko admin (serwer i tak sprawdza rolę i adres).
+const ADMIN_TYPES: ProviderType[] = [...TYPES, "TAILNET"];
 const SELECT =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
@@ -32,6 +34,9 @@ const KNOWN_ERRORS = [
   "encryption_unavailable",
   "key_unreadable",
   "invalid_input",
+  "admin_only",
+  "tailnet_url_invalid",
+  "tailnet_address",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
@@ -83,7 +88,13 @@ function ModelPicker({
   );
 }
 
-export function ProviderManager({ initial }: { initial: ConnectionView[] }) {
+export function ProviderManager({
+  initial,
+  isAdmin = false,
+}: {
+  initial: ConnectionView[];
+  isAdmin?: boolean;
+}) {
   const t = useTranslations("Providers");
   const [connections, setConnections] = useState(initial);
   const [editing, setEditing] = useState<string | null>(null);
@@ -108,8 +119,14 @@ export function ProviderManager({ initial }: { initial: ConnectionView[] }) {
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{c.label}</span>
                     <span className="text-xs break-all text-muted-foreground">
-                      {t(`types.${c.type}`)} · {c.model} · <code>{c.keyHint}</code>
+                      {t(`types.${c.type}`)} · {c.model} ·{" "}
+                      {c.keyHint ? <code>{c.keyHint}</code> : t("noKey")}
                     </span>
+                    {c.baseUrl && (
+                      <span className="text-xs break-all text-muted-foreground">
+                        <code>{c.baseUrl}</code>
+                      </span>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Button
@@ -144,7 +161,7 @@ export function ProviderManager({ initial }: { initial: ConnectionView[] }) {
           </ul>
         )}
       </section>
-      <AddConnection onSaved={reload} />
+      <AddConnection onSaved={reload} types={isAdmin ? ADMIN_TYPES : TYPES} />
       <p className="text-xs text-muted-foreground">{t("privacyNote")}</p>
     </div>
   );
@@ -183,12 +200,25 @@ function DeleteButton({
   );
 }
 
-function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
+function AddConnection({
+  onSaved,
+  types,
+}: {
+  onSaved: () => Promise<void>;
+  types: ProviderType[];
+}) {
   const t = useTranslations("Providers");
   const ids = useId();
   const [type, setType] = useState<ProviderType>("OPENROUTER");
   const [label, setLabel] = useState("");
   const [key, setKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const tailnet = type === "TAILNET";
+  // TAILNET: adres wymagany, klucz opcjonalny (pusty albo min. 8 znaków).
+  const canTest = tailnet
+    ? baseUrl.trim().length > 0 && (key.trim().length === 0 || key.trim().length >= 8)
+    : key.trim().length >= 8;
+  const target = tailnet ? { type, key: key.trim(), baseUrl } : { type, key };
   const [models, setModels] = useState<Model[] | null>(null);
   const [model, setModel] = useState("");
   const [error, setError] = useState<ErrorCode>(null);
@@ -209,7 +239,7 @@ function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
       const res = await fetch("/api/me/providers/models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, key }),
+        body: JSON.stringify(target),
       });
       if (!res.ok) {
         setError(await readError(res));
@@ -235,13 +265,14 @@ function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
       const res = await fetch("/api/me/providers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, label, key, model }),
+        body: JSON.stringify({ ...target, label, model }),
       });
       if (!res.ok) {
         setError(await readError(res));
         return;
       }
       setKey("");
+      setBaseUrl("");
       setLabel("");
       resetModels();
       setSaved(true);
@@ -267,13 +298,30 @@ function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
           }}
           className={SELECT}
         >
-          {TYPES.map((p) => (
+          {types.map((p) => (
             <option key={p} value={p}>
               {t(`types.${p}`)}
             </option>
           ))}
         </select>
       </div>
+      {tailnet && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-url`}>{t("baseUrl")}</Label>
+          <Input
+            id={`${ids}-url`}
+            value={baseUrl}
+            onChange={(e) => {
+              setBaseUrl(e.target.value);
+              resetModels();
+            }}
+            maxLength={300}
+            spellCheck={false}
+            placeholder="http://gpu-box.tail1234.ts.net:8000/api/v1"
+          />
+          <p className="text-xs text-muted-foreground">{t("baseUrlHint")}</p>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${ids}-label`}>{t("label")}</Label>
         <Input
@@ -285,7 +333,7 @@ function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${ids}-key`}>{t("key")}</Label>
+        <Label htmlFor={`${ids}-key`}>{tailnet ? t("keyOptional") : t("key")}</Label>
         <Input
           id={`${ids}-key`}
           type="password"
@@ -302,7 +350,7 @@ function AddConnection({ onSaved }: { onSaved: () => Promise<void> }) {
           <Button
             type="button"
             variant="outline"
-            disabled={key.trim().length < 8 || pending !== null}
+            disabled={!canTest || pending !== null}
             onClick={testKey}
           >
             {pending === "test" ? t("testing") : t("test")}
@@ -342,6 +390,9 @@ function EditConnection({
   const [label, setLabel] = useState(connection.label);
   const [model, setModel] = useState(connection.model);
   const [key, setKey] = useState("");
+  const tailnet = connection.type === "TAILNET";
+  const [baseUrl, setBaseUrl] = useState(connection.baseUrl ?? "");
+  const urlChanged = tailnet && baseUrl.trim() !== (connection.baseUrl ?? "");
   const [models, setModels] = useState<Model[] | null>(null);
   const [error, setError] = useState<ErrorCode>(null);
   const [pending, setPending] = useState(false);
@@ -350,10 +401,14 @@ function EditConnection({
     setPending(true);
     setError(null);
     try {
+      // Nowy klucz / adres: test z formularza; inaczej zapisane połączenie (klucz na serwerze).
+      const body = key.trim()
+        ? { type: connection.type, key: key.trim(), ...(tailnet ? { baseUrl } : {}) }
+        : { id: connection.id, ...(urlChanged ? { baseUrl } : {}) };
       const res = await fetch("/api/me/providers/models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(key.trim() ? { type: connection.type, key } : { id: connection.id }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         setError(await readError(res));
@@ -376,6 +431,7 @@ function EditConnection({
       if (label.trim() !== connection.label) body.label = label;
       if (model.trim() !== connection.model) body.model = model;
       if (key.trim()) body.key = key;
+      if (urlChanged) body.baseUrl = baseUrl;
       if (Object.keys(body).length === 0) {
         await onSaved();
         return;
@@ -408,6 +464,21 @@ function EditConnection({
           maxLength={60}
         />
       </div>
+      {tailnet && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-url`}>{t("baseUrl")}</Label>
+          <Input
+            id={`${ids}-url`}
+            value={baseUrl}
+            onChange={(e) => {
+              setBaseUrl(e.target.value);
+              setModels(null);
+            }}
+            maxLength={300}
+            spellCheck={false}
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${ids}-key`}>{t("newKey")}</Label>
         <Input

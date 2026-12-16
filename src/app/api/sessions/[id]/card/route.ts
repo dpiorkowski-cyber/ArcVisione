@@ -6,11 +6,12 @@ import {
   sourceCardFacts,
   cardVisibilitySchema,
   getEditableCard,
+  getVisibleCard,
   imageInUse,
   saveSessionCard,
   saveSessionToCard,
 } from "@/lib/cards/store";
-import { storedFieldsSchema } from "@/lib/cards/schema";
+import { CARD_LIMITS, storedFieldsSchema } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError } from "@/lib/http/responses";
 import { imageStorage } from "@/lib/images/storage";
@@ -48,6 +49,12 @@ const bodySchema = z.object({
   rating: cardRatingSchema.optional(),
   /** Styl grafiki wybrany przy zapisie; brak = styl karty źródłowej albo nie określono. */
   artStyle: artStyleSchema.nullable().optional(),
+  /**
+   * FM Builder na karcie źródłowej (M5): `replace` = nowy First Message zastępuje stary,
+   * `variant` = stary zostaje, nowy dopisany do `alternate_greetings` (własna karta: ta karta,
+   * cudza: fork z First Message źródła). Inne tryby ignorują.
+   */
+  firstMessageAs: z.enum(["replace", "variant"]).default("replace"),
 });
 
 export async function POST(
@@ -65,7 +72,8 @@ export async function POST(
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
-  const { card, visibility, confirmDowngrade, artStyle } = parsed.data;
+  const { visibility, confirmDowngrade, artStyle } = parsed.data;
+  let card = parsed.data.card;
   if (!card.name.trim() || !card.description.trim()) return apiError("invalid_input", 400);
   const chosenRating = parsed.data.rating ?? session.rating;
   if (owner.kind === "user" && !ratingAllowed(chosenRating, session.maxRating)) {
@@ -87,6 +95,26 @@ export async function POST(
   }
 
   const sourceId = session.draft.sourceCardId;
+  // FM Builder „Dodaj jako wariant”: First Message i warianty karty źródłowej (widocznej -
+  // visibility.ts) + nowy First Message jako ostatni wariant; znacznik sceny źródła zostaje.
+  if (
+    parsed.data.firstMessageAs === "variant" &&
+    session.recipeKey === "first-message" &&
+    sourceId
+  ) {
+    const source = await getVisibleCard(await getViewer(), sourceId);
+    if (!source) return apiError("not_found", 404);
+    const greetings = [...source.alternateGreetings, card.firstMessage].filter((g) => g.trim());
+    if (greetings.length > CARD_LIMITS.alternateGreetings) {
+      return apiError("greetings_full", 409);
+    }
+    card = {
+      ...card,
+      firstMessage: source.firstMessage,
+      alternateGreetings: greetings,
+      sceneHeaderModel: undefined,
+    };
+  }
   if (sourceId && session.recipeKey !== "compressor") {
     // Tylko karta autora sesji: admin może edytować każdą kartę (narzędzia właściciela),
     // ale kreator na cudzej karcie zawsze tworzy fork, także dla admina.

@@ -50,6 +50,11 @@ interface Props {
   beforeSave?: () => Promise<void>;
   /** Kreator świata: zapis tylko dla zalogowanego (D11a); gość może pobrać kartę. */
   accountRequired?: boolean;
+  /**
+   * FM Builder na karcie źródłowej (M5): wybór „Zastąp First Message” / „Dodaj jako wariant
+   * startu” (`firstMessageAs`).
+   */
+  firstMessageChoice?: boolean;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
@@ -60,8 +65,11 @@ export function SaveCardControls(props: Props) {
   const ids = useId();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<"rate_limited" | "generic" | null>(null);
+  const [saveError, setSaveError] = useState<"rate_limited" | "greetings_full" | "generic" | null>(
+    null,
+  );
   const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+  const [firstMessageAs, setFirstMessageAs] = useState<"replace" | "variant">("replace");
   const [artStyle, setArtStyle] = useState<ArtStyle | null>(null);
   // Kategoria wybrana przy zapisie (null = kategoria sesji). Decyzja autora: każda
   // w uprawnieniach; zaniżenie względem sesji = żółte ostrzeżenie.
@@ -157,6 +165,7 @@ export function SaveCardControls(props: Props) {
           confirmDowngrade,
           artStyle,
           ...(ownerKind === "user" ? { rating } : {}),
+          ...(props.firstMessageChoice ? { firstMessageAs } : {}),
         }),
       });
       if (!res.ok) {
@@ -169,7 +178,13 @@ export function SaveCardControls(props: Props) {
           // Serwer wymaga potwierdzenia: pokaż ostrzeżenie i przycisk „Zapisz jako …”.
           setFromServer({ rating: body.rating, requestedRating: body.requestedRating });
         } else {
-          setSaveError(res.status === 429 ? "rate_limited" : "generic");
+          setSaveError(
+            res.status === 429
+              ? "rate_limited"
+              : body.error === "greetings_full"
+                ? "greetings_full"
+                : "generic",
+          );
         }
         setSaving(false);
         return;
@@ -238,6 +253,24 @@ export function SaveCardControls(props: Props) {
             >
               <option value="PUBLIC">{t("visibilityPublic")}</option>
               <option value="PRIVATE">{t("visibilityPrivate")}</option>
+            </select>
+          </div>
+        )}
+        {props.firstMessageChoice && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${ids}-fm`} className="text-xs">
+              {t("firstMessageAs")}
+            </Label>
+            <select
+              id={`${ids}-fm`}
+              value={firstMessageAs}
+              onChange={(e) =>
+                setFirstMessageAs(e.target.value === "variant" ? "variant" : "replace")
+              }
+              className={selectClass}
+            >
+              <option value="replace">{t("firstMessageAsReplace")}</option>
+              <option value="variant">{t("firstMessageAsVariant")}</option>
             </select>
           </div>
         )}

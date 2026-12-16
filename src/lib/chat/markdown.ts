@@ -59,7 +59,14 @@ const BOLD_OPTION = /^\s*\*\*([A-H][).])\s*([^*]*?)\s*\*\*\s*(.*)$/;
 const LABELED_OPTION =
   /^\s*\*\*(?:direction|option|proposal|choice|kierunek|opcja|propozycja|wariant)\s+([A-H])\b\s*(?:[—–:.)-]\s*)?([^*]*?)\s*:?\s*\*\*\s*(.*)$/i;
 
-function parseLine(line: string): MdLine {
+/**
+ * Punkt listy przed literą opcji: „- A) …”, „* B. …”, „- **C)** …” (FM Builder na Lemonade,
+ * 2026-12-09) - punkt pomijany, linia to opcja.
+ */
+const BULLET_BEFORE_OPTION = /^\s*[-*•]\s+(?=(?:\*\*)?[A-H][).](?:\s|\*\*))/;
+
+function parseLine(source: string): MdLine {
+  const line = source.replace(BULLET_BEFORE_OPTION, "");
   const labeled = LABELED_OPTION.exec(line);
   if (labeled) {
     const [, letter, title, rest] = labeled as unknown as [string, string, string, string];

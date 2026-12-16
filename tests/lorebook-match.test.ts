@@ -109,7 +109,7 @@ describe("matchEntries", () => {
     ).toBe(true);
   });
 
-  it("prawdziwy lorebook (Tide Crown)", () => {
+  it("lorebook z eksportu ST (stary format)", () => {
     const book = parseLorebookFile(
       JSON.parse(
         readFileSync(
@@ -123,15 +123,15 @@ describe("matchEntries", () => {
       book.entries.map((e) => e.fields),
     );
     const names = result.filter((r) => r.activated).map((r) => book.entries[r.index]!.fields.name);
-    // NOT ALL: „Lord of the Hollow Lantern” nie pada, więc wpis się włącza ...
+    // NOT ALL: „Keeper of the Hollow Lantern” nie pada, więc wpis się włącza ...
     expect(names).toContain("Hollow Lantern [PList]");
     // ... a gdy pada, wpis zostaje wyłączony (to temat innego wpisu)
-    const lord = matchEntries(
-      "The Lord of the Hollow Lantern awaits.",
+    const keeper = matchEntries(
+      "The Keeper of the Hollow Lantern awaits.",
       book.entries.map((e) => e.fields),
     );
-    const flame = book.entries.findIndex((e) => e.fields.name === "Hollow Lantern [PList]");
-    expect(lord[flame]!.reason).toBe("secondary_logic");
+    const lantern = book.entries.findIndex((e) => e.fields.name === "Hollow Lantern [PList]");
+    expect(keeper[lantern]!.reason).toBe("secondary_logic");
   });
 });
 
@@ -228,7 +228,7 @@ describe("lintLorebook", () => {
     expect(two.filter((i) => i.code === "duplicate_style").map((i) => i.entry)).toEqual([0, 1]);
   });
 
-  it("importowany lorebook (Tide Crown): uwagi bez wyjątków", () => {
+  it("importowany lorebook (stary eksport ST): uwagi bez wyjątków", () => {
     const book = parseLorebookFile(
       JSON.parse(
         readFileSync(

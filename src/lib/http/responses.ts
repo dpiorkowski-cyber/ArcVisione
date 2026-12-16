@@ -25,6 +25,12 @@ export type ApiErrorCode =
   | "nothing_to_undo"
   /** Lorebook: źródło kopii prywatne / usunięte („Pobierz zmiany ze źródła”). */
   | "source_unavailable"
+  /** FM Builder „Dodaj jako wariant”: karta ma już maks. liczbę wariantów startu (M5). */
+  | "greetings_full"
+  /** Serwer w tailnecie (M7): tylko admin, adres tylko `*.ts.net` / IP Tailscale. */
+  | "admin_only"
+  | "tailnet_url_invalid"
+  | "tailnet_address"
   | "internal";
 
 export function apiError(code: ApiErrorCode, status: number): Response {

@@ -1,8 +1,15 @@
 import { isBlurredRating, type CardRating } from "@/lib/cards/rating";
+import { monogramUrl } from "@/lib/images/monogram-url";
 
-/** Adres obrazu karty: endpoint z kontrolą dostępu albo obraz domyślny. */
-export function cardImageUrl(imageKey: string | null, { blur = false } = {}): string {
-  if (!imageKey) return "/default-avatar.png";
+/**
+ * Adres obrazu karty: endpoint z kontrolą dostępu albo monogram z imienia (Faza 5.2). Monogram
+ * nie jest rozmywany - to tylko inicjały.
+ */
+export function cardImageUrl(
+  { imageKey, name }: { imageKey: string | null; name: string },
+  { blur = false } = {},
+): string {
+  if (!imageKey) return monogramUrl(name);
   return blur ? `/api/images/${imageKey}?variant=blur` : `/api/images/${imageKey}`;
 }
 
