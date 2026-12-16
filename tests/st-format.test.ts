@@ -15,8 +15,8 @@ import {
   type ExportableEntry,
 } from "@/lib/lorebooks/st-format";
 
-// K5 Open World: format World Info ST i character_book na prawdziwych plikach z ST
-// (tests/fixtures/lorebooks) i round-trip bez utraty pól.
+// K5 Open World: format World Info ST i character_book na plikach w formacie eksportu ST
+// (tests/fixtures/lorebooks: struktura jak z ST, treść własna) i round-trip bez utraty pól.
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(path.join("tests", "fixtures", "lorebooks", name), "utf8"));
@@ -25,13 +25,13 @@ const exportable = (book: ReturnType<typeof parseLorebookFile>): ExportableEntry
   (book?.entries ?? []).map((e) => ({ ...e.fields, stExtra: e.stExtra }));
 
 describe("import pliku World Info ST", () => {
-  it("Frost Marshal: nazwy z originalData (ST gubi je w comment), pola ST w stExtra", () => {
+  it("nowy eksport ST: nazwy z originalData (ST gubi je w comment), pola ST w stExtra", () => {
     const book = parseLorebookFile(fixture("frost-marshal-world-info.json"));
     expect(book?.name).toBe("Ilsa Varn: The Marshal  of Frost and Iron's Lorebook");
     expect(book?.entries).toHaveLength(9);
     const first = book!.entries[0]!;
     expect(first.fields.name).toBe("Marshal Ilsa Varn: The Iron Marshal");
-    expect(first.fields.keys).toContain("Sadist");
+    expect(first.fields.keys).toContain("Stubborn");
     expect(first.fields.position).toBe(1);
     expect(first.fields.enabled).toBe(true);
     expect(first.stExtra).toMatchObject({ probability: 100, useProbability: true, depth: 4 });
@@ -43,14 +43,14 @@ describe("import pliku World Info ST", () => {
     expect(third.stExtra.addMemo).toBe(true);
   });
 
-  it("Tide Crown (stary eksport ST): pozycje, logika kluczy, duplikaty kluczy usunięte", () => {
+  it("stary eksport ST: pozycje, logika kluczy, duplikaty kluczy usunięte", () => {
     const book = parseLorebookFile(fixture("tide-crown-world-info.json"));
     expect(book?.entries.map((e) => e.fields.position)).toEqual([3, 0, 3, 0, 1, 1, 1]);
-    const flame = book!.entries.find((e) => e.fields.name === "Hollow Lantern [PList]")!;
-    expect(flame.fields.selectiveLogic).toBe(1);
-    expect(flame.fields.secondaryKeys).toEqual(["Lord of the Hollow Lantern"]);
-    const erdtree = book!.entries.find((e) => e.fields.name.includes("Inaccessable"))!;
-    expect(erdtree.fields.secondaryKeys).toEqual(["Inaccessable", "Locked", "Barbed", "Blocked"]);
+    const lantern = book!.entries.find((e) => e.fields.name === "Hollow Lantern [PList]")!;
+    expect(lantern.fields.selectiveLogic).toBe(1);
+    expect(lantern.fields.secondaryKeys).toEqual(["Keeper of the Hollow Lantern"]);
+    const glasswood = book!.entries.find((e) => e.fields.name.includes("Inaccessable"))!;
+    expect(glasswood.fields.secondaryKeys).toEqual(["Inaccessable", "Locked", "Barbed", "Blocked"]);
     // makra SillyTavern nietknięte
     expect(
       book!.entries.find((e) => e.fields.name === "About Self [Ali:Chat]")!.fields.content,
@@ -72,7 +72,7 @@ describe("round-trip", () => {
       const book = parseLorebookFile(fixture(name))!;
       const again = parseLorebookFile(toWorldInfoFile(exportable(book)))!;
       expect(again.entries.map((e) => e.fields)).toEqual(book.entries.map((e) => e.fields));
-      // Stary eksport (Tide Crown) dostaje brakujące pola z domyślnymi wartościami ST;
+      // Stary eksport (tide-crown) dostaje brakujące pola z domyślnymi wartościami ST;
       // żadne pole z oryginału nie ginie ani się nie zmienia.
       again.entries.forEach((e, i) => expect(e.stExtra).toMatchObject(book.entries[i]!.stExtra));
     }
@@ -85,7 +85,7 @@ describe("round-trip", () => {
 
   it("World Info -> character_book -> te same pola; klucze ST w extensions (snake_case)", () => {
     const book = parseLorebookFile(fixture("tide-crown-world-info.json"))!;
-    const cb = toCharacterBook({ name: "ER", description: "" }, exportable(book));
+    const cb = toCharacterBook({ name: "TC", description: "" }, exportable(book));
     const e0 = cb.entries[0]!;
     expect(e0.name).toBe(e0.comment);
     expect(e0.enabled).toBe(true);

@@ -402,14 +402,14 @@ describe("K5: import / eksport lorebooków i character_book w karcie", () => {
     return { status: res.status, body: (await res.json()) as { id?: string; entries?: number } };
   }
 
-  const marshal = () =>
+  const worldInfo = () =>
     new Blob([
       readFileSync(path.join("tests", "fixtures", "lorebooks", "frost-marshal-world-info.json")),
     ]);
 
   it("import pliku World Info: zalogowany tak (prywatny), gość 401", async () => {
-    expect((await importBook("guest", marshal(), "e.json")).status).toBe(401);
-    const res = await importBook("author", marshal(), "e.json");
+    expect((await importBook("guest", worldInfo(), "e.json")).status).toBe(401);
+    const res = await importBook("author", worldInfo(), "e.json");
     expect(res.status).toBe(201);
     expect(res.body.entries).toBe(9);
     const book = (await getBook("author", res.body.id!)).body!.lorebook;
@@ -419,7 +419,7 @@ describe("K5: import / eksport lorebooków i character_book w karcie", () => {
   });
 
   it("eksport World Info i character_book w karcie tylko dla tych, którzy widzą lorebook", async () => {
-    const { id: bookId } = await importBook("author", marshal(), "e.json").then((r) => ({
+    const { id: bookId } = await importBook("author", worldInfo(), "e.json").then((r) => ({
       id: r.body.id!,
     }));
     const exportRoute = await import("@/app/api/lorebooks/[id]/export/route");

@@ -19,7 +19,8 @@ Odstępstwa od formatu z recipe widoczne w `quick-final-card-*` (parser musi je 
 - tagi w linii `**Suggested tags:** a, b, c` (markdown),
 - komentarz modelu przed blokami w innym języku (pl) niż karta (en).
 
-Karta „Papa Bruno” (`quick-bruno-*.pl.txt`, quick 1.5.2, Orion 26B, 2026-11-12):
+Karta „Papa Bruno” (`quick-bruno-*.pl.txt`, quick 1.5.2, Orion 26B, 2026-11-12; imiona
+postaci zmienione w fixture'ach):
 
 - Description bez etykiety, `[Basic Info]` w osobnej linii (imię w następnej), podpowiedź
   „Kliknij „next”…” jako ostatnia linia WEWNĄTRZ bloku,
@@ -44,3 +45,10 @@ Scenariusz wybiera `MOCK_SCENARIO`. Pliki to surowe odpowiedzi - poza Prettierem
 | `first-message/happy`         | ręcznie: analiza A/B/C, potem blok First Message                      |
 | `minimal/happy`               | ręcznie: Small Card od razu (tagi), potem „another first message”     |
 | `compressor/happy`            | ręcznie: linia `Tokens: ~X -> ~Y`, Description w tagach, lista pominiętych |
+| `modifier/unlabeled-blocks`   | modyfikator: dwa gołe bloki ```text (Description, First Message) bez etykiet |
+| `modifier/find-replace`       | modyfikator: poprawki FIND/REPLACE (recipe 1.1), jedna nie pasuje do karty |
+
+Lorebooki (`lorebooks/`): struktura jak z eksportu SillyTavern, treść własna (bez cudzych
+lorebooków): `frost-marshal-world-info.json` - nowy eksport z `originalData`, nazwy wpisów tylko
+tam; `tide-crown-world-info.json` - stary eksport (pozycje AN, NOT ALL, zduplikowane klucze,
+wpisy Ali:Chat).
