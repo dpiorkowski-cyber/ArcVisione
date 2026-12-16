@@ -40,6 +40,7 @@ Scenariusz wybiera `MOCK_SCENARIO`. Pliki to surowe odpowiedzi - poza Prettierem
 | `quick/happy`                 | runda pytań (prawdziwa odpowiedź Orion), potem ręcznie napisana karta |
 | `quick/broken-format`         | jw., ale karta bez bloków ```text i z literalnymi `@user`             |
 | `builder/happy`               | ręcznie: pytania z linią `Status:`, potem szkic Description           |
+| `builder/lemonade-tram`       | prawdziwa Big Card (Orion 26B, builder 1.6.0, thinking off, 2026-11-22): 13 odpowiedzi, sekcja po sekcji, `[First Message Options]`, montaż, Image Prompt |
 | `first-message/happy`         | ręcznie: analiza A/B/C, potem blok First Message                      |
 | `minimal/happy`               | ręcznie: Small Card od razu (tagi), potem „another first message”     |
 | `compressor/happy`            | ręcznie: linia `Tokens: ~X -> ~Y`, Description w tagach, lista pominiętych |

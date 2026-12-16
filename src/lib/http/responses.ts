@@ -10,8 +10,19 @@ export type ApiErrorCode =
   | "rate_limited"
   /** Kategoria karty ponad uprawnienia konta (Faza 4.1). */
   | "rating_not_allowed"
+  /** Połączenia z providerami (Faza 5). */
+  | "invalid_key"
+  | "provider_unavailable"
+  | "timeout"
+  | "connection_limit"
+  | "model_not_available"
+  | "encryption_unavailable"
+  /** Zapisanego klucza nie da się odszyfrować - trzeba podać nowy. */
+  | "key_unreadable"
   | "busy"
   | "nothing_to_answer"
+  /** „Cofnij i popraw”: brak wiadomości użytkownika bez odpowiedzi. */
+  | "nothing_to_undo"
   | "internal";
 
 export function apiError(code: ApiErrorCode, status: number): Response {

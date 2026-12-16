@@ -5,11 +5,12 @@
   },
   "Header": {
     "home": "Galeria",
-    "create": "Utwórz kartę",
+    "create": "Pracownia",
     "login": "Zaloguj",
     "register": "Załóż konto",
     "logout": "Wyloguj",
     "myCards": "Moje karty",
+    "myPersonas": "Moje persony",
     "admin": "Admin"
   },
   "LocaleSwitcher": {
@@ -27,8 +28,13 @@
     "back": "Wróć na stronę główną"
   },
   "Modes": {
-    "title": "Utwórz kartę",
-    "subtitle": "Wybierz tryb kreatora.",
+    "title": "Pracownia",
+    "subtitle": "Kreatory nowych postaci i person, narzędzia do istniejących kart i import.",
+    "groups": {
+      "new": "Nowa postać",
+      "existing": "Istniejąca karta",
+      "persona": "Persona użytkownika"
+    },
     "full": {
       "title": "Pełny kreator (Big Card)",
       "description": "Wywiad sekcja po sekcji. Model proponuje pomysły, a Ty zatwierdzasz każdy fragment karty."
@@ -52,6 +58,14 @@
     "compress": {
       "title": "Odchudź kartę (Big → Small)",
       "description": "Masz dużą kartę? Model zamieni jej Description w Small Card w formacie tagów, bez wymyślania nowych faktów. First Message zostaje bez zmian, oryginał też."
+    },
+    "modify": {
+      "title": "Zmodyfikuj kartę z AI",
+      "description": "Wczytaj istniejącą kartę i powiedz, co zmienić. Model przeanalizuje kartę, zaproponuje zmiany i wprowadzi je dopiero po Twojej zgodzie."
+    },
+    "persona": {
+      "title": "Persona Creator",
+      "description": "Twoja postać do roleplayu (persona w SillyTavern): imię i opis. Opcjonalnie dopasowana do wybranej karty postaci. Zapis w „Moich personach”."
     }
   },
   "StartForm": {
@@ -97,9 +111,18 @@
       "myCards": "Z moich kart",
       "none": "- wklej Description poniżej -",
       "selected": "Wybrana karta: {name}.",
+      "foreignSelected": "Wybrana karta innego użytkownika: {name}. Zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian.",
       "clear": "Zmień",
       "import": "Import pliku PNG / JSON (SillyTavern)",
-      "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork)."
+      "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
+      "imageImported": "Obraz z wczytanego pliku PNG zostanie dodany do karty.",
+      "hintModify": "Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa.",
+      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia."
+    },
+    "personaConcept": {
+      "label": "Pomysł na personę (opcjonalnie)",
+      "placeholder": "np. zmęczona ratowniczka z nocnej zmiany, która przypadkiem spotyka postać. Puste pole = model zapyta.",
+      "hint": "Persona to Ty (użytkownik) w roleplayu. Zapisuje się w „Moich personach”, nie w karcie."
     },
     "compressCard": {
       "label": "Description karty do odchudzenia",
@@ -115,6 +138,44 @@
     "compressFirstMessage": {
       "label": "First Message (opcjonalnie)",
       "hint": "Nie jest skracany ani wysyłany do modelu - trafi bez zmian do nowej karty Small."
+    },
+    "modifyCard": {
+      "label": "Description karty do zmiany",
+      "placeholder": "Wklej Description karty.",
+      "hint": "Model najpierw zapyta, co chcesz zmienić, i pokaże propozycje. Karta zmieni się dopiero po Twojej zgodzie."
+    },
+    "modifyFirstMessage": {
+      "label": "First Message (opcjonalnie)",
+      "hint": "Trafia do modelu razem z Description; zmieniany tylko, gdy wymaga tego zmiana."
+    },
+    "modifyRequest": {
+      "label": "Co chcesz zmienić? (opcjonalnie)",
+      "placeholder": "Np. niech będzie odważniejsza, zmień jej sekret, dodaj prompt obrazu…",
+      "hint": "Z tym opisem model od razu proponuje zmiany. Bez niego najpierw zapyta, co zmienić."
+    },
+    "sceneHeader": {
+      "label": "Znacznik sceny",
+      "style": "Styl znacznika",
+      "styles": {
+        "modern": "Modern (AD)",
+        "fantasy": "Fantasy (własna era)",
+        "off": "Brak"
+      },
+      "variant": "Wartości",
+      "variants": {
+        "model": "Dopasowane przez model",
+        "fixed": "Stałe (08:00, 1 May, Sunny 15°C)"
+      },
+      "hint": "Pierwsza linia First Message, np. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. Miejsce (i nazwę ery w Fantasy) zawsze uzupełnia model. Wariant można zmienić później w edytorze.",
+      "hintOff": "First Message bez znacznika sceny. Znacznik można dodać później w edytorze."
+    },
+    "provider": {
+      "label": "Model",
+      "local": "Lokalny (Lemonade)",
+      "publicHint": "Twoje własne połączenie API: rozmowa trafia do zewnętrznego providera, koszty rozlicza Twój provider.",
+      "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18.",
+      "localOffline": "Model lokalny jest teraz niedostępny.",
+      "useConnection": "Użyj: {label}"
     }
   },
   "Session": {
@@ -126,12 +187,25 @@
     "inputPlaceholder": "Napisz odpowiedź… (Ctrl+Enter wysyła)",
     "send": "Wyślij",
     "retry": "Spróbuj ponownie",
+    "undo": "Cofnij i popraw",
+    "undoHint": "Usuwa Twoją ostatnią wiadomość (i przerwaną odpowiedź) i wstawia ją z powrotem do pola odpowiedzi",
     "waiting": "Czekam na model…",
     "thinking": "Model myśli…",
     "generating": "Model pisze…",
     "queue": "W kolejce: pozycja {position}",
     "truncated": "Odpowiedź została ucięta przez limit długości (max_tokens). Kliknij „Dokończ uciętą odpowiedź” (albo napisz „continue”), żeby model dokończył.",
-    "stopped": "Zatrzymano. Fragment odpowiedzi został zapisany – „Kontynuuj” pozwala go dokończyć.",
+    "loopRestarted": "Model zaczął się powtarzać – ten tekst został odrzucony, a model napisał odpowiedź od nowa.",
+    "stopped": "Zatrzymano. Fragment odpowiedzi został zapisany – „Kontynuuj” pozwala go dokończyć, a „Cofnij i popraw” – zmienić Twoją wiadomość.",
+    "expandMessage": "Pokaż całość",
+    "choicesInsert": "Wstaw odpowiedzi do pola",
+    "choicesHint": "Możesz zaznaczyć kilka opcji. Pytania bez wyboru: „you decide”. Przed wysłaniem możesz odpowiedź dopisać.",
+    "choicesOwnLabel": "Własny pomysł do pytania {number}",
+    "choicesOwnPlaceholder": "Twój pomysł…",
+    "collapseMessage": "Zwiń",
+    "scrollTop": "Na górę",
+    "changesApplied": "✓ Wprowadzone do karty: {label} (kliknij, żeby zobaczyć)",
+    "changesCut": "Ucięte – kliknij „Dokończ uciętą odpowiedź”: {label}",
+    "changesBlock": "zmiany",
     "interrupted": "przerwano",
     "stop": "Stop",
     "stopping": "Zatrzymywanie…",
@@ -142,12 +216,15 @@
       "timeout": "Model zbyt długo nie wysłał żadnego fragmentu odpowiedzi.",
       "provider": "Model zwrócił błąd. Sprawdź, czy serwer modelu działa.",
       "empty": "Model zwrócił pustą odpowiedź (mógł zużyć cały limit tokenów na rozumowanie).",
+      "repetition": "Model dwa razy z rzędu wpadł w pętlę powtórzeń – odpowiedź odrzucona. Spróbuj ponownie albo zmień wiadomość.",
       "internal": "Wystąpił błąd serwera.",
       "busy": "Odpowiedź w tej sesji jest już generowana (może w innej karcie przeglądarki).",
       "rate_limited": "Osiągnięto limit wiadomości w tej sesji.",
       "not_found": "Nie znaleziono sesji.",
       "invalid_input": "Wiadomość jest pusta albo za długa.",
-      "network": "Brak połączenia z serwerem."
+      "network": "Brak połączenia z serwerem.",
+      "provider_missing": "Połączenie API tej sesji zostało usunięte. Wybierz inny model albo zacznij nową sesję.",
+      "provider_key": "Nie można odczytać klucza połączenia API tej sesji. Podaj klucz ponownie w ustawieniach (Własne połączenia API)."
     },
     "useAs": "Do karty:",
     "useAsHint": "Przenosi zaznaczony fragment (albo całą odpowiedź) do pola karty.",
@@ -158,7 +235,12 @@
     "tabs": {
       "chat": "Czat",
       "card": "Karta"
-    }
+    },
+    "providerPublic": "Model: {label} ({model})",
+    "providerMissing": "Połączenie API tej sesji zostało usunięte",
+    "switchPrompt": "Użyj innego modelu:",
+    "switchLocal": "Lokalny (Lemonade)",
+    "switchFailed": "Nie udało się zmienić modelu."
   },
   "Actions": {
     "label": "Szybkie akcje",
@@ -178,13 +260,17 @@
       "moreTension": "Więcej napięcia",
       "tags": "Tagi",
       "imagePrompt": "Prompt obrazu",
+      "userPersona": "Persona użytkownika",
       "next": "Dalej →",
       "continue": "Dokończ uciętą odpowiedź",
       "go": "Pisz kartę",
       "moreSpecificTags": "Konkretniejsze tagi",
       "anotherFirstMessage": "Inny First Message",
       "restoreDropped": "Przywróć pominięte",
-      "evenShorter": "Jeszcze krócej"
+      "evenShorter": "Jeszcze krócej",
+      "applyChanges": "Wprowadź zmiany",
+      "keepThinking": "Jeszcze myślimy",
+      "otherProposals": "Inne propozycje"
     }
   },
   "LlmStatus": {
@@ -196,8 +282,45 @@
     "checking": "Sprawdzanie…",
     "mock": "mock"
   },
+  "Persona": {
+    "title": "Persona użytkownika",
+    "titleProposal": "Propozycja persony użytkownika",
+    "name": "Imię persony",
+    "description": "Opis persony",
+    "hint": "Postać, którą grasz w SillyTavern (Persona Management: imię i opis). Nie jest częścią karty i nie trafia do eksportu.",
+    "emptyCreator": "Persona pojawi się tutaj, gdy model ją napisze. Możesz też wpisać ją sam.",
+    "emptyCard": "Model proponuje personę na końcu kreatora.",
+    "pending": "Model zaproponował nową wersję ({name}).",
+    "acceptPending": "Użyj wersji modelu",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano",
+    "save": "Zapisz w Moich personach",
+    "saving": "Zapisywanie…",
+    "saved": "Zapisano.",
+    "myPersonas": "Moje persony",
+    "guestHint": "Zaloguj się, żeby zapisywać persony w „Moich personach”.",
+    "errors": {
+      "generic": "Nie udało się zapisać persony. Spróbuj ponownie.",
+      "limit": "Osiągnięto limit person. Usuń stare w „Moich personach”."
+    }
+  },
   "Card": {
     "title": "Karta",
+    "expand": "Rozwiń",
+    "collapse": "Zwiń",
+    "expandAll": "Rozwiń wszystkie",
+    "collapseAll": "Zwiń wszystkie",
+    "descriptionView": {
+      "sections": "Sekcje",
+      "full": "Całość"
+    },
+    "sectionIntro": "Bez nagłówka",
+    "sectionEmpty": "jeszcze pusta",
+    "sectionPendingBadge": "nowa wersja od modelu",
+    "sectionPendingTitle": "Model zaproponował nową wersję tej sekcji:",
+    "sectionPendingAccept": "Przyjmij wersję modelu",
+    "sectionPendingReject": "Zostaw moją",
+    "sectionsPending": "Model zaproponował nowe wersje sekcji poprawionych przez ciebie ({count}). Decyzja przy każdej sekcji w widoku:",
     "phases": "Fazy kreatora",
     "phaseState": {
       "ok": "gotowe",
@@ -227,7 +350,9 @@
     "tags": "Tagi",
     "tagsPlaceholder": "fantasy, dramat, slow burn albo #fantasy #dramat",
     "tokens": "~{count} tokenów",
-    "modelTokens": "model: {count}",
+    "tokensExact": "{count} tokenów",
+    "tokensExactHint": "Policzone przez model lokalny: tyle miejsca Description zajmie w każdej wiadomości roleplayu.",
+    "tokensHint": "Przybliżenie (model lokalny niedostępny).",
     "pending": "Model zaproponował nową wersję tego pola.",
     "acceptPending": "Zastąp wersją modelu",
     "warningsLabel": "Uwagi do karty",
@@ -236,7 +361,8 @@
       "truncated": "Odpowiedź modelu była ucięta – sprawdź koniec pola.",
       "continuation_merged": "Description sklejony z dwóch odpowiedzi (po „continue”). Sprawdź miejsce łączenia i powtórzone sekcje.",
       "partial_description": "Model dokończył tylko część Description. Uzupełnij pole ręcznie przyciskiem „→ Description” przy odpowiedziach.",
-      "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'."
+      "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'.",
+      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz."
     },
     "issues": {
       "name_missing": "Brak imienia postaci.",
@@ -277,6 +403,9 @@
     "rating": "Kategoria",
     "artStyle": "Styl grafiki",
     "artStyleNone": "nie określono",
+    "ratingSessionChanged": "Kategoria sesji: {rating}. Model dostanie nowy poziom Intimacy od następnej wiadomości (możesz poprosić o poprawienie sekcji Intimacy).",
+    "ratingSessionLowered": "Wcześniej sesja działała jako {previous}: sprawdź, czy karta nie ma treści ponad nową kategorię.",
+    "ratingSessionError": "Nie udało się zmienić kategorii sesji. Spróbuj ponownie.",
     "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
   },
   "Gallery": {
@@ -349,6 +478,10 @@
     "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork).",
     "imagePrompt": "Prompt do generowania obrazu",
     "imagePromptHint": "Nie jest częścią pliku dla SillyTavern.",
+    "persona": "Propozycja persony",
+    "personaHint": "Postać dla Ciebie (użytkownika) do gry z tą kartą: wklej w SillyTavern -> Persona Management. Nie jest częścią pliku karty.",
+    "personaEmpty": "Ta karta nie ma propozycji persony.",
+    "personaCreate": "Utwórz personę do tej karty",
     "expand": "Rozwiń",
     "collapse": "Zwiń",
     "copy": "Kopiuj",
@@ -358,7 +491,10 @@
     "compressHint": "Tworzy nową kartę Small jako kopię: Description w formacie tagów (mniej tokenów), First Message bez zmian. Ta karta zostaje bez zmian.",
     "guestAuthor": "gość",
     "language": "Język karty",
-    "languageNone": "nie określono"
+    "languageNone": "nie określono",
+    "modify": "Zmodyfikuj z AI",
+    "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja.",
+    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian."
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -392,6 +528,58 @@
       "TOO_MANY_REQUESTS": "Za dużo prób. Spróbuj za chwilę.",
       "invalid_input": "Sprawdź pola formularza.",
       "generic": "Coś poszło nie tak. Spróbuj ponownie."
+    }
+  },
+  "Admin": {
+    "nav": "Panel admina",
+    "tabs": {
+      "users": "Konta użytkowników",
+      "recipes": "Recipes i prompty",
+      "model": "Model AI"
+    }
+  },
+  "AdminRecipes": {
+    "title": "Recipes i prompty",
+    "subtitle": "Instrukcje i prompty kreatorów. Plik w katalogu recipes/ zostaje wersją bazową; zmiany zapisują się w bazie i działają od nowej odpowiedzi modelu.",
+    "recipe": "Recipe",
+    "yaml": "Treść recipe (YAML)",
+    "overridden": "Zmieniony w panelu",
+    "fromFile": "Z pliku",
+    "versions": "Wersja: {current} (plik: {file})",
+    "staleWarning": "Te recipe są edytowane w panelu, a plik ma nowszą wersję (np. po aktualizacji aplikacji). Działa wersja z panelu, więc zmiany z pliku są pominięte. Wybierz recipe i kliknij „Przywróć z pliku” (własne zmiany wpisz potem ponownie).",
+    "staleItem": "{title}: {current} -> plik {file}",
+    "hint": "Wymagane pola: version, title, description, instructions, prompt; wszystkie parametry z pliku muszą zostać. Przy zmianie podbij version. Makra '{{char}}' i '{{user}}' zostają bez zmian.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "reset": "Przywróć z pliku",
+    "resetConfirm": "Usunąć zmiany z panelu i wrócić do wersji z pliku?",
+    "resetDone": "Przywrócono wersję z pliku.",
+    "export": "Eksportuj YAML",
+    "exportAll": "Eksportuj wszystkie",
+    "discardConfirm": "Niezapisane zmiany przepadną. Kontynuować?",
+    "error": "Nie zapisano: recipe jest niepoprawny."
+  },
+  "AdminModel": {
+    "title": "Model AI",
+    "subtitle": "Ustawienia modelu nadpisujące wartości z pliku .env. Działają od następnej odpowiedzi modelu, bez restartu serwera. Adres serwera modelu (Lemonade) zmienia się tylko w .env.",
+    "fromEnv": "z .env: {value}",
+    "hint": "Puste pole = wartość z .env. Czasy w milisekundach.",
+    "llamacppHint": "Argumenty llama.cpp: puste = argumenty modelu tak, jak jest załadowany w Lemonade. Model załadowany z kontekstem mniejszym niż okno kontekstu modelu lokalnego jest przeładowywany z tym oknem. Inne niż załadowane = przeładowanie modelu przed następną odpowiedzią (dotyczy też SillyTavern na tym samym modelu). Bez -m, --port, --ctx-size, --jinja - kontekst ustawia osobne pole. Gdy Lemonade ma klucze API, w .env potrzebny jest LEMONADE_ADMIN_API_KEY.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "error": "Nie zapisano: sprawdź zaznaczone pola.",
+    "fields": {
+      "LOCAL_LLM_LLAMACPP_ARGS": "Argumenty llama.cpp dla ArcVisione (np. -ctk q8_0 -ctv q8_0)",
+      "LOCAL_LLM_LOAD_CONTEXT": "Kontekst przy przeładowaniu modelu (ctx_size; puste = co najmniej okno kontekstu modelu lokalnego)",
+      "LOCAL_LLM_MODEL": "Model lokalny (nazwa w Lemonade)",
+      "LOCAL_LLM_CONTEXT": "Okno kontekstu modelu lokalnego (tokeny)",
+      "LOCAL_LLM_MAX_TOKENS": "Maks. długość odpowiedzi - lokalny (tokeny)",
+      "LOCAL_LLM_TIMEOUT_MS": "Maks. przerwa między tokenami - lokalny",
+      "LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS": "Maks. czas do pierwszego tokenu - lokalny",
+      "LOCAL_LLM_THINKING": "Faza rozumowania modelu lokalnego",
+      "PUBLIC_LLM_MAX_TOKENS": "Maks. długość odpowiedzi - połączenia API (tokeny)",
+      "PUBLIC_LLM_TIMEOUT_MS": "Maks. przerwa między tokenami - połączenia API",
+      "PUBLIC_LLM_CONTEXT": "Domyślne okno kontekstu - połączenia API (tokeny)"
     }
   },
   "AdminUsers": {
@@ -448,7 +636,52 @@
     "saved": "Zapisano.",
     "error": "Nie udało się zapisać ustawień.",
     "returnHint": "Ustawienia otwarte z formularza karty. Po zapisaniu wróć do tamtej karty przeglądarki - Twoja praca jest zachowana.",
-    "returnClose": "Zamknij i wróć do karty"
+    "returnClose": "Zamknij i wróć do karty",
+    "providersLink": "Własne połączenia API",
+    "providersHint": "OpenRouter, OpenAI, Anthropic - własny klucz i model do kreatora."
+  },
+  "Providers": {
+    "title": "Własne połączenia API",
+    "intro": "Dodaj własny klucz API, żeby używać w kreatorze modelu z OpenRouter, OpenAI albo Anthropic. Klucz jest przechowywany zaszyfrowany i nigdy nie jest pokazywany ponownie.",
+    "back": "← Ustawienia konta",
+    "listTitle": "Twoje połączenia",
+    "empty": "Nie masz jeszcze żadnych połączeń.",
+    "addTitle": "Dodaj połączenie",
+    "type": "Provider",
+    "label": "Nazwa połączenia",
+    "labelPlaceholder": "np. Mój OpenRouter",
+    "key": "Klucz API",
+    "newKey": "Nowy klucz API (opcjonalnie)",
+    "newKeyPlaceholder": "zostaw puste, żeby zachować obecny",
+    "test": "Testuj i pobierz modele",
+    "testing": "Sprawdzanie…",
+    "loadModels": "Pobierz listę modeli",
+    "model": "Model",
+    "chooseModel": "Wybierz model",
+    "emptyModels": "Provider nie zwrócił listy modeli - wpisz nazwę modelu ręcznie.",
+    "save": "Zapisz",
+    "saved": "Połączenie zapisane.",
+    "edit": "Zmień",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "confirmDelete": "Usunąć połączenie „{label}”? Klucz zostanie trwale usunięty.",
+    "privacyNote": "Treści kart NSFW nigdy nie trafiają do providerów publicznych - NSFW działa tylko na modelu lokalnym. Koszty zapytań rozlicza Twój provider.",
+    "types": {
+      "OPENROUTER": "OpenRouter",
+      "OPENAI": "OpenAI",
+      "ANTHROPIC": "Anthropic"
+    },
+    "errors": {
+      "invalid_key": "Provider odrzucił klucz. Sprawdź, czy jest poprawny i aktywny.",
+      "provider_unavailable": "Provider jest niedostępny. Spróbuj ponownie za chwilę.",
+      "timeout": "Provider nie odpowiedział na czas.",
+      "connection_limit": "Osiągnięto limit połączeń na konto.",
+      "model_not_available": "Wybrany model nie jest dostępny dla tego klucza.",
+      "encryption_unavailable": "Serwer nie ma skonfigurowanego klucza szyfrowania (APP_ENCRYPTION_KEY).",
+      "invalid_input": "Nieprawidłowe dane w formularzu.",
+      "internal": "Coś poszło nie tak.",
+      "key_unreadable": "Nie można odczytać zapisanego klucza (zmieniony klucz szyfrowania serwera). Podaj nowy klucz."
+    }
   },
   "CardBadges": {
     "private": "prywatna",
@@ -481,6 +714,21 @@
     "openLogin": "Zaloguj się",
     "keepProgress": "Otworzy się w nowej karcie przeglądarki. Po zmianie wróć tutaj - wpisane dane zostaną, a uprawnienia odświeżą się same.",
     "mislabelWarning": "Uwaga: karta z treściami NSFW zapisana jako +18 albo Safe może zostać usunięta, a konto otrzymać ostrzeżenie lub blokadę."
+  },
+  "MyPersonas": {
+    "title": "Moje persony",
+    "subtitle": "Persony, którymi grasz w SillyTavern. Skopiuj i wklej w Persona Management (imię i opis).",
+    "create": "Nowa persona",
+    "empty": "Nie masz jeszcze person. Utwórz personę w kreatorze persony albo zapisz propozycję przy karcie.",
+    "loginRequired": "Persony są dostępne po zalogowaniu.",
+    "loginLink": "Zaloguj się",
+    "forCard": "Do karty: {name}",
+    "edit": "Edytuj",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "confirmDelete": "Usunąć tę personę?",
+    "error": "Coś poszło nie tak. Spróbuj ponownie."
   },
   "MyCards": {
     "title": "Moje karty",
@@ -533,5 +781,16 @@
     },
     "language": "Język karty",
     "languageNone": "nie określono"
+  },
+  "SceneHeader": {
+    "label": "Znacznik sceny:",
+    "model": "Wartości modelu",
+    "fixed": "Wartości stałe",
+    "noModel": "Brak wersji od modelu",
+    "custom": "(zmieniony ręcznie)",
+    "remove": "Usuń znacznik",
+    "insertModel": "Wstaw wersję modelu",
+    "insertModern": "Wstaw Modern",
+    "insertFantasy": "Wstaw Fantasy"
   }
 }

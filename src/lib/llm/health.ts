@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { ensureSettings } from "@/lib/settings";
 import { localQueue } from "./gateway";
 import { isMockMode } from "./mock";
 
@@ -40,6 +41,8 @@ async function probe(): Promise<void> {
 }
 
 export async function getLlmStatus(): Promise<LlmStatusReport> {
+  // Model mógł zostać zmieniony w panelu admina.
+  await ensureSettings();
   if (isMockMode()) {
     const queue = localQueue();
     return {

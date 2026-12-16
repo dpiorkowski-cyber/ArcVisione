@@ -5,11 +5,12 @@
   },
   "Header": {
     "home": "Gallery",
-    "create": "Create a card",
+    "create": "Workshop",
     "login": "Log in",
     "register": "Sign up",
     "logout": "Log out",
     "myCards": "My cards",
+    "myPersonas": "My personas",
     "admin": "Admin"
   },
   "LocaleSwitcher": {
@@ -27,8 +28,13 @@
     "back": "Back to the home page"
   },
   "Modes": {
-    "title": "Create a card",
-    "subtitle": "Choose a creator mode.",
+    "title": "Workshop",
+    "subtitle": "Creators for new characters and personas, tools for existing cards, and import.",
+    "groups": {
+      "new": "New character",
+      "existing": "Existing card",
+      "persona": "User persona"
+    },
     "full": {
       "title": "Full creator (Big Card)",
       "description": "A section-by-section interview. The model proposes ideas and you approve every part of the card."
@@ -52,6 +58,14 @@
     "compress": {
       "title": "Slim down a card (Big → Small)",
       "description": "Have a large card? The model turns its Description into a tag-style Small Card without inventing new facts. The First Message stays unchanged, and so does the original."
+    },
+    "modify": {
+      "title": "Modify a card with AI",
+      "description": "Load an existing card and say what to change. The model analyses the card, proposes changes and applies them only after you agree."
+    },
+    "persona": {
+      "title": "Persona Creator",
+      "description": "Your own roleplay character (a SillyTavern persona): name and description. Optionally fitted to a chosen character card. Saved in \"My personas\"."
     }
   },
   "StartForm": {
@@ -97,9 +111,18 @@
       "myCards": "From my cards",
       "none": "- paste the Description below -",
       "selected": "Selected card: {name}.",
+      "foreignSelected": "Selected card by another user: {name}. It will be saved as your new card (fork); the original stays unchanged.",
       "clear": "Change",
       "import": "Import a PNG / JSON file (SillyTavern)",
-      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork)."
+      "hint": "Gallery card: open it and click \"First Message Builder\". The finished First Message is saved to your card or as a new card (fork).",
+      "imageImported": "The image from the loaded PNG file will be added to the card.",
+      "hintModify": "Your own card is saved as a new version. Another user's card: open it in the gallery and click \"Modify with AI\" (it is saved as your new card). A card loaded from a file or pasted is saved as a new one.",
+      "hintPersona": "Optional: the model fits the persona to the character of the selected card. The card itself does not change."
+    },
+    "personaConcept": {
+      "label": "Persona idea (optional)",
+      "placeholder": "e.g. a tired night-shift paramedic who meets the character by chance. Leave empty and the model will ask.",
+      "hint": "A persona is you (the user) in the roleplay. It is saved in \"My personas\", not in a card."
     },
     "compressCard": {
       "label": "Card Description to slim down",
@@ -115,6 +138,44 @@
     "compressFirstMessage": {
       "label": "First Message (optional)",
       "hint": "Not shortened and not sent to the model - it goes unchanged into the new Small card."
+    },
+    "modifyCard": {
+      "label": "Description of the card to change",
+      "placeholder": "Paste the card Description.",
+      "hint": "The model first asks what you want to change and shows proposals. The card changes only after you agree."
+    },
+    "modifyFirstMessage": {
+      "label": "First Message (optional)",
+      "hint": "Sent to the model together with the Description; changed only when the change requires it."
+    },
+    "modifyRequest": {
+      "label": "What do you want to change? (optional)",
+      "placeholder": "E.g. make her bolder, change her secret, add an image prompt…",
+      "hint": "With this, the model proposes changes right away. Without it, the model first asks what to change."
+    },
+    "sceneHeader": {
+      "label": "Scene header",
+      "style": "Header style",
+      "styles": {
+        "modern": "Modern (AD)",
+        "fantasy": "Fantasy (custom era)",
+        "off": "None"
+      },
+      "variant": "Values",
+      "variants": {
+        "model": "Fitted by the model",
+        "fixed": "Fixed (08:00, 1 May, Sunny 15°C)"
+      },
+      "hint": "The first line of the First Message, e.g. [🕰️ 08:00 | 🗓️ Day 1, Friday, 1 May 2026 (AD) | 📍 … | ☀️ Sunny, 15°C]. The model always fills in the place (and the era name in Fantasy). You can switch the values later in the editor.",
+      "hintOff": "First Message without a scene header. You can add one later in the editor."
+    },
+    "provider": {
+      "label": "Model",
+      "local": "Local (Lemonade)",
+      "publicHint": "Your own API connection: the conversation goes to an external provider, costs are billed by your provider.",
+      "nsfwLocalOnly": "NSFW works only with the local model. Choose the local model or Safe / +18.",
+      "localOffline": "The local model is unavailable right now.",
+      "useConnection": "Use: {label}"
     }
   },
   "Session": {
@@ -126,12 +187,25 @@
     "inputPlaceholder": "Write a reply… (Ctrl+Enter sends)",
     "send": "Send",
     "retry": "Try again",
+    "undo": "Undo and edit",
+    "undoHint": "Removes your last message (and the interrupted reply) and puts it back in the reply field",
     "waiting": "Waiting for the model…",
     "thinking": "The model is thinking…",
     "generating": "The model is writing…",
     "queue": "In queue: position {position}",
     "truncated": "The reply was cut off by the length limit (max_tokens). Click “Finish cut-off reply” (or write “continue”) to let the model finish.",
-    "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it.",
+    "loopRestarted": "The model started repeating itself – that text was discarded and the model wrote the reply again.",
+    "stopped": "Stopped. The partial reply was saved – “Continue” lets the model finish it, “Undo and edit” lets you change your message.",
+    "expandMessage": "Show all",
+    "choicesInsert": "Put answers in the reply box",
+    "choicesHint": "You can pick several options. Questions without a pick: \"you decide\". You can add to the reply before sending.",
+    "choicesOwnLabel": "Your own idea for question {number}",
+    "choicesOwnPlaceholder": "Your idea…",
+    "collapseMessage": "Collapse",
+    "scrollTop": "Back to top",
+    "changesApplied": "✓ Applied to the card: {label} (click to view)",
+    "changesCut": "Cut off – click “Finish cut-off reply”: {label}",
+    "changesBlock": "changes",
     "interrupted": "interrupted",
     "stop": "Stop",
     "stopping": "Stopping…",
@@ -142,12 +216,15 @@
       "timeout": "The model went too long without sending any part of the reply.",
       "provider": "The model returned an error. Check that the model server is running.",
       "empty": "The model returned an empty reply (it may have used the whole token limit on reasoning).",
+      "repetition": "The model got stuck repeating itself twice in a row – the reply was discarded. Try again or change your message.",
       "internal": "A server error occurred.",
       "busy": "A reply is already being generated in this session (maybe in another browser tab).",
       "rate_limited": "Message limit for this session reached.",
       "not_found": "Session not found.",
       "invalid_input": "The message is empty or too long.",
-      "network": "No connection to the server."
+      "network": "No connection to the server.",
+      "provider_missing": "This session's API connection was deleted. Choose another model or start a new session.",
+      "provider_key": "This session's API key cannot be read. Enter the key again in settings (Your API connections)."
     },
     "useAs": "To card:",
     "useAsHint": "Moves the selected text (or the whole reply) into a card field.",
@@ -158,7 +235,12 @@
     "tabs": {
       "chat": "Chat",
       "card": "Card"
-    }
+    },
+    "providerPublic": "Model: {label} ({model})",
+    "providerMissing": "This session's API connection was deleted",
+    "switchPrompt": "Use another model:",
+    "switchLocal": "Local (Lemonade)",
+    "switchFailed": "Could not change the model."
   },
   "Actions": {
     "label": "Quick actions",
@@ -178,13 +260,17 @@
       "moreTension": "More tension",
       "tags": "Tags",
       "imagePrompt": "Image prompt",
+      "userPersona": "User persona",
       "next": "Next →",
       "continue": "Finish cut-off reply",
       "go": "Write the card",
       "moreSpecificTags": "More specific tags",
       "anotherFirstMessage": "Another First Message",
       "restoreDropped": "Restore dropped facts",
-      "evenShorter": "Even shorter"
+      "evenShorter": "Even shorter",
+      "applyChanges": "Apply the changes",
+      "keepThinking": "Keep thinking",
+      "otherProposals": "Other proposals"
     }
   },
   "LlmStatus": {
@@ -196,8 +282,45 @@
     "checking": "Checking…",
     "mock": "mock"
   },
+  "Persona": {
+    "title": "User persona",
+    "titleProposal": "User persona proposal",
+    "name": "Persona name",
+    "description": "Persona description",
+    "hint": "The character you play in SillyTavern (Persona Management: name and description). Not part of the card and not exported with it.",
+    "emptyCreator": "The persona appears here when the model writes it. You can also fill it in yourself.",
+    "emptyCard": "The model proposes a persona at the end of the creator.",
+    "pending": "The model proposed a new version ({name}).",
+    "acceptPending": "Use the model's version",
+    "copy": "Copy",
+    "copied": "Copied",
+    "save": "Save to My personas",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "myPersonas": "My personas",
+    "guestHint": "Log in to save personas in \"My personas\".",
+    "errors": {
+      "generic": "Could not save the persona. Try again.",
+      "limit": "Persona limit reached. Delete old personas in \"My personas\"."
+    }
+  },
   "Card": {
     "title": "Card",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "descriptionView": {
+      "sections": "Sections",
+      "full": "Full text"
+    },
+    "sectionIntro": "No heading",
+    "sectionEmpty": "still empty",
+    "sectionPendingBadge": "new version from the model",
+    "sectionPendingTitle": "The model proposed a new version of this section:",
+    "sectionPendingAccept": "Use the model's version",
+    "sectionPendingReject": "Keep mine",
+    "sectionsPending": "The model proposed new versions of sections you edited ({count}). Decide for each section in the view:",
     "phases": "Creator phases",
     "phaseState": {
       "ok": "done",
@@ -227,7 +350,9 @@
     "tags": "Tags",
     "tagsPlaceholder": "fantasy, drama, slow burn or #fantasy #drama",
     "tokens": "~{count} tokens",
-    "modelTokens": "model: {count}",
+    "tokensExact": "{count} tokens",
+    "tokensExactHint": "Counted by the local model: this is how much room the Description takes in every roleplay message.",
+    "tokensHint": "Approximation (local model unavailable).",
     "pending": "The model proposed a new version of this field.",
     "acceptPending": "Replace with model version",
     "warningsLabel": "Card notes",
@@ -236,7 +361,8 @@
       "truncated": "The model's reply was cut off – check the end of the field.",
       "continuation_merged": "Description merged from two replies (after “continue”). Check the join and repeated sections.",
       "partial_description": "The model finished only part of the Description. Fill the field manually with “→ Description” next to the replies.",
-      "macros_fixed": "Replaced literal @char/@user with '{{char}}'/'{{user}}' macros."
+      "macros_fixed": "Replaced literal @char/@user with '{{char}}'/'{{user}}' macros.",
+      "edit_not_found": "Some of the model's edits could not be applied: the text to replace is not in the card. Check the card or ask the model for the edit again."
     },
     "issues": {
       "name_missing": "Character name is missing.",
@@ -277,6 +403,9 @@
     "rating": "Category",
     "artStyle": "Art style",
     "artStyleNone": "not set",
+    "ratingSessionChanged": "Session category: {rating}. The model gets the new Intimacy level from the next message (you can ask it to revise the Intimacy section).",
+    "ratingSessionLowered": "The session ran as {previous} before: check that the card has no content above the new category.",
+    "ratingSessionError": "Could not change the session category. Please try again.",
     "ratingLowered": "The session ran as {session}, but the card will be saved as {rating}. Make sure the content meets the {rating} requirements - understating the category may get the card removed and the account warned or banned."
   },
   "Gallery": {
@@ -349,6 +478,10 @@
     "firstMessageBuilderFork": "The new First Message will be saved as your new card (fork).",
     "imagePrompt": "Image generation prompt",
     "imagePromptHint": "Not part of the SillyTavern file.",
+    "persona": "Persona proposal",
+    "personaHint": "A character for you (the user) to play with this card: paste it into SillyTavern -> Persona Management. Not part of the card file.",
+    "personaEmpty": "This card has no persona proposal.",
+    "personaCreate": "Create a persona for this card",
     "expand": "Expand",
     "collapse": "Collapse",
     "copy": "Copy",
@@ -358,7 +491,10 @@
     "compressHint": "Creates a new Small card as a copy: tag-style Description (fewer tokens), unchanged First Message. This card stays unchanged.",
     "guestAuthor": "guest",
     "language": "Card language",
-    "languageNone": "not set"
+    "languageNone": "not set",
+    "modify": "Modify with AI",
+    "modifyHint": "Chat with the model: say what to change. Changes are saved to this card as a new version.",
+    "modifyHintFork": "Chat with the model: say what to change. The modified card is saved as your new card (fork); the original stays unchanged."
   },
   "Auth": {
     "loginTitle": "Log in",
@@ -392,6 +528,58 @@
       "TOO_MANY_REQUESTS": "Too many attempts. Try again in a moment.",
       "invalid_input": "Check the form fields.",
       "generic": "Something went wrong. Please try again."
+    }
+  },
+  "Admin": {
+    "nav": "Admin panel",
+    "tabs": {
+      "users": "User accounts",
+      "recipes": "Recipes and prompts",
+      "model": "AI model"
+    }
+  },
+  "AdminRecipes": {
+    "title": "Recipes and prompts",
+    "subtitle": "Instructions and prompts of the creators. The file in recipes/ stays the base version; changes are stored in the database and apply from the next model reply.",
+    "recipe": "Recipe",
+    "yaml": "Recipe content (YAML)",
+    "overridden": "Changed in the panel",
+    "fromFile": "From file",
+    "versions": "Version: {current} (file: {file})",
+    "staleWarning": "These recipes are edited in the panel, but the file has a newer version (e.g. after an app update). The panel version is used, so the file's changes are skipped. Select a recipe and click \"Restore from file\" (re-apply your own changes afterwards).",
+    "staleItem": "{title}: {current} -> file {file}",
+    "hint": "Required fields: version, title, description, instructions, prompt; every parameter from the file must stay. Bump the version when you change it. The '{{char}}' and '{{user}}' macros stay as they are.",
+    "save": "Save",
+    "saved": "Saved.",
+    "reset": "Restore from file",
+    "resetConfirm": "Remove the panel changes and go back to the file version?",
+    "resetDone": "The file version was restored.",
+    "export": "Export YAML",
+    "exportAll": "Export all",
+    "discardConfirm": "Unsaved changes will be lost. Continue?",
+    "error": "Not saved: the recipe is invalid."
+  },
+  "AdminModel": {
+    "title": "AI model",
+    "subtitle": "Model settings that override the values from the .env file. They apply from the next model reply, without restarting the server. The model server address (Lemonade) can only be changed in .env.",
+    "fromEnv": "from .env: {value}",
+    "hint": "Empty field = value from .env. Times in milliseconds.",
+    "llamacppHint": "llama.cpp arguments: empty = the arguments of the model as loaded in Lemonade. A model loaded with a context smaller than the local model context window is reloaded with that window. Different from the loaded ones = the model is reloaded before the next reply (this also affects SillyTavern on the same model). No -m, --port, --ctx-size, --jinja - the context has its own field. If Lemonade uses API keys, set LEMONADE_ADMIN_API_KEY in .env.",
+    "save": "Save",
+    "saved": "Saved.",
+    "error": "Not saved: check the marked fields.",
+    "fields": {
+      "LOCAL_LLM_LLAMACPP_ARGS": "llama.cpp arguments for ArcVisione (e.g. -ctk q8_0 -ctv q8_0)",
+      "LOCAL_LLM_LOAD_CONTEXT": "Context when reloading the model (ctx_size; empty = at least the local model context window)",
+      "LOCAL_LLM_MODEL": "Local model (name in Lemonade)",
+      "LOCAL_LLM_CONTEXT": "Local model context window (tokens)",
+      "LOCAL_LLM_MAX_TOKENS": "Max reply length - local (tokens)",
+      "LOCAL_LLM_TIMEOUT_MS": "Max gap between tokens - local",
+      "LOCAL_LLM_FIRST_TOKEN_TIMEOUT_MS": "Max time to first token - local",
+      "LOCAL_LLM_THINKING": "Local model reasoning phase",
+      "PUBLIC_LLM_MAX_TOKENS": "Max reply length - API connections (tokens)",
+      "PUBLIC_LLM_TIMEOUT_MS": "Max gap between tokens - API connections",
+      "PUBLIC_LLM_CONTEXT": "Default context window - API connections (tokens)"
     }
   },
   "AdminUsers": {
@@ -448,7 +636,52 @@
     "saved": "Saved.",
     "error": "Could not save settings.",
     "returnHint": "Settings opened from a card form. After saving, go back to that browser tab - your work is kept.",
-    "returnClose": "Close and return to the card"
+    "returnClose": "Close and return to the card",
+    "providersLink": "Your API connections",
+    "providersHint": "OpenRouter, OpenAI, Anthropic - your own key and model for the creator."
+  },
+  "Providers": {
+    "title": "Your API connections",
+    "intro": "Add your own API key to use a model from OpenRouter, OpenAI or Anthropic in the creator. The key is stored encrypted and is never shown again.",
+    "back": "← Account settings",
+    "listTitle": "Your connections",
+    "empty": "You have no connections yet.",
+    "addTitle": "Add a connection",
+    "type": "Provider",
+    "label": "Connection name",
+    "labelPlaceholder": "e.g. My OpenRouter",
+    "key": "API key",
+    "newKey": "New API key (optional)",
+    "newKeyPlaceholder": "leave empty to keep the current one",
+    "test": "Test and load models",
+    "testing": "Checking…",
+    "loadModels": "Load model list",
+    "model": "Model",
+    "chooseModel": "Choose a model",
+    "emptyModels": "The provider returned no model list - type the model name manually.",
+    "save": "Save",
+    "saved": "Connection saved.",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete the connection “{label}”? The key will be permanently removed.",
+    "privacyNote": "NSFW card content is never sent to public providers - NSFW works only with the local model. Request costs are billed by your provider.",
+    "types": {
+      "OPENROUTER": "OpenRouter",
+      "OPENAI": "OpenAI",
+      "ANTHROPIC": "Anthropic"
+    },
+    "errors": {
+      "invalid_key": "The provider rejected the key. Check that it is correct and active.",
+      "provider_unavailable": "The provider is unavailable. Try again in a moment.",
+      "timeout": "The provider did not respond in time.",
+      "connection_limit": "Connection limit per account reached.",
+      "model_not_available": "The selected model is not available for this key.",
+      "encryption_unavailable": "The server has no encryption key configured (APP_ENCRYPTION_KEY).",
+      "invalid_input": "Invalid form data.",
+      "internal": "Something went wrong.",
+      "key_unreadable": "The stored key cannot be read (the server encryption key changed). Enter a new key."
+    }
   },
   "CardBadges": {
     "private": "private",
@@ -481,6 +714,21 @@
     "openLogin": "Sign in",
     "keepProgress": "Opens in a new browser tab. Come back here afterwards - your input stays and permissions refresh automatically.",
     "mislabelWarning": "Warning: a card with NSFW content saved as +18 or Safe may be removed, and the account may get a warning or a ban."
+  },
+  "MyPersonas": {
+    "title": "My personas",
+    "subtitle": "Personas you play in SillyTavern. Copy one and paste it into Persona Management (name and description).",
+    "create": "New persona",
+    "empty": "No personas yet. Create one in the Persona Creator or save a proposal from a card.",
+    "loginRequired": "Personas are available after logging in.",
+    "loginLink": "Log in",
+    "forCard": "For the card: {name}",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete this persona?",
+    "error": "Something went wrong. Try again."
   },
   "MyCards": {
     "title": "My cards",
@@ -533,5 +781,16 @@
     },
     "language": "Card language",
     "languageNone": "not set"
+  },
+  "SceneHeader": {
+    "label": "Scene header:",
+    "model": "Model values",
+    "fixed": "Fixed values",
+    "noModel": "No version from the model",
+    "custom": "(edited by hand)",
+    "remove": "Remove header",
+    "insertModel": "Insert model version",
+    "insertModern": "Insert Modern",
+    "insertFantasy": "Insert Fantasy"
   }
 }

@@ -1,9 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptPending, applyNewMessages, editField } from "@/lib/cards/draft";
+import {
+  acceptPending,
+  acceptPendingPersona,
+  applyNewMessages,
+  editField,
+  editPersona,
+  resolvePendingSection,
+  setSceneVariant,
+} from "@/lib/cards/draft";
 import type { ParseOptions } from "@/lib/cards/parser";
-import type { CardDraft, DraftFields, EditableField } from "@/lib/cards/schema";
+import type { SceneVariant } from "@/lib/cards/scene-header";
+import type { CardDraft, DraftFields, EditableField, UserPersona } from "@/lib/cards/schema";
 import type { StoredMessage } from "@/lib/sessions/types";
 
 const SAVE_DELAY_MS = 800;
@@ -80,9 +89,36 @@ export function useCardDraft(
     setDraft((d) => acceptPending(d, field));
   }, []);
 
+  const resolveSection = useCallback((key: string, action: "accept" | "reject") => {
+    setDraft((d) => resolvePendingSection(d, key, action));
+  }, []);
+
   const setImageKey = useCallback((imageKey: string) => {
     setDraft((d) => ({ ...d, imageKey }));
   }, []);
 
-  return { draft, saveState, edit, accept, setImageKey, flush };
+  const sceneVariant = useCallback((variant: SceneVariant) => {
+    setDraft((d) => setSceneVariant(d, variant));
+  }, []);
+
+  const persona = useCallback((value: UserPersona) => {
+    setDraft((d) => editPersona(d, value));
+  }, []);
+
+  const acceptPersona = useCallback(() => {
+    setDraft((d) => acceptPendingPersona(d));
+  }, []);
+
+  return {
+    draft,
+    saveState,
+    edit,
+    accept,
+    resolveSection,
+    setImageKey,
+    sceneVariant,
+    persona,
+    acceptPersona,
+    flush,
+  };
 }

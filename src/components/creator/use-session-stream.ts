@@ -40,6 +40,8 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
   const [error, setError] = useState<StreamErrorKey | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [stopped, setStopped] = useState(false);
+  /** W ostatniej odpowiedzi wykryto pętlę powtórzeń i model zaczął od nowa. */
+  const [restarted, setRestarted] = useState(false);
   const [stopping, setStopping] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -51,6 +53,7 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
       setError(null);
       setTruncated(false);
       setStopped(false);
+      setRestarted(false);
       setDraft("");
       setPhase({ kind: "waiting" });
 
@@ -102,6 +105,10 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
                 break;
               case "token":
                 setDraft((d) => d + event.text);
+                break;
+              case "restart":
+                setDraft("");
+                setRestarted(true);
                 break;
               case "done":
                 setMessages((prev) => [...prev, event.message]);
@@ -160,5 +167,48 @@ export function useSessionStream({ sessionId, initialMessages, initialContext }:
     }
   }, [sessionId]);
 
-  return { messages, context, draft, phase, error, truncated, stopped, stopping, send, stop };
+  /**
+   * „Cofnij i popraw”: usuwa ostatnią wiadomość użytkownika bez odpowiedzi (albo z odpowiedzią
+   * przerwaną) i zwraca jej treść do ponownej edycji. null = nie udało się.
+   */
+  const undo = useCallback(async (): Promise<string | null> => {
+    if (abortRef.current) return null;
+    setError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/undo`, { method: "POST" });
+      if (!res.ok) {
+        setError(HTTP_ERRORS[res.status] ?? "internal");
+        return null;
+      }
+      const body = (await res.json()) as {
+        content: string;
+        messages: StoredMessage[];
+        context: ContextUsageView;
+      };
+      setMessages(body.messages);
+      setContext(body.context);
+      setStopped(false);
+      setTruncated(false);
+      return body.content;
+    } catch {
+      setError("network");
+      return null;
+    }
+  }, [sessionId]);
+
+  return {
+    messages,
+    context,
+    setContext,
+    draft,
+    phase,
+    error,
+    truncated,
+    stopped,
+    restarted,
+    stopping,
+    send,
+    stop,
+    undo,
+  };
 }

@@ -15,7 +15,7 @@ Szacunki czasowe zakładają pracę z Claude Code po godzinach i są celowo zawy
 - next-intl z routingiem `[locale]` (pl domyślny, en), słowniki `messages/pl.json` i `messages/en.json`, przełącznik języka w nagłówku.
 - Prisma z SQLite (`data/arcvisione.db`, tryb WAL), pierwsza migracja, `data/` w `.gitignore`.
 - Recipe w `recipes/`, dokumenty w `docs/`, `CLAUDE.md`, `.env.example`.
-- Uruchomienie produkcyjne: `npm run build && npm start` na `0.0.0.0:3000`.
+- Uruchomienie produkcyjne: `pnpm build && pnpm start` na `0.0.0.0:3000`.
 - Sieć: reguła firewalla Windows (port 3000, profil prywatny), `tailscale serve --bg 3000`.
 
 **Gotowe, gdy:** strona startowa otwiera się z innego urządzenia w LAN (`http://IP-PC:3000`) i przez tailnet (`https://...ts.net`), przełącznik PL/EN działa, `curl http://localhost:13305/api/v1/models` zwraca model.
@@ -150,6 +150,28 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 
 **Gotowe, gdy:** ten sam kreator działa na Lemonade i na OpenRouter, a klucz nie pojawia się w żadnej odpowiedzi API ani logu.
 
+**Kroki** (każdy z testami w trybie mock, commitem i HANDOFF; szczegóły plików w HANDOFF):
+1. Szyfrowanie kluczy: `APP_ENCRYPTION_KEY` w `env.ts` (32 bajty base64), `src/lib/crypto.ts`
+   (AES-256-GCM, `encryptSecret` / `decryptSecret`, `keyHint`). Testy: round-trip, zły tag,
+   zły klucz, maska.
+2. Połączenia - warstwa danych: `src/lib/providers/` (typy OPENROUTER | OPENAI | ANTHROPIC,
+   stałe base URL, zod, CRUD tylko właściciela, odczyt bez klucza). Testy dostępu.
+3. Test klucza i lista modeli: wywołanie `/models` providera (stały URL, timeout, `fetch`
+   wstrzykiwany w testach), błędy bez treści klucza. Testy na podmienionym `fetch`.
+4. API i UI ustawień: `/api/me/providers` (GET lista z maską, POST dodaj + test, PATCH model /
+   etykieta, DELETE), strona `/settings/providers`, link w ustawieniach. Klucz nigdy w odpowiedzi.
+5. Gateway: `ProviderRef = "local" | <id połączenia>`; model z połączenia (OpenRouter i OpenAI
+   przez openai-compatible, Anthropic przez `@ai-sdk/anthropic`), bez kolejki GPU, timeout
+   i max tokens dla publicznych; tryb mock obejmuje wszystkich providerów. Redakcja klucza
+   w błędach.
+6. Sesje: wybór providera na starcie kreatora (gość: tylko lokalny), `providerRef` zapisany
+   w sesji; NSFW tylko lokalnie (już w `ownerMaxRating`) - wybór publicznego przy NSFW =
+   komunikat; usunięte połączenie = czytelny błąd sesji. Kontekst / limit okna per provider.
+7. Fallback: gdy Lemonade offline (health), formularz i kreator proponują własne połączenie;
+   przełączenie trwającej sesji na połączenie publiczne (nie dla sesji NSFW).
+8. Testy całości (klucz nie wycieka: odpowiedzi API, SSE, błędy), HANDOFF `phase-complete`,
+   lista do ręcznego sprawdzenia (prawdziwy klucz OpenRouter - autor).
+
 ---
 
 ## Faza 6 - Społeczność (2-3 wieczory)
@@ -187,6 +209,9 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 - Serwery LLM w tailnecie jako provider (tylko admin).
 - Edycja recipe z panelu admina.
 - Kilka obrazów domyślnych / monogram.
+- Ręczne testy własnych połączeń API (Faza 5) z prawdziwym kluczem OpenRouter / OpenAI /
+  Anthropic - lista w `docs/HANDOFF.md` („Backlog: testy własnych połączeń API”); odłożone
+  2026-11-22, bo autor nie ma teraz klucza zewnętrznego modelu.
 - Ręczny test na Lemonade szybkiego kreatora 1.4.0 (odłożony przez autora 2026-11-12):
   pytania o obraz w rundzie 1; karta w 3 krótkich odpowiedziach przez „Dalej” (Description,
   First Message, tagi + prompt obrazu); nic nie ucięte, a gdy jednak - „Kontynuuj” dopisuje

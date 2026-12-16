@@ -24,7 +24,14 @@ function prepareSqlite(filePath: string): void {
   const conn = new Database(filePath, { timeout: 5000 });
   try {
     if (conn.pragma("journal_mode", { simple: true }) !== "wal") {
-      conn.pragma("journal_mode = WAL");
+      try {
+        conn.pragma("journal_mode = WAL");
+      } catch (error) {
+        // Nowa baza otwierana naraz przez kilka procesów (np. workery `next build`):
+        // przełączenie wymaga wyłącznej blokady, więc wygrywa jeden proces, reszta
+        // dostaje SQLITE_BUSY. Wystarczy, że baza jest już w trybie WAL.
+        if (conn.pragma("journal_mode", { simple: true }) !== "wal") throw error;
+      }
     }
   } finally {
     conn.close();

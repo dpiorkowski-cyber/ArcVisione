@@ -1,12 +1,28 @@
 import { z } from "zod";
+import { expectedSections } from "@/lib/cards/expected-sections";
 import { extractName } from "@/lib/cards/parser";
-import { minRating, ratingForIntimacy, type CardRating } from "@/lib/cards/rating";
-import { cardDraftSchema, emptyDraft, type CardDraft } from "@/lib/cards/schema";
+import { compactReply } from "@/lib/cards/reply-blocks";
+import {
+  minRating,
+  ratingForIntimacy,
+  type CardRating,
+  type IntimacyLevel,
+} from "@/lib/cards/rating";
+import { currentSceneVariant, type SceneVariant } from "@/lib/cards/scene-header";
+import {
+  cardDraftSchema,
+  emptyDraft,
+  hasPersona,
+  type CardDraft,
+  type UserPersona,
+} from "@/lib/cards/schema";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ChatMessage } from "@/lib/llm/gateway";
+import { LOCAL_PROVIDER_REF } from "@/lib/llm/providers";
 import { contextUsage, estimateConversationTokens } from "@/lib/llm/tokens";
-import { getRecipe } from "@/lib/recipes/loader";
+import { getConnection } from "@/lib/providers/store";
+import { ensureRuntimeConfig, getRecipe } from "@/lib/recipes/loader";
 import { renderRecipe, renderTemplate, resolveParams } from "@/lib/recipes/render";
 import {
   modeToRecipeKey,
@@ -17,6 +33,7 @@ import {
 import {
   storedMessagesSchema,
   type ContextUsageView,
+  type SessionProviderView,
   type SessionView,
   type StoredMessage,
 } from "./types";
@@ -32,6 +49,8 @@ const recipeKeyToMode: Record<RecipeKey, CreatorMode> = {
   minimal: "small",
   "first-message": "first-message",
   compressor: "compress",
+  modifier: "modify",
+  persona: "persona",
 };
 
 export interface LoadedSession {
@@ -51,6 +70,11 @@ export interface LoadedSession {
   /** Najostrzejsza kategoria, jaką właściciel może teraz zapisać (wybór przy zapisie). */
   maxRating: CardRating;
   ownerKind: Owner["kind"];
+  /** "local" albo id własnego połączenia (Faza 5). */
+  providerRef: string;
+  provider: SessionProviderView;
+  /** Okno kontekstu modelu sesji (ostrzeżenie o zapełnieniu). */
+  contextLimit: number;
 }
 
 /**
@@ -66,8 +90,8 @@ export function ownerWhere(owner: Owner): { guestId: string } | { userId: string
   return owner.kind === "user" ? { userId: owner.userId } : { guestId: owner.guestId };
 }
 
-/** Dostawca modelu sesji; do Fazy 5 zawsze lokalny (Lemonade). */
-const LOCAL_PROVIDER = "local";
+/** Dostawca modelu: "local" (Lemonade) albo id własnego połączenia (Faza 5). */
+const LOCAL_PROVIDER = LOCAL_PROVIDER_REF;
 
 /**
  * Najostrzejsza kategoria, jaką właściciel może tworzyć. NSFW wyłącznie na modelu lokalnym,
@@ -78,7 +102,7 @@ export function ownerMaxRating(owner: Owner, providerRef = LOCAL_PROVIDER): Card
   return owner.nsfwAllowed && providerRef === LOCAL_PROVIDER ? "NSFW" : "ADULT";
 }
 
-/** Karta źródłowa First Message Buildera (już sprawdzona przez visibility.ts). */
+/** Karta źródłowa (FM Builder, kompresor, modyfikator; już sprawdzona przez visibility.ts). */
 export interface SourceCard {
   id: string;
   name: string;
@@ -86,6 +110,11 @@ export interface SourceCard {
   firstMessage: string;
   tags: string[];
   imageKey: string | null;
+  imagePrompt?: string;
+  /** Znacznik sceny od modelu (przełącznik model / stałe). */
+  sceneHeaderModel?: string | null;
+  /** Propozycja persony usera zapisana w karcie (modyfikator ją przenosi do szkicu). */
+  userPersona?: UserPersona | null;
 }
 
 export async function createSession(
@@ -93,13 +122,23 @@ export async function createSession(
   mode: CreatorMode,
   input: Record<string, string | undefined>,
   source?: SourceCard,
-  /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
-  extra: { firstMessage?: string } = {},
+  extra: {
+    /** Kompresor z wklejoną kartą: jej First Message (nie idzie do modelu, tylko do szkicu). */
+    firstMessage?: string;
+    /** Początkowy wariant znacznika sceny (model / stałe wartości). */
+    sceneVariant?: SceneVariant;
+    /** "local" albo id własnego połączenia (sprawdzone przez wołającego). */
+    providerRef?: string;
+  } = {},
 ): Promise<string> {
+  await ensureRuntimeConfig();
   const recipeKey = modeToRecipeKey[mode];
   const recipe = getRecipe(recipeKey);
   // Gość i użytkownik bez +18: nsfw wymuszone na off, +18 bez NSFW: najwyżej limited.
-  const rendered = renderRecipe(recipe, input, { maxRating: ownerMaxRating(owner) });
+  const providerRef = extra.providerRef ?? LOCAL_PROVIDER;
+  const rendered = renderRecipe(recipe, input, {
+    maxRating: ownerMaxRating(owner, providerRef),
+  });
   const messages: StoredMessage[] = [
     { role: "user", content: rendered.firstUserMessage, createdAt: new Date().toISOString() },
   ];
@@ -107,20 +146,37 @@ export async function createSession(
   // First Message Builder: wklejony Description od razu trafia do szkicu karty.
   // Kompresor: Description przyjdzie od modelu (odchudzony), więc szkic go nie dostaje.
   // First Message nigdy nie jest skracany: szkic dostaje oryginał (źródła albo wklejony).
+  // Modyfikator: szkic = cała karta (Description i First Message), model zmienia ją po zgodzie
+  // użytkownika, a parser podmienia tylko pola, które model oddał w blokach.
   const compress = recipeKey === "compressor";
+  const modify = recipeKey === "modifier";
   const draft = emptyDraft();
+  if (extra.sceneVariant) draft.scene.variant = extra.sceneVariant;
   const pastedCard = rendered.params.card;
   if (pastedCard) {
     if (!compress) draft.description = pastedCard;
     draft.name = extractName(pastedCard) ?? "";
   }
   if (compress && extra.firstMessage) draft.firstMessage = extra.firstMessage;
+  if (modify && input.first_message?.trim()) draft.firstMessage = input.first_message.trim();
   if (source) {
     draft.sourceCardId = source.id;
     draft.name = source.name;
     draft.tags = source.tags;
     draft.imageKey = source.imageKey;
-    if (compress) draft.firstMessage = source.firstMessage;
+    if (compress || modify) {
+      draft.firstMessage = source.firstMessage;
+      // Znacznik sceny źródła: wersja modelu i wariant obecny w tekście przechodzą do szkicu.
+      draft.scene.model = source.sceneHeaderModel ?? null;
+      if (currentSceneVariant(source.firstMessage, draft.scene.model) === "fixed") {
+        draft.scene.variant = "fixed";
+      }
+    }
+    if (modify) {
+      draft.description = source.description;
+      draft.imagePrompt = source.imagePrompt ?? "";
+      if (source.userPersona) draft.userPersona = source.userPersona;
+    }
   }
 
   const row = await db.creatorSession.create({
@@ -129,7 +185,7 @@ export async function createSession(
       recipeKey,
       recipeVersion: recipe.version,
       params: JSON.stringify(rendered.params),
-      providerRef: LOCAL_PROVIDER,
+      providerRef,
       messages: JSON.stringify(messages),
       draft: JSON.stringify(draft),
       status: "ACTIVE",
@@ -140,11 +196,14 @@ export async function createSession(
 }
 
 export async function loadSession(id: string, owner: Owner): Promise<LoadedSession | null> {
+  // Recipe i ustawienia modelu z panelu admina (getRecipe / env są synchroniczne).
+  await ensureRuntimeConfig();
   const row = await db.creatorSession.findFirst({
     where: { id, ...ownerWhere(owner), status: "ACTIVE" },
   });
   if (!row) return null;
   const params = paramsSchema.parse(JSON.parse(row.params));
+  const { provider, contextLimit } = await sessionProvider(owner, row.providerRef);
   return {
     id: row.id,
     recipeKey: recipeKeySchema.parse(row.recipeKey),
@@ -158,6 +217,32 @@ export async function loadSession(id: string, owner: Owner): Promise<LoadedSessi
     requestedRating: ratingForIntimacy(params.nsfw),
     maxRating: ownerMaxRating(owner, row.providerRef),
     ownerKind: owner.kind,
+    providerRef: row.providerRef,
+    provider,
+    contextLimit,
+  };
+}
+
+/** Model sesji do UI i okno kontekstu. Połączenie tylko właściciela (bez klucza). */
+async function sessionProvider(
+  owner: Owner,
+  providerRef: string,
+): Promise<{ provider: SessionProviderView; contextLimit: number }> {
+  const config = env();
+  if (providerRef === LOCAL_PROVIDER) {
+    return { provider: { kind: "local" }, contextLimit: config.LOCAL_LLM_CONTEXT };
+  }
+  const connection = owner.kind === "user" ? await getConnection(owner.userId, providerRef) : null;
+  if (!connection)
+    return { provider: { kind: "missing" }, contextLimit: config.PUBLIC_LLM_CONTEXT };
+  return {
+    provider: {
+      kind: "public",
+      id: connection.id,
+      label: connection.label,
+      model: connection.model,
+    },
+    contextLimit: connection.contextLength ?? config.PUBLIC_LLM_CONTEXT,
   };
 }
 
@@ -221,9 +306,47 @@ export function toChatMessages(messages: StoredMessage[]): ChatMessage[] {
   return messages.map(({ role, content }) => ({ role, content }));
 }
 
-export function sessionContext(system: string, messages: StoredMessage[]): ContextUsageView {
+/**
+ * Rozmowa wysyłana do modelu. Modyfikator: pierwsza wiadomość renderowana od nowa z BIEŻĄCYM
+ * szkicem (karta po wszystkich wprowadzonych zmianach i ręcznych poprawkach), a bloki z
+ * dawnych odpowiedzi zastąpione notką - model nie widzi starych wersji pól, które myliły go
+ * przy kolejnych rundach zmian, a historia zajmuje dużo mniej okna kontekstu.
+ */
+export function toModelMessages(session: LoadedSession, messages: StoredMessage[]): ChatMessage[] {
+  const chat = toChatMessages(messages);
+  if (session.recipeKey !== "modifier" || chat[0]?.role !== "user") return chat;
+  const recipe = getRecipe("modifier");
+  const draft = session.draft;
+  const params = resolveParams(
+    recipe,
+    {
+      ...session.params,
+      card: draft.description || session.params.card,
+      first_message: draft.firstMessage,
+      tags: draft.tags.join(", "),
+      image_prompt: draft.imagePrompt,
+      user_persona: hasPersona(draft.userPersona)
+        ? `Name: ${draft.userPersona.name}\n${draft.userPersona.description}`
+        : "",
+    },
+    { maxRating: session.rating },
+  );
+  return chat.map((m, i) =>
+    i === 0
+      ? { role: "user", content: renderTemplate(recipe.prompt, params) }
+      : m.role === "assistant"
+        ? { ...m, content: compactReply(m.content) }
+        : m,
+  );
+}
+
+export function sessionContext(
+  system: string,
+  messages: StoredMessage[],
+  contextLimit: number,
+): ContextUsageView {
   const used = estimateConversationTokens([{ content: system }, ...messages]);
-  const { limit, warn } = contextUsage(used, env().LOCAL_LLM_CONTEXT);
+  const { limit, warn } = contextUsage(used, contextLimit);
   return { used, limit, warn };
 }
 
@@ -234,6 +357,9 @@ export function toSessionView(session: LoadedSession): SessionView {
     mode: recipeKeyToMode[session.recipeKey],
     recipeTitle: recipe.title,
     activities: recipe.activities,
+    // Wszystkie sekcje (także Intimacy): kategoria może się zmienić w trakcie sesji, więc
+    // kreator filtruje `intimacyOnly` według bieżącej kategorii.
+    descriptionSections: expectedSections(recipe.instructions, { intimacy: true }),
     messages: session.messages,
     draft: session.draft,
     recipeKey: session.recipeKey,
@@ -241,10 +367,31 @@ export function toSessionView(session: LoadedSession): SessionView {
     requestedRating: session.requestedRating,
     maxRating: session.maxRating,
     ownerKind: session.ownerKind,
-    context: sessionContext(systemPrompt(session), session.messages),
+    provider: session.provider,
+    context: sessionContext(systemPrompt(session), session.messages, session.contextLimit),
   };
 }
 
 export function countUserMessages(messages: StoredMessage[]): number {
   return messages.filter((m) => m.role === "user").length;
+}
+
+/**
+ * Zmiana kategorii w trakcie sesji (prośba autora 2026-11-22): parametr `nsfw` recipe, więc
+ * model dostaje nowy poziom Intimacy od następnej wiadomości. Uprawnienia (`ratingAllowed`
+ * względem `maxRating`) sprawdza wołający.
+ */
+export async function setSessionIntimacy(
+  session: LoadedSession,
+  level: IntimacyLevel,
+): Promise<void> {
+  await db.creatorSession.update({
+    where: { id: session.id },
+    data: { params: JSON.stringify({ ...session.params, nsfw: level }) },
+  });
+}
+
+/** Zmiana modelu trwającej sesji (Faza 5, fallback). Ref sprawdzony przez wołającego. */
+export async function setSessionProvider(id: string, providerRef: string): Promise<void> {
+  await db.creatorSession.update({ where: { id }, data: { providerRef } });
 }

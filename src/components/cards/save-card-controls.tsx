@@ -14,14 +14,15 @@ import {
   type ArtStyle,
   type CardRating,
 } from "@/lib/cards/rating";
-import type { CardDraft } from "@/lib/cards/schema";
+import { hasPersona, type CardDraft } from "@/lib/cards/schema";
 import { NsfwWarning } from "./nsfw-warning";
 
 const selectClass =
   "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
+// Też na każdej <option>: opcje dziedziczą kolor z <select>, więc SAFE potrzebuje własnego.
 const ratingText: Record<CardRating, string> = {
-  SAFE: "",
+  SAFE: "text-foreground",
   ADULT: "text-orange-500",
   NSFW: "text-red-500",
 };
@@ -36,6 +37,15 @@ interface Props {
   requestedRating: CardRating;
   /** Najostrzejsza kategoria w uprawnieniach właściciela (wybór przy zapisie). */
   maxRating: CardRating;
+  /**
+   * Kreator: zmiana kategorii zmienia też poziom Intimacy rozmowy (PATCH /rating). Bez tego
+   * kategoria dotyczy tylko zapisu karty.
+   */
+  onSessionRating?: (ratings: {
+    rating: CardRating;
+    requestedRating: CardRating;
+    maxRating: CardRating;
+  }) => void;
 }
 
 /** „Zapisz kartę w galerii” - na górze ekranu kreatora, widoczne w obu zakładkach. */
@@ -67,7 +77,45 @@ export function SaveCardControls(props: Props) {
     ownerKind === "user" && chosen && ratingAllowed(chosen, props.maxRating)
       ? chosen
       : sessionRating;
+  // Zmiana kategorii sesji w trakcie rozmowy: komunikat o nowym poziomie dla modelu, a po
+  // obniżeniu ostrzeżenie, że karta może mieć już treści z wyższej kategorii.
+  const [sessionChange, setSessionChange] = useState<{
+    to: CardRating;
+    loweredFrom: CardRating | null;
+  } | null>(null);
+  const [changeError, setChangeError] = useState(false);
   const lowered = !ratingAllowed(sessionRating, rating);
+
+  async function changeSessionRating(next: CardRating) {
+    if (!props.onSessionRating) {
+      setChosen(next);
+      return;
+    }
+    const previous = sessionRating;
+    setChangeError(false);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/rating`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: next }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const ratings = (await res.json()) as {
+        rating: CardRating;
+        requestedRating: CardRating;
+        maxRating: CardRating;
+      };
+      setChosen(null);
+      setFromServer(null);
+      props.onSessionRating(ratings);
+      setSessionChange({
+        to: ratings.rating,
+        loweredFrom: ratingAllowed(previous, ratings.rating) ? null : previous,
+      });
+    } catch {
+      setChangeError(true);
+    }
+  }
 
   const card = {
     name: draft.name,
@@ -75,6 +123,13 @@ export function SaveCardControls(props: Props) {
     firstMessage: draft.firstMessage,
     tags: draft.tags,
     imagePrompt: draft.imagePrompt,
+    sceneHeaderModel: draft.scene.model,
+    // Propozycja persony (strona karty, nie eksport). Wyczyszczona ręcznie = usunięcie.
+    userPersona: hasPersona(draft.userPersona)
+      ? draft.userPersona
+      : draft.edited.userPersona
+        ? null
+        : undefined,
   };
   const issues = lintCard(card);
   const canSave = !issues.includes("name_missing") && !issues.includes("description_missing");
@@ -128,11 +183,14 @@ export function SaveCardControls(props: Props) {
             <select
               id={`${ids}-rating`}
               value={rating}
-              onChange={(e) => setChosen(cardRatings.find((r) => r === e.target.value) ?? null)}
+              onChange={(e) => {
+                const next = cardRatings.find((r) => r === e.target.value);
+                if (next) void changeSessionRating(next);
+              }}
               className={`${selectClass} ${ratingText[rating]}`}
             >
               {allowedRatings.map((r) => (
-                <option key={r} value={r}>
+                <option key={r} value={r} className={ratingText[r]}>
                   {c(`ratings.${r}`)}
                 </option>
               ))}
@@ -210,6 +268,18 @@ export function SaveCardControls(props: Props) {
             session: c(`ratings.${sessionRating}`),
             rating: c(`ratings.${rating}`),
           })}
+        </p>
+      )}
+      {sessionChange && (
+        <p role="status" className="rounded-lg border px-3 py-2 text-sm">
+          {t("ratingSessionChanged", { rating: c(`ratings.${sessionChange.to}`) })}
+          {sessionChange.loweredFrom &&
+            ` ${t("ratingSessionLowered", { previous: c(`ratings.${sessionChange.loweredFrom}`) })}`}
+        </p>
+      )}
+      {changeError && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("ratingSessionError")}
         </p>
       )}
       {rating === "NSFW" && <NsfwWarning />}

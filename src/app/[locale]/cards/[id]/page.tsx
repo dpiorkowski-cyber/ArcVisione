@@ -8,6 +8,7 @@ import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import { SavePersonaButton } from "@/components/personas/save-persona-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -35,7 +36,8 @@ async function CardContent({
   // (inaczej prerender zgłasza „unstable value new Date()”).
   const { reveal } = await searchParams;
   await connection();
-  const card = await getVisibleCard(await getViewer(), id);
+  const viewer = await getViewer();
+  const card = await getVisibleCard(viewer, id);
   if (!card) notFound();
   const hidden = isBlurred(card) && reveal !== "1";
 
@@ -81,7 +83,18 @@ async function CardContent({
             {t("firstMessageBuilder")}
           </Link>
           <p className="text-xs text-muted-foreground">
-            {card.canEdit ? t("firstMessageBuilderOwn") : t("firstMessageBuilderFork")}
+            {card.isAuthor && card.canEdit
+              ? t("firstMessageBuilderOwn")
+              : t("firstMessageBuilderFork")}
+          </p>
+          <Link
+            href={{ pathname: "/create/modify", query: { card: card.id } }}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            {t("modify")}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {card.isAuthor && card.canEdit ? t("modifyHint") : t("modifyHintFork")}
           </p>
           {card.cardSize === "BIG" && (
             <>
@@ -179,6 +192,42 @@ async function CardContent({
                   <p className="text-xs text-muted-foreground">{t("imagePromptHint")}</p>
                 </section>
               )}
+
+              {/* Propozycja persony usera: tylko na stronie, nigdy w eksporcie karty. */}
+              <section className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-heading text-lg font-semibold">{t("persona")}</h2>
+                  {card.userPersona && (
+                    <CopyButton
+                      text={`${card.userPersona.name}\n\n${card.userPersona.description}`}
+                      label={t("copy")}
+                      copiedLabel={t("copied")}
+                    />
+                  )}
+                </div>
+                {card.userPersona ? (
+                  <>
+                    <div className="flex flex-col gap-1 rounded-xl border bg-panel p-4 text-sm leading-relaxed break-words">
+                      <p className="font-semibold">{card.userPersona.name}</p>
+                      <p className="whitespace-pre-wrap">{card.userPersona.description}</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("personaHint")}</p>
+                    <SavePersonaButton
+                      persona={card.userPersona}
+                      cardId={card.id}
+                      signedIn={viewer.kind === "user"}
+                    />
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("personaEmpty")}</p>
+                )}
+                <Link
+                  href={{ pathname: "/create/persona", query: { card: card.id } }}
+                  className="text-sm underline underline-offset-4"
+                >
+                  {t("personaCreate")}
+                </Link>
+              </section>
             </>
           )}
         </div>

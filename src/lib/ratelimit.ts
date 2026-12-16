@@ -3,7 +3,13 @@ import { db } from "@/lib/db";
 
 // Limity oparte na tabeli RateLimitEvent (okno przesuwne).
 
-export const rateLimitActionSchema = z.enum(["session_start", "message", "comment", "card_save"]);
+export const rateLimitActionSchema = z.enum([
+  "session_start",
+  "message",
+  "message_undo",
+  "comment",
+  "card_save",
+]);
 export type RateLimitAction = z.infer<typeof rateLimitActionSchema>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

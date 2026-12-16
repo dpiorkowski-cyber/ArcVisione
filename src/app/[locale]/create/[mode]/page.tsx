@@ -13,8 +13,11 @@ import {
   modeMessageKeys,
   modeToRecipeKey,
   sourceCardModes,
+  type CreatorMode,
 } from "@/lib/recipes/schema";
+import { sceneStyleOf, type SceneHeaderStyle } from "@/lib/cards/scene-header";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
+import { listConnections } from "@/lib/providers/store";
 import { ownerMaxRating } from "@/lib/sessions/store";
 import { getCurrentUser, getViewer } from "@/lib/viewer";
 
@@ -40,8 +43,16 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
   const recipe = getRecipe(modeToRecipeKey[mode]);
   const promptParam = recipe.parameters.find((p) => p.requirement === "user_prompt");
   const promptKey = promptParam?.key === "card" ? "card" : "concept";
-  // Teksty pola: kompresor ma własne (karta do odchudzenia, a nie do sceny otwierającej).
-  const promptTextKey = mode === "compress" ? "compressCard" : promptKey;
+  // Teksty pola: kompresor i modyfikator mają własne (karta do odchudzenia / do zmiany,
+  // a nie do sceny otwierającej).
+  const promptTextKey =
+    mode === "compress"
+      ? "compressCard"
+      : mode === "modify"
+        ? "modifyCard"
+        : mode === "persona"
+          ? "personaConcept"
+          : promptKey;
   // Przełączniki on/off z recipe (Small Card: najpierw pytania).
   const toggles = (["interview"] as const).filter((key) =>
     recipe.parameters.some((p) => p.key === key),
@@ -71,6 +82,7 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
           promptTextKey={promptTextKey}
           toggles={toggles}
           hasNsfw={recipe.parameters.some((p) => p.key === "nsfw")}
+          hasSceneHeader={recipe.parameters.some((p) => p.key === "scene_header")}
           defaultChatLanguage={uiLanguageName[locale as Locale] ?? defaultOf("chat_language")}
           defaultCardLanguage={defaultOf("card_language")}
         />
@@ -81,10 +93,18 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
 
 type FormProps = React.ComponentProps<typeof StartForm>;
 
+/**
+ * Domyślny styl znacznika z karty źródłowej. Modyfikator: zawsze styl karty (także „brak”).
+ * FM Builder pisze nową wiadomość: styl karty tylko, gdy karta ma znacznik.
+ */
+function sourceSceneStyle(mode: CreatorMode, style: SceneHeaderStyle) {
+  return mode === "first-message" && style === "off" ? undefined : style;
+}
+
 async function StartFormForViewer({
   searchParams,
   ...props
-}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource"> &
+}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource" | "providerOptions"> &
   Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
   // Te same reguły co na serwerze (sessions/store.ts: ownerMaxRating, model lokalny).
@@ -102,7 +122,7 @@ async function StartFormForViewer({
     ),
   };
 
-  // FM Builder / kompresor: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
+  // FM Builder / kompresor / modyfikator: "Moje karty" i karta z linku (?card=), tylko przez visibility.ts.
   // Kompresor: tylko karty Big (Small Card już jest odchudzona).
   let sourceOptions: SourceOption[] = [];
   let initialSource: SourceOption | null = null;
@@ -111,23 +131,44 @@ async function StartFormForViewer({
     const onlyBig = props.mode === "compress";
     sourceOptions = (await listMyCards(viewer))
       .filter((c) => !onlyBig || c.cardSize === "BIG")
-      .map(({ id, name }) => ({ id, name }));
+      .map(({ id, name, rating, sceneStyle }) => ({
+        id,
+        name,
+        rating,
+        sceneStyle: sourceSceneStyle(props.mode, sceneStyle),
+      }));
     const cardParam = (await searchParams).card;
     const cardId = Array.isArray(cardParam) ? cardParam[0] : cardParam;
     if (cardId) {
       const card = await getVisibleCard(viewer, cardId.slice(0, 64));
       if (card && (!onlyBig || card.cardSize === "BIG")) {
-        initialSource = { id: card.id, name: card.name };
+        // Cudza karta (także dla admina) = fork, pokazywana osobno od „Moich kart”.
+        initialSource = {
+          id: card.id,
+          name: card.name,
+          rating: card.rating,
+          own: card.isAuthor && card.canEdit,
+          sceneStyle: sourceSceneStyle(props.mode, sceneStyleOf(card.firstMessage)),
+        };
       }
     }
   }
 
+  // Własne połączenia API (Faza 5): tylko zalogowany, bez klucza.
+  const providerOptions = user
+    ? (await listConnections(user.id)).map(({ id, label, model }) => ({ id, label, model }))
+    : [];
+
   return (
     <StartForm
+      // Strona zostaje w pamięci (Activity): inna karta z linku (albo brak) = świeży formularz,
+      // inaczej zostaje źródło z poprzedniej modyfikacji.
+      key={initialSource?.id ?? "none"}
       {...props}
       ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}
       initialSource={initialSource}
+      providerOptions={providerOptions}
     />
   );
 }

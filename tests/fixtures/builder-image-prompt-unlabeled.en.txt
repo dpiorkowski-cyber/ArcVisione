@@ -1,0 +1,7 @@
+Since you've approved the defaults, I'll go ahead and generate the Image Prompt based on them:
+
+```text
+Valentina Cruz, 32, athletic but curvy build, sun-weathered skin with freckles across her nose, big expressive brown eyes, wide gap-toothed smile with a slight smirk, voluminous wild dark curly hair cascading past her shoulders, gold hoop earrings, tight tank top over a flowy skirt, well-worn leather dance shoes, confident and warm expression, half-body portrait, slightly angled pose with one hand on hip, warm dance studio interior with hardwood floors, vintage speaker on a windowsill, golden hour light streaming through a window, warm brown and gold color palette, photorealistic, cinematic lighting, highly detailed, realistic skin texture, sharp focus, vertical portrait, 2:3 aspect ratio, 512x768
+```
+
+That's everything — your card is complete and ready to be imported into SillyTavern!

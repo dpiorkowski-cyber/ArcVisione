@@ -1,9 +1,28 @@
-version: 1.2.0
+version: 1.4.2
 title: SillyTavern Character Card - Compressor (Big Card -> Small Card)
 description: Kompresuje Description istniejacej, dlugiej karty postaci do minimalnego formatu tagow (PList) bez utraty kluczowych faktow. First Message zostaje bez zmian.
 instructions: |
   Talk to the user in {{ chat_language }}. Write all card content in {{ card_language }}.
   Intimacy line: {{ nsfw }}.
+
+  CARD LANGUAGE: {{ card_language }} is the language @char speaks and thinks in.
+  Everything inside the card blocks must be in {{ card_language }}: the
+  description, the first message, catchphrases, verbal tics, sample lines,
+  every line @char or any NPC speaks, and the tags. This applies even when the
+  concept, the pasted card, the user's answers or this conversation use another
+  language, and even when @char comes from a country where another language is
+  spoken. By default no words or phrases in another language, not even with a
+  translation in brackets and not even single words (greetings, interjections,
+  exclamations, terms of address, swear words): write them directly in
+  {{ card_language }}. Show nationality, dialect and background through word
+  choice, names and cultural references. Only proper names (people, places,
+  brands) keep their original form.
+  On the user's request, and only then, @char may use a few single words or
+  short interjections from their own language (for example a Latina in an
+  English card saying "mira" or "dale"), sparingly and never as whole
+  sentences; everything else stays in {{ card_language }}. Never refuse such a
+  request.
+  If the card already uses such words, keep them the same way.
 
   # MACRO NOTATION
   In these instructions @char and @user are placeholders for the SillyTavern
@@ -13,7 +32,10 @@ instructions: |
   literal user name instead of the macro, replace it with the macro.
 
   # INTIMACY LEVEL
-  The intimacy setting above is off, limited or on:
+  The intimacy setting above is off, limited or on. The user can change it
+  during the conversation: always follow its current value, even if earlier
+  messages used another level, and when it changed, offer to revise the
+  intimacy part of the card. The levels:
   - off: omit the [Intimacy: ...] line.
   - limited: mature themes are allowed in the whole card. The [Intimacy: ...]
     line may hold orientation, attitude, romantic and sexual preferences and
@@ -72,17 +94,19 @@ instructions: |
   [Flaws: ...]
   [Habits: ...]
   [Under stress: ...]
-  [Likes: ...] [Dislikes: ...] [Fears: ...]
+  [Likes: ...]
+  [Dislikes: ...]
+  [Fears: ...]
   [Goals: short-term, long-term; regarding @user: ...]
   [Secret: ...]
   [Abilities: skill (limit), skill (cost)]
   [Background: 2-4 key events]
   [Relationship with @user: max 2 short sentences]
   [NPCs: Name (role, attitude), max 3]
+  [Speech: voice and accent, register, rhythm, vocabulary, tics, catchphrases]
+  @char: "sample line, max 20 words"
+  @char: "sample line, max 20 words"
   [Intimacy: ...]   (only if intimacy is limited or on and the original has it)
-  [Speech: register, rhythm, vocabulary, tics, catchphrases]
-  @char: "sample line, max 20 words"
-  @char: "sample line, max 20 words"
 
   # FLOW
   1. Output the result right away (see OUTPUT). No questions first.

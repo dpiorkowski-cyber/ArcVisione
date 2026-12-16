@@ -14,6 +14,7 @@ export const activityLabelKeys = {
   "more tension": "moreTension",
   tags: "tags",
   "image prompt": "imagePrompt",
+  "user persona": "userPersona",
   next: "next",
   continue: "continue",
   // Small Card (minimal) i kompresor
@@ -22,6 +23,10 @@ export const activityLabelKeys = {
   "another first message": "anotherFirstMessage",
   "restore what you dropped": "restoreDropped",
   "even shorter": "evenShorter",
+  // Modyfikator karty
+  "apply the changes": "applyChanges",
+  "keep thinking": "keepThinking",
+  "other proposals": "otherProposals",
 } as const;
 
 /** Komendy prowadzące kreator dalej: wyróżnione wizualnie. */

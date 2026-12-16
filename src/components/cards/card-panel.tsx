@@ -7,7 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "./copy-button";
+import { DescriptionEditor } from "./description-editor";
+import { ExpandableTextarea } from "./expandable-textarea";
+import { SceneHeaderControls } from "./scene-header-controls";
 import { lintCard } from "@/lib/cards/draft";
+import type { ExpectedSection } from "@/lib/cards/expected-sections";
+import type { SceneVariant } from "@/lib/cards/scene-header";
 import {
   CARD_LIMITS,
   type CardDraft,
@@ -17,6 +22,7 @@ import {
 } from "@/lib/cards/schema";
 import { parseTagField } from "@/lib/cards/tags";
 import { estimateTokens } from "@/lib/llm/tokens";
+import { useTokenCount } from "./use-token-count";
 import type { SaveState } from "@/components/creator/use-card-draft";
 
 interface Props {
@@ -25,7 +31,11 @@ interface Props {
   saveState: SaveState;
   onEdit: <F extends EditableField>(field: F, value: DraftFields[F]) => void;
   onAccept: (field: EditableField) => void;
+  /** Propozycja modelu dla jednej sekcji Description: przyjęcie albo odrzucenie. */
+  onResolveSection?: (key: string, action: "accept" | "reject") => void;
   onImage: (imageKey: string) => void;
+  /** Znacznik sceny: wartości modelu / stałe (bez oznaczania First Message jako poprawionego). */
+  onSceneVariant: (variant: SceneVariant) => void;
   /**
    * Komendy recipe dostępne w tej sesji (activities). Jeśli recipe ma „tags” / „image prompt”,
    * przy pustym polu pokazujemy przycisk, który wysyła tę komendę do modelu.
@@ -33,6 +43,8 @@ interface Props {
   commands?: readonly string[];
   commandsDisabled?: boolean;
   onCommand?: (command: string) => void;
+  /** Sekcje Description z układu recipe: puste do wypełnienia, wypełnione wyróżnione. */
+  expectedSections?: readonly ExpectedSection[];
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -47,10 +59,13 @@ export function CardPanel({
   saveState,
   onEdit,
   onAccept,
+  onResolveSection,
   onImage,
+  onSceneVariant,
   commands = [],
   commandsDisabled = false,
   onCommand,
+  expectedSections,
 }: Props) {
   const t = useTranslations("Card");
   const ids = useId();
@@ -69,7 +84,7 @@ export function CardPanel({
   };
   const issues = lintCard(fields);
   const canExport = !issues.includes("name_missing") && !issues.includes("description_missing");
-  const ownTokens = estimateTokens(draft.description);
+  const counted = useTokenCount(sessionId, draft.description);
 
   async function upload(file: File) {
     setUploading(true);
@@ -207,32 +222,46 @@ export function CardPanel({
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor={`${ids}-description`}>{t("description")}</Label>
-          <span className="text-xs text-muted-foreground">
-            {t("tokens", { count: ownTokens })}
-            {draft.tokenEstimate !== null &&
-              ` · ${t("modelTokens", { count: draft.tokenEstimate })}`}
+          {/* Liczba podawana przez model (`tokenEstimate`) jest zaniżona - nie pokazujemy jej. */}
+          <span
+            className="text-xs text-muted-foreground"
+            title={counted?.exact ? t("tokensExactHint") : t("tokensHint")}
+          >
+            {counted?.exact
+              ? t("tokensExact", { count: counted.count })
+              : t("tokens", { count: counted?.count ?? estimateTokens(draft.description) })}
           </span>
         </div>
-        <Textarea
+        <DescriptionEditor
           id={`${ids}-description`}
           value={draft.description}
           maxLength={CARD_LIMITS.description}
-          rows={14}
           className="font-mono text-xs"
-          onChange={(e) => onEdit("description", e.target.value)}
+          expected={expectedSections}
+          pending={draft.pendingSections}
+          onResolvePending={onResolveSection}
+          onChange={(value) => onEdit("description", value)}
         />
         {pendingNotice("description")}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${ids}-first`}>{t("firstMessage")}</Label>
-        <Textarea
+        <ExpandableTextarea
           id={`${ids}-first`}
           value={draft.firstMessage}
           maxLength={CARD_LIMITS.firstMessage}
           rows={8}
           className="text-sm"
+          expandLabel={t("expand")}
+          collapseLabel={t("collapse")}
           onChange={(e) => onEdit("firstMessage", e.target.value)}
+        />
+        <SceneHeaderControls
+          firstMessage={draft.firstMessage}
+          modelLine={draft.scene.model}
+          onChange={(text) => onEdit("firstMessage", text)}
+          onVariant={onSceneVariant}
         />
         {pendingNotice("firstMessage")}
       </div>

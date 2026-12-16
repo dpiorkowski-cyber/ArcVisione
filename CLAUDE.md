@@ -8,7 +8,15 @@ Zakres obecny: PC autora, dostęp w LAN (`http://IP:3000`) i przez Tailscale (`t
 ## Stos
 Next.js (App Router) + TypeScript strict, Tailwind + shadcn/ui, next-intl (pl, en),
 SQLite + Prisma, Better Auth, Vercel AI SDK, zod, sharp, Vitest.
-Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
+Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
+
+## Package manager
+- Ten projekt używa **pnpm**, nie npm (wersja przypięta w `package.json` -> `packageManager`).
+- Nigdy nie używaj `npm install`, `npm ci` ani `npx`. Używaj `pnpm add`, `pnpm install`, `pnpm exec`, `pnpm dlx`.
+- Lockfile: `pnpm-lock.yaml`. Nigdy nie twórz `package-lock.json`.
+- Nowe zależności dodawaj jawnie przez `pnpm add` (lub `pnpm add -D` dla dev dependencies).
+- Skrypty instalacyjne zależności: tylko zatwierdzone w `pnpm-workspace.yaml` -> `allowBuilds`
+  (`pnpm approve-builds <pakiet>`); nowe zatwierdza autor.
 
 ## Zasady
 - Recipe w `recipes/*.yaml` są źródłem prawdy dla zachowania kreatorów. Nie kopiuj
@@ -70,7 +78,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - `DATABASE_URL` liczone od katalogu głównego projektu (`file:./data/arcvisione.db`).
 - Tabele Better Auth (`user`, `session`, `account`, `verification`) są w schemacie; w Fazie 4
   porównaj je z wyjściem CLI Better Auth. Relacja User -> CreatorSession to `creatorSessions`.
-- npm 11 blokuje skrypty instalacyjne; dozwolone są w `package.json` -> `allowScripts`.
+- pnpm blokuje skrypty instalacyjne; dozwolone są w `pnpm-workspace.yaml` -> `allowBuilds`.
 - Zgodność słowników pl/en pilnuje `tests/messages.test.ts`.
 - Z Fazy 1: AI SDK 7 - prompt systemowy przez `instructions` (nie jako wiadomość `system`),
   strumień przez `result.stream` (części `text-delta`, `reasoning-delta`, `finish`, `error`).
@@ -96,7 +104,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Migracja wymaga zatrzymanego serwera (blokada pliku SQLite).
 - Windows + Claude Code w VS Code: powłoka startuje w `c:\...` (mała litera dysku), a Vitest
   ładuje się wtedy dwa razy i każdy plik testowy pada z "Vitest failed to find the runner".
-  `npm test` obchodzi to przez `scripts/vitest.mjs` (kanoniczna ścieżka); nie wołaj `npx vitest`.
+  `pnpm test` obchodzi to przez `scripts/vitest.mjs` (kanoniczna ścieżka); nie wołaj `pnpm exec vitest`.
 - Tryb auto ignoruje szerokie reguły `Bash`: polecenia wysyłaj pojedynczo (bez `&&`, `|`),
   żeby pasowały do wąskich reguł z `.claude/settings.local.json` i nie wymagały zgody.
 - Z Fazy 4: tryb mock w `src/lib/llm/mock.ts` (fixture'y `tests/fixtures/<recipeKey>/<scenariusz>/NN.md`,
@@ -125,18 +133,57 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - Katalog projektu jest synchronizowany przez dysk w chmurze, który przy konflikcie zmienia nazwy
   folderów na `nazwa (# Name clash <data> <id> #)` (tak zniknęło `.next/server` i `data/tmp/test`).
   Objaw: 500 „client reference manifest … does not exist”. Najpierw `ls .next` / szukaj
-  „Name clash”; naprawa = `npm run build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
-  `node_modules` i `data/` (baza SQLite!). Po `npm run typecheck` i tak buduj przed restartem.
+  „Name clash”; naprawa = `pnpm build` + restart. Autor ma wyłączyć z synchronizacji `.next`,
+  `node_modules` i `data/` (baza SQLite!). Po `pnpm typecheck` i tak buduj przed restartem.
 - Karty NSFW są rozmyte dla każdego, także dla autora (galeria, Moje karty, strona karty),
   do kliknięcia „Odsłoń grafiki” / „Odsłoń kartę” (`?reveal=1`).
-- `npm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
+- `pnpm start` w tle po `TaskStop` zostawia osierocony `next-server` na porcie 3000 (blokuje
   SQLite przy migracji): sprawdź `Get-NetTCPConnection -LocalPort 3000` i zatrzymaj ten PID.
 
+- Znacznik sceny (`src/lib/cards/scene-header.ts`): pierwsza linia First Message, parametr recipe
+  `scene_header` (modern / fantasy / off). Wersja modelu zapamiętana w `draft.scene.model` /
+  `Card.sceneHeaderModel` (przełącznik model / stałe); w tekście karty zawsze zwykły tekst.
+
+- Z Fazy 5: klucze API tylko przez `src/lib/crypto.ts` i `connectionForUse` (`providers/store.ts`);
+  widoki połączeń (`ConnectionView`) nigdy nie mają pól klucza. Zmiana `APP_ENCRYPTION_KEY` =
+  zapisane klucze nie do odczytania (`key_unreadable` / SSE `provider_key`), naprawa: nowy klucz
+  w ustawieniach. Testy nigdy nie wołają prawdziwych API: `fetch` wstrzykiwany albo
+  `vi.stubGlobal("fetch")`. Nowa trasa z kluczem = sprawdzenie w `tests/key-leak.test.ts`.
+- AI SDK domyślnie loguje błąd strumienia (`console.error` z pełną odpowiedzią providera):
+  `streamText` w gatewayu ma `onError: () => {}`, a błąd idzie przez zredagowany `providerError`.
+- Recipe mają domyślnie `nsfw: on` (przycinane do uprawnień): sesja bez parametru na koncie z NSFW
+  i modelem lokalnym jest sesją NSFW. W testach podawaj `nsfw` jawnie.
+
+- Z poprawek 2026-11-21: Description w edytorach dzielony na sekcje tylko jako widok
+  (`lib/cards/description-sections.ts`, `joinSections(splitSections(t)) === t`). Modyfikator 2.0:
+  model oddaje zmienione sekcje („Description sections”), a do modelu idzie `toModelMessages`
+  (pierwsza wiadomość z BIEŻĄCYM szkicem, stare bloki skompaktowane) - kreator robi `flush()`
+  szkicu przed wysłaniem. Recipe i ustawienia modelu z panelu admina są w bazie (`RecipeOverride`,
+  `AppSetting`) i w pamięci procesu: nowa ścieżka czytająca recipe / `env()` przed `loadSession` /
+  `createSession` musi wołać `ensureRuntimeConfig()`. `baseEnv()` = sam .env.
+- Bez zgody autora nie używaj Lemonade (także lokalnie) - tylko tryb mock.
+- Z poprawek 2026-11-22: liczba tokenów Description z tokenizera Lemonade (`src/lib/llm/tokenize.ts`,
+  `POST /api/sessions/[id]/tokens`; poza generacją i kolejką GPU, jak health). Liczba podawana przez
+  model jest zaniżona, a znaki/4 myli się dla polskiego - do limitów używaj `countTokens`.
+- Pętla powtórzeń modelu: `src/lib/llm/repetition.ts` w gatewayu (przerwanie, SSE `restart`, jedno
+  ponowienie, potem błąd `repetition`). Zmiana progów = sprawdzenie na wszystkich fixture'ach
+  (`tests/repetition.test.ts`). Fazy Big Card muszą iść w kolejności sekcji DESCRIPTION FORMAT.
+
 ## Komendy
-- `npm run dev` - tryb deweloperski
-- `npm run build && npm start` - uruchomienie dla sieci (0.0.0.0:3000)
-- `npx prisma migrate dev` - migracje (`npm run db:migrate`)
-- `npm test` - testy; `npm run typecheck`, `npm run lint`, `npm run format`
+- `pnpm dev` - tryb deweloperski
+- `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)
+- `SKRYPTY\start.bat` / `SKRYPTY\stop.bat` - start w tle (build tylko gdy brak / „Name clash”,
+  `-Build` wymusza; migracje; logi w `data\logs`) i zatrzymanie (port 3000 + osierocony
+  `next start`). `SKRYPTY\db-last-change.bat` - najnowszy znacznik czasu w każdej tabeli
+  (tylko odczyt, działa też przy uruchomionym serwerze). Skrypty .bat/.ps1 mają CRLF (`.gitattributes`), teksty bez polskich znaków.
+- `SKRYPTY\update-prod.bat` (`-DryRun` = podgląd) - instalacja / aktualizacja produkcji (inny katalog na
+  tym PC) z katalogu testowego: kopia (`git ls-files`) albo git (`git archive origin/<gałąź>`).
+  Nigdy nie kopiuje `data/`, `.env`, `node_modules`, `.next`; manifest SHA-256 w `data\deploy\` produkcji
+  (ręczne zmiany kodu = przerwanie), kopia `data\` + `.env` do `data\backups\<czas>\`, błąd builda /
+  migracji = powrót do poprzedniej wersji. Zapamiętany katalog produkcji: `data\update-prod.json`.
+  Test: `-Target <katalog>` (bez zapamiętywania), odpowiedzi na stdin.
+- `pnpm exec prisma migrate dev` - migracje (`pnpm db:migrate`)
+- `pnpm test` - testy; `pnpm typecheck`, `pnpm lint`, `pnpm format`
 - `tailscale serve --bg 3000` - HTTPS w tailnecie
 
 ## Status
@@ -146,7 +193,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `npm run build && npm start`.
 - [x] Faza 3 - Zapis kart i galeria
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
-- [ ] Faza 5 - Własne połączenia API
+- [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)

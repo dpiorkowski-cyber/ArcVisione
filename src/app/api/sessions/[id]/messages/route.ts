@@ -2,6 +2,8 @@ import { z } from "zod";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
+import { resolveProvider } from "@/lib/llm/providers";
+import { ConnectionKeyError } from "@/lib/providers/store";
 import { currentOwner } from "@/lib/sessions/access";
 import { beginGeneration, endGeneration } from "@/lib/sessions/generations";
 import {
@@ -10,7 +12,7 @@ import {
   saveMessages,
   sessionContext,
   systemPrompt,
-  toChatMessages,
+  toModelMessages,
 } from "@/lib/sessions/store";
 import type { StoredMessage, StreamErrorCode, StreamEvent } from "@/lib/sessions/types";
 
@@ -57,11 +59,25 @@ export async function POST(
 
   const generation = beginGeneration(id);
   if (!generation) return apiError("busy", 409);
+  let provider;
   try {
     if (content) await saveMessages(id, messages);
+    // Model sesji: lokalny albo własne połączenie właściciela. Usunięte połączenie = błąd
+    // provider_missing; wiadomość użytkownika zostaje zapisana (ponowienie po zmianie modelu).
+    provider = await resolveProvider(
+      session.providerRef,
+      owner.kind === "user" ? owner.userId : null,
+    );
   } catch (error) {
     endGeneration(id, generation);
+    if (error instanceof ConnectionKeyError) {
+      return singleEventStream({ type: "error", code: "provider_key" });
+    }
     throw error;
+  }
+  if (!provider) {
+    endGeneration(id, generation);
+    return singleEventStream({ type: "error", code: "provider_missing" });
   }
   // Przerwanie: klient się rozłączył albo użytkownik kliknął Stop.
   const signal = AbortSignal.any([request.signal, generation.signal]);
@@ -82,13 +98,15 @@ export async function POST(
       let partial = "";
       try {
         const { text, truncated } = await streamChat({
-          providerRef: "local",
+          provider,
           recipeKey: session.recipeKey,
           system,
-          messages: toChatMessages(messages),
+          messages: toModelMessages(session, messages),
           signal,
           onEvent: (event) => {
             if (event.type === "token") partial += event.text;
+            // Pętla powtórzeń: odrzucony tekst nie jest zapisywany (także po Stop).
+            if (event.type === "restart") partial = "";
             send(event);
           },
         });
@@ -102,7 +120,7 @@ export async function POST(
         send({
           type: "done",
           message: reply,
-          context: sessionContext(system, updated),
+          context: sessionContext(system, updated, session.contextLimit),
           truncated,
         });
       } catch (error) {
@@ -123,7 +141,11 @@ export async function POST(
             );
           }
           if (!request.signal.aborted) {
-            send({ type: "stopped", message, context: sessionContext(system, updated) });
+            send({
+              type: "stopped",
+              message,
+              context: sessionContext(system, updated, session.contextLimit),
+            });
           }
         } else {
           send({ type: "error", code: errorCode(error) });
@@ -140,13 +162,17 @@ export async function POST(
     },
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-store, no-transform",
-      "X-Accel-Buffering": "no",
-    },
-  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-store, no-transform",
+  "X-Accel-Buffering": "no",
+};
+
+function singleEventStream(event: StreamEvent): Response {
+  return new Response(`data: ${JSON.stringify(event)}\n\n`, { headers: SSE_HEADERS });
 }
 
 function errorCode(error: unknown): StreamErrorCode {

@@ -26,6 +26,9 @@ export async function AccountMenu() {
       <Link href="/me/cards" className="hover:underline">
         {t("myCards")}
       </Link>
+      <Link href="/me/personas" className="hover:underline">
+        {t("myPersonas")}
+      </Link>
       {user.role === "ADMIN" && (
         <Link href="/admin/users" className="hover:underline">
           {t("admin")}

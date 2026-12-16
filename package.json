@@ -18,12 +18,14 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.102",
     "@ai-sdk/openai-compatible": "^3.0.90",
     "@base-ui/react": "^1.9.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "ai": "^7.0.170",
     "better-auth": "^1.7.21",
+    "better-sqlite3": "12.11.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.72.0",
@@ -53,13 +55,7 @@
     "typescript": "^5",
     "vitest": "^5.1.0"
   },
-  "allowScripts": {
-    "prisma@7.10.1": true,
-    "@prisma/engines@7.10.1": true,
-    "@parcel/watcher": false,
-    "@swc/core": false,
-    "better-sqlite3@12.11.1": true
-  },
+  "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": ">=22.12"
   }

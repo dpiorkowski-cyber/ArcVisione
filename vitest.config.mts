@@ -23,6 +23,8 @@ export default defineConfig({
       BETTER_AUTH_SECRET: "test-secret-0123456789",
       LOCAL_LLM_MODEL: "test-model",
       APP_ORIGINS: "http://localhost:3000",
+      // Testowy klucz szyfrowania (32 bajty base64), nie do użytku poza testami.
+      APP_ENCRYPTION_KEY: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
     },
   },
 });

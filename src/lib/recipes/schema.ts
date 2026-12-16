@@ -22,11 +22,27 @@ export type Recipe = z.infer<typeof recipeSchema>;
 export type RecipeParameter = z.infer<typeof recipeParameterSchema>;
 
 /** Tryby kreatora w URL (`/create/[mode]`) i ich klucze w bazie (`CreatorSession.recipeKey`). */
-export const creatorModes = ["full", "quick", "small", "first-message", "compress"] as const;
+export const creatorModes = [
+  "full",
+  "quick",
+  "small",
+  "first-message",
+  "compress",
+  "modify",
+  "persona",
+] as const;
 export const creatorModeSchema = z.enum(creatorModes);
 export type CreatorMode = z.infer<typeof creatorModeSchema>;
 
-export const recipeKeySchema = z.enum(["builder", "quick", "minimal", "first-message", "compressor"]);
+export const recipeKeySchema = z.enum([
+  "builder",
+  "quick",
+  "minimal",
+  "first-message",
+  "compressor",
+  "modifier",
+  "persona",
+]);
 export type RecipeKey = z.infer<typeof recipeKeySchema>;
 
 export const modeToRecipeKey: Record<CreatorMode, RecipeKey> = {
@@ -35,6 +51,8 @@ export const modeToRecipeKey: Record<CreatorMode, RecipeKey> = {
   small: "minimal",
   "first-message": "first-message",
   compress: "compressor",
+  modify: "modifier",
+  persona: "persona",
 };
 
 export const recipeFiles: Record<RecipeKey, string> = {
@@ -43,6 +61,8 @@ export const recipeFiles: Record<RecipeKey, string> = {
   minimal: "sillytavern-character-card-minimal.yaml",
   "first-message": "sillytavern-first-message-builder.yaml",
   compressor: "sillytavern-character-card-compressor.yaml",
+  modifier: "sillytavern-character-card-modifier.yaml",
+  persona: "sillytavern-persona-builder.yaml",
 };
 
 /** Klucze tekstów trybu w słowniku `Modes` (wspólne dla /create i /create/[mode]). */
@@ -52,16 +72,33 @@ export const modeMessageKeys = {
   small: "small",
   "first-message": "firstMessage",
   compress: "compress",
+  modify: "modify",
+  persona: "persona",
 } as const satisfies Record<CreatorMode, string>;
 
+/** Grupy trybów na stronie Pracowni (`/create`). Ręczny kreator / import jest w grupie `new`. */
+export const modeGroups = {
+  new: ["full", "quick", "small"],
+  existing: ["modify", "first-message", "compress"],
+  persona: ["persona"],
+} as const satisfies Record<string, readonly CreatorMode[]>;
+
 /** Tryby pracujące na istniejącej karcie (wklejonej albo wybranej z Moich kart / galerii). */
-export const sourceCardModes: ReadonlySet<CreatorMode> = new Set(["first-message", "compress"]);
+export const sourceCardModes: ReadonlySet<CreatorMode> = new Set([
+  "first-message",
+  "compress",
+  "modify",
+  // Persona: karta opcjonalna (persona dopasowana do postaci), koncept wysyłany razem z nią.
+  "persona",
+]);
 
 /**
  * Rozmiar karty z recipe (Faza 4.1): minimal i compressor = SMALL, builder / quick = BIG.
- * First Message Builder nie ma własnego rozmiaru (null): fork dziedziczy rozmiar źródła.
+ * First Message Builder i modyfikator nie mają własnego rozmiaru (null): karta zachowuje
+ * rozmiar źródła (wklejona karta: BIG).
  */
 export function recipeCardSize(key: RecipeKey): "BIG" | "SMALL" | null {
   if (key === "minimal" || key === "compressor") return "SMALL";
-  return key === "first-message" ? null : "BIG";
+  // Persona Creator nie tworzy karty (zapis w „Moich personach”).
+  return key === "first-message" || key === "modifier" || key === "persona" ? null : "BIG";
 }

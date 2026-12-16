@@ -13,8 +13,16 @@
 .DS_Store
 *.pem
 
+# ustawienia edytora autora
+/.vscode/
+
 # debug
 npm-debug.log*
+pnpm-debug.log*
+
+# projekt używa pnpm (pnpm-lock.yaml); lockfile'y innych menedżerów nie trafiają do repo
+package-lock.json
+yarn.lock
 
 # env files (.env.example jest w repo)
 .env*

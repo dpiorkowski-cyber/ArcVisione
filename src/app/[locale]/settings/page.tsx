@@ -68,6 +68,13 @@ async function Settings({ searchParams }: Pick<PageProps<"/[locale]/settings">, 
             : null
         }
       />
+      <Link
+        href="/settings/providers"
+        className="flex flex-col gap-1 rounded-xl border p-4 hover:bg-muted"
+      >
+        <span className="font-medium">{t("providersLink")}</span>
+        <span className="text-xs text-muted-foreground">{t("providersHint")}</span>
+      </Link>
     </div>
   );
 }

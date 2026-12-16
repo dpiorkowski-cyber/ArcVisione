@@ -6,12 +6,14 @@ import {
   sourceCardFacts,
   cardVisibilitySchema,
   getEditableCard,
+  imageInUse,
   saveSessionCard,
   saveSessionToCard,
 } from "@/lib/cards/store";
 import { storedFieldsSchema } from "@/lib/cards/schema";
 import { env } from "@/lib/env";
 import { apiError } from "@/lib/http/responses";
+import { imageStorage } from "@/lib/images/storage";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
 import { getViewer } from "@/lib/viewer";
@@ -20,8 +22,8 @@ import { getViewer } from "@/lib/viewer";
 // edycja przez GUEST_EDIT_HOURS z tej samej przeglądarki. Zalogowany: PUBLIC / PRIVATE,
 // kategoria automatycznie z sesji (`nsfw`: off -> Safe, limited -> +18, on -> NSFW).
 // Sesja zostaje zamknięta.
-// First Message Builder na karcie źródłowej: własna edytowalna karta jest aktualizowana,
-// cudza zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
+// First Message Builder / modyfikator na karcie źródłowej: własna edytowalna karta jest
+// aktualizowana, cudza (także dla admina) zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
 // Kompresor (Odchudź kartę) NIGDY nie nadpisuje źródła: zawsze nowa karta Small (fork).
 // Rozmiar: z recipe (minimal / compressor = SMALL), FM Builder dziedziczy rozmiar źródła.
 
@@ -47,6 +49,8 @@ export async function POST(
   const result = await sessionFromRequest(request, id);
   if ("error" in result) return result.error;
   const { session, owner } = result;
+  // Kreator persony nie tworzy kart (persona zapisuje się w „Moich personach”).
+  if (session.recipeKey === "persona") return apiError("invalid_input", 400);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
@@ -73,11 +77,23 @@ export async function POST(
 
   const sourceId = session.draft.sourceCardId;
   if (sourceId && session.recipeKey !== "compressor") {
+    // Tylko karta autora sesji: admin może edytować każdą kartę (narzędzia właściciela),
+    // ale kreator na cudzej karcie zawsze tworzy fork, także dla admina.
     const editable = await getEditableCard(await getViewer(), sourceId);
-    if (editable) {
+    if (editable?.isAuthor) {
       // FM Builder: pusty prompt obrazu w szkicu nie kasuje promptu istniejącej karty.
       const imagePrompt = card.imagePrompt?.trim() ? card.imagePrompt : undefined;
-      await saveSessionToCard(session.id, editable.id, { ...card, imagePrompt });
+      // Obraz zmieniony w kreatorze (upload do szkicu) trafia do karty; stary jest usuwany,
+      // gdy nic go już nie używa.
+      const previous = await saveSessionToCard(
+        session.id,
+        editable.id,
+        { ...card, imagePrompt },
+        session.draft.imageKey,
+      );
+      if (previous && !(await imageInUse(previous, editable.id))) {
+        await imageStorage().delete(previous);
+      }
       return Response.json({ id: editable.id }, { status: 200 });
     }
   }

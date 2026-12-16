@@ -1,4 +1,20 @@
-import { CARD_LIMITS, type ParseWarning, type PhaseState, type PhaseStatus } from "./schema";
+import {
+  canonicalSectionTitle,
+  namedSectionCount,
+  patchSections,
+  sectionKey,
+  sectionTitle,
+  splitSections,
+} from "./description-sections";
+import { splitSceneHeader } from "./scene-header";
+import {
+  CARD_LIMITS,
+  PERSONA_LIMITS,
+  type ParseWarning,
+  type PhaseState,
+  type PhaseStatus,
+  type UserPersona,
+} from "./schema";
 import { splitTagInput } from "./tags";
 
 // Wyciąga strukturę karty z odpowiedzi modelu. Format wymuszony przez recipe:
@@ -15,6 +31,8 @@ export interface ParsedCard {
   relationshipsTrim?: string;
   /** Prompt do generatora obrazów (blok „Image Prompt”). Nie trafia do eksportu ST. */
   imagePrompt?: string;
+  /** Persona usera (blok „User Persona”). Nie trafia do eksportu ST. */
+  userPersona?: UserPersona;
   phaseStatus?: PhaseStatus;
   warnings: ParseWarning[];
 }
@@ -31,10 +49,33 @@ export interface ParseOptions {
    * First Message z odpowiedzi modelu nie nadpisuje szkicu (stosowane w `applyNewMessages`).
    */
   keepFirstMessage?: boolean;
+  /**
+   * Modyfikator: aktualna karta ze szkicu. Bloki bez etykiety (model pominął „Description” /
+   * „First Message”) są przypisywane do pola, do którego treść jest najbardziej podobna.
+   * `applyNewMessages` podstawia tu bieżący szkic, gdy ustawione jest `matchDraft`.
+   */
+  currentCard?: { description: string; firstMessage: string };
+  /** Modyfikator: włącza `currentCard` w `applyNewMessages`. */
+  matchDraft?: boolean;
+  /**
+   * Big Card: bieżący Description szkicu. Szkic jednej lub kilku sekcji z wywiadu
+   * („[Personality] …”) jest do niego dopisywany (ta sama sekcja = podmiana), a pełny
+   * Description z montażu końcowego zastępuje całość. `applyNewMessages` podstawia tu bieżący
+   * szkic, gdy ustawione jest `collectSections`.
+   */
+  sectionDraft?: string;
+  /** Big Card: włącza `sectionDraft` w `applyNewMessages`. */
+  collectSections?: boolean;
 }
 
 type BlockKind =
-  "description" | "continuation" | "firstMessage" | "relationships" | "imagePrompt" | "unknown";
+  | "description"
+  | "continuation"
+  | "firstMessage"
+  | "relationships"
+  | "imagePrompt"
+  | "persona"
+  | "unknown";
 
 interface Block {
   label: string;
@@ -75,13 +116,37 @@ function tokenEstimateOf(line: string): number | undefined {
   return m ? parseNumber(m[0]) : undefined;
 }
 
+/**
+ * Etykieta bloku z propozycjami do wyboru („[First Message Options]”, „Propozycje First
+ * Message”) - to nie treść pola, nawet gdy nazywa pole (Big Card, faza First Message).
+ */
+const OPTIONS_LABEL =
+  /\b(?:options?|proposals?|ideas?|choices?|scenarios?|variants?|alternatives?)\b|opcj|propozycj|wariant|pomysł|scenariusz/i;
+
+/** Blok zaczyna się od znacznika sceny i ma pod nim treść sceny. */
+function startsWithSceneHeader(content: string): boolean {
+  const { header, body } = splitSceneHeader(content);
+  return header !== null && body.trim().length > 0;
+}
+
+/** Nagłówki w nawiasach, które nie są sekcjami karty (Big Card: status, pytania). */
+const NOT_CARD_SECTION = /^(?:status|checklist|questions?|image questions|pytania)\b/i;
+
+function isOptionsLabel(label: string): boolean {
+  const plain = stripMarkdown(label).replace(/^\[(.+)\]$/, "$1");
+  return plain.length <= 40 && OPTIONS_LABEL.test(plain);
+}
+
 function classifyLabel(label: string): BlockKind {
   const l = stripMarkdown(label).toLowerCase();
   // Etykieta to krótka linia, nie zdanie komentarza („Oto gotowa karta i wiadomość…”).
   if (l.length > 40 || /[.!?]$/.test(l)) return "unknown";
+  if (isOptionsLabel(l)) return "unknown";
   if (/image\s*prompt|prompt\s+(?:do\s+)?(?:generowania\s+)?(?:obrazu|grafiki)/.test(l)) {
     return "imagePrompt";
   }
+  // Przed „description”: „User Persona Description” to persona, nie Description karty.
+  if (/\bpersona\b/.test(l)) return "persona";
   if (/first\s*mes|pierwsza\s+wiadomo|wiadomość\s+otwieraj/.test(l)) return "firstMessage";
   if (/relationship|relacj/.test(l)) return "relationships";
   if (/description|opis/.test(l)) return "description";
@@ -95,7 +160,22 @@ function classifyContent(content: string): BlockKind {
   // Pojedyncza sekcja (szkic jednej fazy pełnego kreatora) to jeszcze nie Description.
   if ((content.match(SECTION_HEADER) ?? []).length >= 4) return "description";
   if ((content.match(SECTION_HEADER) ?? []).length > 0) return "unknown";
+  if (looksLikeImagePrompt(content)) return "imagePrompt";
   return "firstMessage";
+}
+
+/**
+ * Prompt obrazu bez etykiety (Big Card „Valentina”: „I'll go ahead and generate the Image
+ * Prompt…” nad blokiem): jeden akapit opisów po przecinku zakończony formatem z recipe
+ * („vertical portrait, 2:3 aspect ratio, 512x768”). Scena First Message tak nie wygląda.
+ */
+function looksLikeImagePrompt(content: string): boolean {
+  const text = content.trim();
+  if (text.includes("\n") || /["“”„]/.test(text)) return false;
+  return (
+    (text.match(/,/g) ?? []).length >= 8 &&
+    /(?:\b\d{3,4}\s*x\s*\d{3,4}|aspect ratio)\W*$/i.test(text)
+  );
 }
 
 /**
@@ -161,11 +241,40 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
   for (const line of lines) {
     if (current) {
       if (FENCE_CLOSE.test(line)) {
+        // Tagi w bloku pod samą etykietą „**Tags:**”: lista idzie poza blok, zaraz pod etykietę
+        // (inaczej następną linią po etykiecie byłoby zdanie „Press next…”, a blok z listą
+        // mógłby zostać wzięty za First Message).
+        const label = stripMarkdown(current.labelLines.at(-1) ?? "");
+        if (TAGS_LABEL.exec(label)?.[1]?.trim() === "") {
+          outside.push(current.lines.filter((l) => l.trim()).join(", "));
+          current = null;
+          pendingLabel = [];
+          continue;
+        }
+        // Linia statusu fazy na końcu zamkniętego bloku („Status: Ready | First Message OK”
+        // w First Message, Big Card q8_0 2026-12-07) nie należy do pola.
+        const lastLine = current.lines.findLastIndex((l) => l.trim());
+        if (
+          lastLine > 0 &&
+          isStatusLine(current.lines[lastLine]!) &&
+          current.lines.slice(0, lastLine).some((l) => l.trim())
+        ) {
+          outside.push(current.lines[lastLine]!);
+          current.lines = current.lines.slice(0, lastLine);
+        }
         const { parts, tagLines } = splitInnerBlocks(current.labelLines, current.lines);
-        for (const part of parts) blocks.push(finishBlock(part.labelLines, part.lines, true));
+        const finished = parts.map((part) => finishBlock(part.labelLines, part.lines, true));
         outside.push(...tagLines);
         current = null;
         pendingLabel = [];
+        // Blok z samą etykietą („```text\nImage Prompt\n```”, treść w następnym bloku -
+        // Big Card „Lucia”): etykieta przechodzi na następny blok.
+        const only = finished.length === 1 ? finished[0] : undefined;
+        if (only && !only.content && classifyLabel(only.label) !== "unknown") {
+          pendingLabel = [only.label];
+          continue;
+        }
+        blocks.push(...finished);
       } else {
         current.lines.push(line);
       }
@@ -178,8 +287,28 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
     outside.push(line);
     if (line.trim()) pendingLabel.push(line);
   }
-  if (current) blocks.push(finishBlock(current.labelLines, current.lines, false));
+  if (current) {
+    // Model nie zamknął bloku, ale odpowiedź skończył linią statusu fazy (test autora, Juno
+    // Reyes: First Message z „Status: …” w środku): blok kończy się przed statusem i nie jest
+    // ucięty, a status i dalsze linie są poza blokiem.
+    const status = current.lines.findLastIndex((l) => STATUS_LINE.test(l));
+    if (status > 0 && current.lines.slice(0, status).some((l) => l.trim())) {
+      blocks.push(finishBlock(current.labelLines, current.lines.slice(0, status), true));
+      outside.push(...current.lines.slice(status));
+    } else {
+      blocks.push(finishBlock(current.labelLines, current.lines, false));
+    }
+  }
   return { blocks, outside };
+}
+
+/** Linia statusu fazy z recipe („Status: Core approved | … | Phase 11 pending”). */
+const STATUS_LINE =
+  /^\W*Status\W*:\s*.*\b(?:approved|pending|draft|in progress|complete|completed|done)\b/i;
+
+/** Status fazy: słowa z recipe albo lista rozdzielona „|” („Status: Ready | First Message OK”). */
+function isStatusLine(line: string): boolean {
+  return STATUS_LINE.test(line) || /^\W*Status\W*:\s*\S[^|]*\|/i.test(line);
 }
 
 function finishBlock(labelLines: string[], lines: string[], closed: boolean): Block {
@@ -241,14 +370,24 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
   // Etykieta „Description” nad zwykłą prozą bez żadnej sekcji [..] to pomyłka modelu:
   // Description zawsze ma sekcje, więc taki blok jest First Message (karta „Pani Zbigniewa”).
   const misnamed = byLabel === "description" && (content.match(SECTION_HEADER) ?? []).length === 0;
+  const firstContentLine = stripMarkdown(content.split("\n").find((l) => l.trim()) ?? "");
+  const options =
+    isOptionsLabel(outerLabel) ||
+    (/^\[[^\]]+\]$/.test(firstContentLine) && isOptionsLabel(firstContentLine));
+  // Znacznik sceny ([🕰️ … | 🗓️ …]) jest zawsze pierwszą linią First Message: taki blok jest
+  // First Message także bez etykiety i samodzielnie (quick PL z myśleniem: FM w osobnej
+  // odpowiedzi pod zdaniem „Oto druga część — pierwsza wiadomość…”).
+  const scene = !strong && !options && startsWithSceneHeader(content);
   const kind = strong
     ? byContent
-    : misnamed
-      ? "firstMessage"
-      : byLabel !== "unknown"
-        ? byLabel
-        : byContent;
-  const labeled = !strong && byLabel !== "unknown";
+    : options
+      ? "unknown"
+      : misnamed || scene
+        ? "firstMessage"
+        : byLabel !== "unknown"
+          ? byLabel
+          : byContent;
+  const labeled = !strong && (byLabel !== "unknown" || scene);
   return { label, content, closed, tokenEstimate, kind, labeled };
 }
 
@@ -289,11 +428,27 @@ export function extractLabeledTags(outsideLines: string[]): string[] | undefined
     const line = outsideLines[i];
     if (!TAGS_LABEL.test(stripMarkdown(line))) continue;
     let rest = line.slice(line.indexOf(":") + 1).trim();
-    if (!stripMarkdown(rest)) rest = outsideLines.slice(i + 1).find((l) => l.trim()) ?? "";
+    if (!stripMarkdown(rest)) {
+      // Lista w następnej linii - ale nie zdanie („Press next for the First Message.”).
+      const next = outsideLines.slice(i + 1).find((l) => l.trim()) ?? "";
+      rest = isNextHint(next) || splitTagList(next).length < 2 ? "" : next;
+    }
+    // Zdanie po liście w tej samej linii („…, modern. Press next for the First Message.”).
+    rest = rest.split(/\.\s+(?=\p{Lu})/u)[0]!;
     const tags = uniqueTags(splitTagList(rest));
     if (tags.length) return tags;
   }
   return undefined;
+}
+
+const TAGS_SECTION = /^\[(?:tags|tagi)(?:\]\s*:?|\s*:)\s*(.+?)\]?\s*$/im;
+
+/** Tagi z sekcji `[Tags] a, b, …` (albo `[Tags: a, b]`) w Description. */
+export function tagsFromSection(description: string): string[] | undefined {
+  const match = TAGS_SECTION.exec(description);
+  if (!match) return undefined;
+  const tags = uniqueTags(splitTagList(match[1]!));
+  return tags.length ? tags : undefined;
 }
 
 export function extractTags(outsideLines: string[]): string[] | undefined {
@@ -312,14 +467,30 @@ export function extractTags(outsideLines: string[]): string[] | undefined {
   return undefined;
 }
 
+/** Etykieta imienia w języku karty (en / pl), także łączona („Imię / Przydomki:”). */
+const NAME_LABEL = String.raw`(?:Name|Full Name|Imię(?:\s+i\s+nazwisko)?|Nazwa)(?:\s*\/\s*[^:/\n]{1,30})*`;
+/** Nagłówek sekcji z danymi podstawowymi (en / pl). */
+const BASIC_INFO = String.raw`\[(?:Basic Info|Core Identity|Podstawowe informacje|Informacje podstawowe|Dane podstawowe)\]`;
+/** Pierwsza wartość bez etykiety, która imieniem nie jest (Aliases / Age… zamiast imienia). */
+const NOT_A_NAME =
+  /^(?:Name|Imię|Nazwa|Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)$|^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
+
 export function extractName(description: string): string | undefined {
-  const named = /^\W*Name\W*:\s*(.+)$/im.exec(description);
-  // Imię w tej samej linii co [Basic Info] albo w następnej (karta „Papa Bruno”).
-  const basic = /\[Basic Info\]\s*(?:Name\s*:\s*)?([^\n[]+)/i.exec(description);
+  // „Name:” na początku linii albo zaraz po nagłówku sekcji („[Podstawowe informacje] Imię: …”,
+  // karta „Jozin z Bazin”).
+  const named = new RegExp(
+    String.raw`^(?:\W*|\[[^\]\n]+\]\s*)${NAME_LABEL}\W*:\s*(.+)$`,
+    "im",
+  ).exec(description);
+  // Imię bez etykiety w tej samej linii co [Basic Info] albo w następnej (karta „Papa Bruno”).
+  const basic = new RegExp(
+    String.raw`${BASIC_INFO}\s*(?:${NAME_LABEL}\s*:\s*)?([^\n[]+)`,
+    "i",
+  ).exec(description);
   const raw = named?.[1] ?? basic?.[1];
   if (!raw) return undefined;
   const name = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]).replace(/[.,]$/, "");
-  if (!name || name.length > CARD_LIMITS.name || /^(Aliases|Age|Gender)\b/i.test(name)) {
+  if (!name || name.length > CARD_LIMITS.name || NOT_A_NAME.test(name) || /:/.test(name)) {
     return undefined;
   }
   return name;
@@ -372,6 +543,291 @@ export function fixMacros(text: string): { text: string; changed: boolean } {
   return { text: fixed, changed };
 }
 
+function wordSet(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+}
+
+function similarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let common = 0;
+  for (const w of a) if (b.has(w)) common++;
+  return common / (a.size + b.size - common);
+}
+
+/**
+ * Modyfikator: model oddaje pełny nowy tekst zmienionego pola, ale bywa, że bez etykiety
+ * (karta „Oren Vale”: dwa gołe bloki ```text). Blok bez etykiety przypisujemy do pola
+ * szkicu, do którego jest wyraźnie podobny i porównywalnie długi (cytat fragmentu w rozmowie
+ * nie nadpisze pola). Gdy model zgubił nagłówek pierwszej sekcji Description („[Basic Info]”),
+ * a reszta zaczyna się tak jak w szkicu, nagłówek wraca.
+ */
+function matchBlocksToCard(
+  blocks: Block[],
+  card: { description: string; firstMessage: string },
+): void {
+  const fields = [
+    { kind: "description" as const, text: card.description, words: wordSet(card.description) },
+    { kind: "firstMessage" as const, text: card.firstMessage, words: wordSet(card.firstMessage) },
+  ].filter((f) => f.text.trim());
+  for (const block of blocks) {
+    if (block.labeled || !["firstMessage", "unknown"].includes(block.kind)) continue;
+    const words = wordSet(block.content);
+    const scored = fields
+      .map((f) => ({ ...f, score: similarity(words, f.words) }))
+      .sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best || best.score < 0.3 || block.content.length < best.text.length * 0.4) continue;
+    if (scored[1] && scored[1].score >= best.score * 0.8) continue;
+    block.kind = best.kind;
+    block.labeled = true;
+    block.label = best.kind === "description" ? "Description" : "First Message";
+    if (best.kind === "description") block.content = restoreLeadingHeader(block.content, best.text);
+  }
+}
+
+function restoreLeadingHeader(content: string, current: string): string {
+  if ((content.match(SECTION_HEADER) ?? []).length > 0 && /^\s*\[/.test(content)) return content;
+  const lines = current.trim().split("\n");
+  const header = lines[0]?.trim() ?? "";
+  if (!/^\[[^\]]+\]$/.test(header)) return content;
+  const nextLine = lines
+    .slice(1)
+    .find((l) => l.trim())
+    ?.trim();
+  const firstLine = content
+    .split("\n")
+    .find((l) => l.trim())
+    ?.trim();
+  if (!nextLine || !firstLine) return content;
+  // Ta sama etykieta pola („Name:”) w pierwszej linii = zgubiony nagłówek sekcji.
+  const key = (line: string) => /^([^:]{1,40}):/.exec(line)?.[1]?.toLowerCase();
+  if (firstLine === nextLine || (key(firstLine) && key(firstLine) === key(nextLine))) {
+    return `${header}\n${content}`;
+  }
+  return content;
+}
+
+const EDIT_PAIR = /^\s*FIND\s*:[ \t]*\n?([\s\S]*?)\n\s*REPLACE\s*:[ \t]*\n?([\s\S]*)$/i;
+
+function isEditBlock(block: Block): boolean {
+  return /^\s*FIND\s*:/im.test(block.content) && /^\s*REPLACE\s*:/im.test(block.content);
+}
+
+/** Wyszukiwanie odporne na typografię modelu (cudzysłowy, myślniki, białe znaki). */
+function looseRegExp(find: string): RegExp {
+  const pattern = find
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      word
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/["“”„«»]/g, '["“”„«»]')
+        .replace(/['‘’`]/g, "['‘’`]")
+        .replace(/[-–—]/g, "[-–—]"),
+    )
+    .join("\\s+");
+  return new RegExp(pattern);
+}
+
+function replaceOnce(text: string, find: string, replacement: string): string | undefined {
+  const needle = find.trim();
+  if (!needle) return undefined;
+  let start = text.indexOf(needle);
+  let length = needle.length;
+  if (start < 0) {
+    const m = looseRegExp(needle).exec(text);
+    if (!m) return undefined;
+    start = m.index;
+    length = m[0].length;
+  }
+  let end = start + length;
+  // Usunięcie całej linii: bez pustej linii w miejscu usuniętej.
+  if (!replacement && (start === 0 || text[start - 1] === "\n") && text[end] === "\n") end += 1;
+  return text.slice(0, start) + replacement + text.slice(end);
+}
+
+/**
+ * Modyfikator: poprawki zamiast całych pól (recipe modifier >= 1.1). Blok z parami
+ * „FIND: / REPLACE:” zmienia tylko wskazany fragment pola szkicu. Pole z etykiety bloku
+ * („Description edit” / „First Message edit”), bez etykiety (albo gdy fragmentu tam nie ma):
+ * pole, w którym fragment występuje. Bloki poprawek są usuwane z listy bloków.
+ */
+function applyEditBlocks(
+  blocks: Block[],
+  card: { description: string; firstMessage: string } | undefined,
+  warnings: Set<ParseWarning>,
+): { description?: string; firstMessage?: string } {
+  const changed: { description?: string; firstMessage?: string } = {};
+  const edits = blocks.filter(isEditBlock);
+  for (const block of edits) blocks.splice(blocks.indexOf(block), 1);
+  if (!card) return changed;
+  const fields = { description: card.description, firstMessage: card.firstMessage };
+  for (const block of edits) {
+    const byLabel = classifyLabel(block.label);
+    const order: ("description" | "firstMessage")[] =
+      byLabel === "firstMessage"
+        ? ["firstMessage", "description"]
+        : ["description", "firstMessage"];
+    const pairs = block.content.split(/^(?=\s*FIND\s*:)/im).filter((s) => s.trim());
+    for (const pair of pairs) {
+      const m = EDIT_PAIR.exec(pair);
+      if (!m) continue;
+      const find = m[1].trim();
+      const replacement = m[2].trim();
+      const field = order.find((f) => replaceOnce(fields[f], find, replacement) !== undefined);
+      if (!field) {
+        warnings.add("edit_not_found");
+        continue;
+      }
+      fields[field] = replaceOnce(fields[field], find, replacement)!;
+      changed[field] = fields[field];
+    }
+  }
+  return changed;
+}
+
+/**
+ * Modyfikator (recipe >= 2.0): blok „Description sections” z samymi zmienionymi sekcjami
+ * (każda w całości) zmienia tylko te sekcje Description. Blok z etykietą „Description” albo
+ * bez etykiety też jest traktowany jako lista sekcji, gdy zaczyna się od nagłówka sekcji, a
+ * sekcji jest wyraźnie mniej niż w karcie (model pominął słowo „sections”). Zastosowane bloki
+ * są usuwane z listy bloków.
+ */
+function applySectionBlocks(
+  blocks: Block[],
+  description: string,
+  warnings: Set<ParseWarning>,
+  { collect = false }: { collect?: boolean } = {},
+): { description?: string; changed: string[] } {
+  let current = description;
+  const changed: string[] = [];
+  const currentCount = namedSectionCount(description);
+  for (const block of [...blocks]) {
+    if (block.kind === "imagePrompt" || block.kind === "continuation") continue;
+    if (block.labeled && block.kind === "firstMessage") continue;
+    const firstLine = block.content.split("\n").find((l) => l.trim()) ?? "";
+    const title = sectionTitle(firstLine);
+    if (title === null) continue;
+    const fewer = currentCount > 0 && namedSectionCount(block.content) < currentCount * 0.6;
+    if (collect) {
+      // Big Card: szkic sekcji z wywiadu. Propozycje do wyboru i pytania to nie sekcje karty;
+      // pełny Description (montaż końcowy, komenda „draft”) idzie zwykłą ścieżką.
+      if (isOptionsLabel(block.label) || isOptionsLabel(firstLine)) continue;
+      if (NOT_CARD_SECTION.test(title)) continue;
+      if (block.kind === "description" && !fewer) continue;
+    } else {
+      const explicit = /section|sekcj/i.test(block.label);
+      if (!explicit && !fewer) continue;
+    }
+    const patched = patchSections(current, block.content);
+    if (!patched) continue;
+    current = patched.text;
+    changed.push(...patched.changed);
+    if (!block.closed) warnings.add("truncated");
+    blocks.splice(blocks.indexOf(block), 1);
+  }
+  return changed.length ? { description: current, changed } : { changed };
+}
+
+/**
+ * Big Card: szkic sekcji pokazany markdownem zamiast blokiem z nagłówkiem
+ * („**Appearance Draft:**” i akapit kursywą, „Here's the finalized **Voice** draft:” - sesja
+ * „Lucia”). Etykieta: krótka linia ze słowem „draft”, nazwa sekcji przed nim (albo
+ * pogrubiona w zdaniu). Treść: kolejne linie do `---`, nagłówka, pogrubionej linii bez
+ * dwukropka (następna faza) albo linii statusu.
+ */
+const MD_DRAFT_LABEL =
+  /^\s*(?:#+\s*\**|\*\*)\s*(?:(?:revised|updated|final|new|finalized)\s+)?([\p{L}&']+(?: [\p{L}&']+){0,3}?)\s+draft(?:\s+so\s+far)?\s*(?:\([^)\n]{0,30}\))?\s*:?\s*\**\s*:?\s*$/iu;
+const MD_DRAFT_IN_SENTENCE = /\*\*([\p{L}&' ]{2,40})\*\*\s+(?:section\s+)?draft\b.*:\s*$/iu;
+/** Nazwy faz wywiadu, które w karcie mają inną sekcję (recipe Big Card, DESCRIPTION FORMAT). */
+const PHASE_SECTION: Record<string, string> = {
+  voice: "Speech",
+  motivation: "Goals & Motivation",
+  goals: "Goals & Motivation",
+  abilities: "Abilities & Limitations",
+};
+
+/** „**Updated Fears:**” - poprawka sekcji bez słowa „draft” (tylko istniejące sekcje szkicu). */
+const MD_UPDATED_LABEL =
+  /^\s*(?:#+\s*\**|\*\*)\s*((?:updated|revised|corrected|poprawion\w*|zaktualizowan\w*)\s+[\p{L}&' ]{2,40}?)\s*:?\s*\**\s*:?\s*$/iu;
+
+function markdownDraftTitle(
+  line: string,
+  known: ReadonlySet<string>,
+): { title: string; paragraph: boolean } | undefined {
+  if (line.length > 120) return undefined;
+  const updated = MD_UPDATED_LABEL.exec(line)?.[1];
+  if (updated) {
+    // Poprawka jednej sekcji: tylko akapit pod etykietą (dalej zwykle pytanie o zgodę).
+    const title = canonicalSectionTitle(updated, known);
+    if (known.has(sectionKey(title))) return { title, paragraph: true };
+  }
+  const raw = (MD_DRAFT_LABEL.exec(line) ?? MD_DRAFT_IN_SENTENCE.exec(line))?.[1]?.trim();
+  if (!raw || NOT_CARD_SECTION.test(raw) || /^(?:description|card|first message)$/i.test(raw)) {
+    return undefined;
+  }
+  const title = raw.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  return { title: PHASE_SECTION[raw.toLowerCase()] ?? title, paragraph: false };
+}
+
+function isDraftEnd(line: string): boolean {
+  const t = line.trim();
+  return (
+    /^(?:-{3,}|\*{3,}|_{3,})$/.test(t) ||
+    /^#/.test(t) ||
+    (/^\*\*[^*]+\*\*$/.test(t) && !/:\*\*$/.test(t)) ||
+    /^\**status\s*:/i.test(t)
+  );
+}
+
+function plainDraftLine(line: string): string {
+  return line
+    .replace(/\*\*([^*\n]+?)\*\*/g, "$1")
+    .replace(/(?<![\w*])\*([^*\n]+?)\*(?![\w*])/g, "$1");
+}
+
+export function markdownSectionDrafts(outside: readonly string[], draft = ""): string[] {
+  const known = new Set(
+    splitSections(draft).flatMap((s) => (s.title === null ? [] : [sectionKey(s.title)])),
+  );
+  const drafts: string[] = [];
+  for (let i = 0; i < outside.length; i++) {
+    const label = markdownDraftTitle(outside[i]!, known);
+    if (!label) continue;
+    const { title } = label;
+    let j = i + 1;
+    // Pusta linia i jedna linia `---` zaraz po etykiecie należą jeszcze do niej.
+    while (j < outside.length && !outside[j]!.trim()) j++;
+    if (j < outside.length && /^\s*-{3,}\s*$/.test(outside[j]!)) j++;
+    const body: string[] = [];
+    for (; j < outside.length && !isDraftEnd(outside[j]!); j++) {
+      if (label.paragraph && !outside[j]!.trim()) break;
+      body.push(plainDraftLine(outside[j]!));
+    }
+    const text = body.join("\n").trim();
+    if (!text) continue;
+    // Akapit kursywą (jedna sekcja): w tej samej linii co nagłówek, jak w karcie.
+    drafts.push(text.includes("\n") ? `[${title}]\n${text}` : `[${title}] ${text}`);
+    i = j - 1;
+  }
+  return drafts;
+}
+
+/**
+ * `[Likes] … [Dislikes] … [Fears] …` w jednej linii (szablon recipe) - każda sekcja w osobnej
+ * linii, żeby edytor pokazał je osobno (decyzja autora 2026-11-22).
+ */
+const LIKES_LINE = /^[ \t]*\[(?:Likes|Lubi|Upodobania)\b/i;
+const INLINE_LIKES_HEADER = /(\S)[ \t]+(?=\[(?:Dislikes|Fears|Nie lubi|Lęki|Obawy)\s*[\]:])/gi;
+
+export function splitLikesLine(description: string): string {
+  const gap = /\n[ \t]*\n[ \t]*\[/.test(description) ? "\n\n" : "\n";
+  return description
+    .split("\n")
+    .map((line) => (LIKES_LINE.test(line) ? line.replace(INLINE_LIKES_HEADER, `$1${gap}`) : line))
+    .join("\n");
+}
+
 /**
  * Parsuje jedną odpowiedź modelu. `previous` = poprzednia odpowiedź modelu,
  * potrzebna do sklejenia Description po ucięciu i „continue”.
@@ -384,6 +840,45 @@ export function parseAssistantMessage(
   const warnings = new Set<ParseWarning>();
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
+  // Persona usera: osobne pole, nigdy Description / First Message (wyjęta przed resztą logiki).
+  const personaBlock = blocks.find((b) => b.kind === "persona");
+  if (personaBlock) {
+    blocks.splice(blocks.indexOf(personaBlock), 1);
+    const persona = parsePersonaBlock(personaBlock.content);
+    if (persona) result.userPersona = persona;
+    if (!personaBlock.closed) warnings.add("truncated");
+  }
+  // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
+  const edited = applyEditBlocks(blocks, options.currentCard, warnings);
+  if (options.currentCard) {
+    const sections = applySectionBlocks(
+      blocks,
+      edited.description ?? options.currentCard.description,
+      warnings,
+    );
+    if (sections.description !== undefined) edited.description = sections.description;
+  } else if (options.sectionDraft !== undefined) {
+    const sections = applySectionBlocks(blocks, options.sectionDraft, warnings, { collect: true });
+    // Szkice w markdownie (bez bloku) - osobna lista, żeby niezastosowane nie trafiły do
+    // zwykłej logiki bloków (np. jako kontynuacja ucięcia).
+    const markdown = markdownSectionDrafts(outside, options.sectionDraft).map((content): Block => ({
+      label: "",
+      content,
+      closed: true,
+      kind: "unknown",
+      labeled: false,
+    }));
+    const fromMarkdown = applySectionBlocks(
+      markdown,
+      sections.description ?? options.sectionDraft,
+      warnings,
+      { collect: true },
+    );
+    const collected = fromMarkdown.description ?? sections.description;
+    if (collected !== undefined) edited.description = collected;
+  }
+  const hadEdits = edited.description !== undefined || edited.firstMessage !== undefined;
+  if (options.currentCard) matchBlocksToCard(blocks, options.currentCard);
 
   const phaseStatus = extractPhaseStatus(content);
   if (phaseStatus) result.phaseStatus = phaseStatus;
@@ -391,10 +886,17 @@ export function parseAssistantMessage(
   // Linia „Tags:” liczy się zawsze, także jako jedyna treść odpowiedzi (komenda „tags”).
   const labeledTags = extractLabeledTags(outside);
 
-  if (blocks.length === 0) {
-    result.warnings = ["no_blocks"];
+  if (blocks.length === 0 && !hadEdits) {
     if (labeledTags) result.tags = labeledTags;
+    if (result.userPersona) return finish(result, warnings);
+    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
     return result;
+  }
+  if (blocks.length === 0) {
+    // Same poprawki (modyfikator): pola po zmianach, bez reszty logiki bloków.
+    Object.assign(result, edited);
+    if (labeledTags) result.tags = labeledTags;
+    return finish(result, warnings);
   }
 
   const description = blocks.find((b) => b.kind === "description");
@@ -408,7 +910,9 @@ export function parseAssistantMessage(
     ? extractBlocks(previous).blocks.find((b) => b.kind === "description" && !b.closed)
     : undefined;
   const head = blocks[0];
-  const headIsFirstMessage = head.labeled && classifyLabel(head.label) === "firstMessage";
+  const headIsFirstMessage =
+    head.labeled &&
+    (classifyLabel(head.label) === "firstMessage" || startsWithSceneHeader(head.content));
   const resumed =
     !description &&
     (head.kind === "continuation" ||
@@ -446,16 +950,52 @@ export function parseAssistantMessage(
   }
   if (relationships) result.relationshipsTrim = relationships.content;
   if (imagePrompt) result.imagePrompt = imagePrompt.content.slice(0, CARD_LIMITS.imagePrompt);
+  // Poprawki FIND/REPLACE dla pól, których model nie oddał w całości.
+  result.description ??= edited.description;
+  result.firstMessage ??= edited.firstMessage;
 
+  // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty: pełnego Description
+  // albo First Message. Szkic sekcji z wywiadu Big Card się nie liczy - obok są pytania z
+  // opcjami po przecinku („B) Physical — scratching, biting, …” jako tagi, sesja Ariadne).
+  const fullDescription =
+    description !== undefined &&
+    (options.sectionDraft === undefined || namedSectionCount(description.content) >= 4);
+  const cardBlocks = Boolean(fullDescription || resumed || firstMessage || options.currentCard);
+  const tags =
+    labeledTags ??
+    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined) ??
+    // Bez linii „Tags:” - tagi z sekcji [Tags] pełnego Description (Big Card, q8_0, 2026-12-07).
+    (fullDescription && result.description ? tagsFromSection(result.description) : undefined);
+  if (tags) result.tags = tags;
+
+  return finish(result, warnings);
+}
+
+const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
+
+/**
+ * Blok „User Persona”: pierwsza linia „Name: …” (albo „Imię: …”) i opis persony. Bez linii
+ * z imieniem cały blok jest opisem (imię wpisze użytkownik).
+ */
+export function parsePersonaBlock(content: string): UserPersona | undefined {
+  const lines = content.trim().split("\n");
+  const name = PERSONA_NAME.exec(lines[0] ?? "")?.[1];
+  const description = (name ? lines.slice(1) : lines).join("\n").trim();
+  if (!name && !description) return undefined;
+  return {
+    name: stripMarkdown(name ?? "")
+      .replace(/^["„“]|["”]$/g, "")
+      .slice(0, PERSONA_LIMITS.name),
+    description: description.slice(0, PERSONA_LIMITS.description),
+  };
+}
+
+function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
   if (result.description) {
+    result.description = splitLikesLine(result.description);
     const name = extractName(result.description);
     if (name) result.name = name;
   }
-
-  // Tagi bez etykiety (sama lista po przecinkach) tylko obok bloków karty.
-  const tags =
-    labeledTags ?? (result.description || result.firstMessage ? extractTags(outside) : undefined);
-  if (tags) result.tags = tags;
 
   for (const key of ["description", "firstMessage", "relationshipsTrim", "name"] as const) {
     const value = result[key];
@@ -463,6 +1003,13 @@ export function parseAssistantMessage(
     const fixed = fixMacros(value);
     if (fixed.changed) {
       result[key] = fixed.text;
+      warnings.add("macros_fixed");
+    }
+  }
+  if (result.userPersona) {
+    const fixed = fixMacros(result.userPersona.description);
+    if (fixed.changed) {
+      result.userPersona = { ...result.userPersona, description: fixed.text };
       warnings.add("macros_fixed");
     }
   }

@@ -12,17 +12,48 @@ import {
 } from "./rating";
 import { filtersWhere, type CardFilters } from "./filters";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
-import type { CardFields } from "./schema";
+import { hasPersona, userPersonaSchema, type CardFields, type UserPersona } from "./schema";
+import { sceneStyleOf, type SceneHeaderStyle } from "./scene-header";
 
 /**
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
  * imagePrompt undefined = bez zmiany, "" = wyczyszczenie.
  */
-export type StoredCardFields = CardFields & { imagePrompt?: string };
+export type StoredCardFields = CardFields & {
+  imagePrompt?: string;
+  /** Znacznik sceny od modelu (`scene-header.ts`); undefined = bez zmiany, null = brak. */
+  sceneHeaderModel?: string | null;
+  /** Propozycja persony usera (nie w eksporcie); undefined = bez zmiany, null = usunięcie. */
+  userPersona?: UserPersona | null;
+};
+
+function userPersonaValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.userPersona === undefined) return undefined;
+  const p = fields.userPersona;
+  return hasPersona(p)
+    ? JSON.stringify({ name: p.name.trim(), description: p.description.trim() })
+    : null;
+}
+
+/** Persona z bazy (JSON) po walidacji; uszkodzona = brak. */
+export function parseStoredPersona(raw: string | null): UserPersona | null {
+  if (!raw) return null;
+  try {
+    const parsed = userPersonaSchema.safeParse(JSON.parse(raw));
+    return parsed.success && hasPersona(parsed.data) ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 function imagePromptValue(fields: StoredCardFields): string | null | undefined {
   if (fields.imagePrompt === undefined) return undefined;
   return fields.imagePrompt.trim() || null;
+}
+
+function sceneHeaderValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.sceneHeaderModel === undefined) return undefined;
+  return fields.sceneHeaderModel?.trim() || null;
 }
 import {
   canEditCard,
@@ -77,6 +108,10 @@ export interface CardView {
   tags: string[];
   /** Prompt do generatora obrazów (nie trafia do eksportu SillyTavern). */
   imagePrompt: string | null;
+  /** Znacznik sceny od modelu (przełącznik model / stałe w edytorze). */
+  sceneHeaderModel: string | null;
+  /** Propozycja persony usera do roleplayu z tą postacią (nie trafia do eksportu). */
+  userPersona: UserPersona | null;
   imageKey: string | null;
   version: number;
   createdAt: string;
@@ -125,6 +160,8 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
     firstMessage: row.firstMessage,
     tags: row.tags.map((t) => t.tag.name),
     imagePrompt: row.imagePrompt,
+    sceneHeaderModel: row.sceneHeaderModel,
+    userPersona: parseStoredPersona(row.userPersona),
     imageKey: row.imageKey,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -199,6 +236,8 @@ function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date)
     description: fields.description.trim(),
     firstMessage: fields.firstMessage.trim(),
     imagePrompt: imagePromptValue(fields) ?? null,
+    sceneHeaderModel: sceneHeaderValue(fields) ?? null,
+    userPersona: userPersonaValue(fields) ?? null,
     imageKey: source.imageKey,
     tokenEstimate: estimateTokens(fields.description),
     sourceRecipe: source.recipeKey,
@@ -252,12 +291,26 @@ export async function saveSessionToCard(
   sessionId: string,
   cardId: string,
   fields: StoredCardFields,
-): Promise<void> {
+  /** Obraz ze szkicu (undefined = bez zmiany). Zwraca poprzedni obraz, jeśli się zmienił. */
+  imageKey?: string | null,
+): Promise<string | null> {
   await updateCard(cardId, fields);
+  let previous: string | null = null;
+  if (imageKey) {
+    const current = await db.card.findUniqueOrThrow({
+      where: { id: cardId },
+      select: { imageKey: true },
+    });
+    if (current.imageKey !== imageKey) {
+      await db.card.update({ where: { id: cardId }, data: { imageKey } });
+      previous = current.imageKey;
+    }
+  }
   await db.creatorSession.update({
     where: { id: sessionId },
     data: { status: "FINISHED", cardId },
   });
+  return previous;
 }
 
 /**
@@ -306,6 +359,8 @@ export async function updateCard(id: string, fields: StoredCardFields): Promise<
         description: fields.description.trim(),
         firstMessage: fields.firstMessage.trim(),
         imagePrompt: imagePromptValue(fields),
+        sceneHeaderModel: sceneHeaderValue(fields),
+        userPersona: userPersonaValue(fields),
         tokenEstimate: estimateTokens(fields.description),
         version: { increment: 1 },
         tags: tagsCreate(fields.tags),
@@ -403,10 +458,13 @@ export interface GalleryItem {
   language: RecipeLanguage | null;
   /** Nazwa autora (konto) albo null dla karty gościa. */
   ownerName: string | null;
+  /** Styl znacznika sceny w First Message (domyślny styl w modyfikatorze / FM Builderze). */
+  sceneStyle: SceneHeaderStyle;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
   return {
+    sceneStyle: sceneStyleOf(row.firstMessage),
     id: row.id,
     name: row.name,
     tags: row.tags.map((t) => t.tag.name),

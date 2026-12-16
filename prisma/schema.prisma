@@ -24,20 +24,20 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model User {
-  id              String    @id @default(cuid())
-  email           String    @unique
-  username        String    @unique
-  role            String    @default("USER") // USER | ADMIN
-  status          String    @default("PENDING") // PENDING | ACTIVE | REJECTED | BLOCKED
+  id               String    @id @default(cuid())
+  email            String    @unique
+  username         String    @unique
+  role             String    @default("USER") // USER | ADMIN
+  status           String    @default("PENDING") // PENDING | ACTIVE | REJECTED | BLOCKED
   // Faza 4.1: +18 (showAdult) i NSFW (showNsfw, działa tylko razem z showAdult)
   showAdult        Boolean   @default(false)
   showNsfw         Boolean   @default(false)
   adultConfirmedAt DateTime? // potwierdzenie ukończenia 18 lat
-  locale          String    @default("pl") // pl | en
+  locale           String    @default("pl") // pl | en
   // guest_id przeglądarki z rejestracji: karty gościa przypinane do konta po akceptacji
-  pendingGuestId  String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  pendingGuestId   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   // Pola wymagane przez Better Auth (Faza 4; schemat do zweryfikowania z CLI Better Auth)
   name          String
@@ -49,6 +49,7 @@ model User {
   comments        Comment[]
   connections     ProviderConnection[]
   creatorSessions CreatorSession[]
+  personas        Persona[]
   reports         Report[]
   authSessions    Session[]
   accounts        Account[]
@@ -110,29 +111,31 @@ model Verification {
 // ---------------------------------------------------------------------------
 
 model Card {
-  id              String    @id @default(cuid())
-  ownerId         String?
-  guestId         String?
-  guestEditUntil  DateTime? // createdAt + 24 h dla kart gości
-  visibility      String // PUBLIC | PRIVATE
-  status          String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
-  name            String
-  searchName      String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
-  description     String
-  firstMessage    String
-  imagePrompt     String?   // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
-  rating          String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
-  artStyle        String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
-  cardSize        String    @default("BIG") // BIG | SMALL
-  language        String? // język treści karty: Polish | English (src/lib/recipes/languages.ts)
-  imageKey        String?
-  tokenEstimate   Int?
-  version         Int       @default(1)
-  sourceRecipe    String?
-  sourceRecipeVer String?
-  forkedFromId    String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  ownerId          String?
+  guestId          String?
+  guestEditUntil   DateTime? // createdAt + 24 h dla kart gości
+  visibility       String // PUBLIC | PRIVATE
+  status           String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
+  name             String
+  searchName       String    @default("") // name małymi literami (wyszukiwanie przenośne SQLite/PostgreSQL)
+  description      String
+  firstMessage     String
+  sceneHeaderModel String? // znacznik sceny od modelu (przełącznik model / stałe w First Message)
+  imagePrompt      String? // prompt do generatora obrazów; tylko w ArcVisione, nie w eksporcie ST
+  userPersona      String? // JSON {name, description}: propozycja persony usera; nie w eksporcie ST
+  rating           String    @default("SAFE") // SAFE | ADULT (+18) | NSFW
+  artStyle         String? // REALISTIC | SEMI_REALISTIC | ANIME | ... (src/lib/cards/rating.ts)
+  cardSize         String    @default("BIG") // BIG | SMALL
+  language         String? // język treści karty: Polish | English (src/lib/recipes/languages.ts)
+  imageKey         String?
+  tokenEstimate    Int?
+  version          Int       @default(1)
+  sourceRecipe     String?
+  sourceRecipeVer  String?
+  forkedFromId     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   owner      User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   forkedFrom Card?            @relation("CardForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
@@ -141,6 +144,7 @@ model Card {
   favorites  Favorite[]
   comments   Comment[]
   sessions   CreatorSession[]
+  personas   Persona[]
 
   @@index([visibility, status, rating, createdAt])
   @@index([searchName])
@@ -221,17 +225,37 @@ model CreatorSession {
   @@index([cardId])
 }
 
+// Persona użytkownika do SillyTavern (Persona Creator albo propozycja z karty). Zawsze prywatna
+// (tylko właściciel). `cardId` = karta, do której pasuje; link pokazywany tylko przez visibility.ts.
+model Persona {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String
+  cardId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  card  Card? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@index([cardId])
+}
+
 model ProviderConnection {
-  id        String   @id @default(cuid())
-  userId    String
-  label     String
-  type      String // OPENROUTER | OPENAI | ANTHROPIC
-  model     String
-  keyCipher Bytes
-  keyIv     Bytes
-  keyTag    Bytes
-  keyHint   String
-  createdAt DateTime @default(now())
+  id            String   @id @default(cuid())
+  userId        String
+  label         String
+  type          String // OPENROUTER | OPENAI | ANTHROPIC
+  model         String
+  keyCipher     Bytes
+  keyIv         Bytes
+  keyTag        Bytes
+  keyHint       String
+  /// Okno kontekstu modelu, jeśli provider je podaje (OpenRouter); inaczej PUBLIC_LLM_CONTEXT.
+  contextLength Int?
+  createdAt     DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -261,8 +285,28 @@ model Report {
 model RateLimitEvent {
   id        String   @id @default(cuid())
   subject   String // guest:..., user:..., ip:...
-  action    String // session_start | message | comment | card_save
+  action    String // session_start | message | message_undo | comment | card_save
   createdAt DateTime @default(now())
 
   @@index([subject, action, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Konfiguracja z panelu admina
+// ---------------------------------------------------------------------------
+
+/// Recipe zmieniony przez admina: zastępuje plik recipes/*.yaml (plik = wersja bazowa).
+model RecipeOverride {
+  key         String   @id // RecipeKey (builder | quick | ...)
+  yaml        String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Ustawienie modelu AI z panelu admina (nadpisuje wartość z .env). Wartość jako tekst.
+model AppSetting {
+  key         String   @id // np. LOCAL_LLM_MAX_TOKENS
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }

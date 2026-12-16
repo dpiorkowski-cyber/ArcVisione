@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import { SceneHeaderControls } from "@/components/cards/scene-header-controls";
 import {
   RatingPermissionNotice,
   useRefreshOnFocus,
@@ -11,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DescriptionEditor } from "@/components/cards/description-editor";
+import { ExpandableTextarea } from "@/components/cards/expandable-textarea";
+import { ScrollTopButton } from "@/components/layout/scroll-top-button";
 import { useRouter } from "@/i18n/navigation";
 import {
   artStyleSchema,
@@ -63,8 +67,9 @@ const knownErrors = new Set<string>([
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-panel";
 
+// Też na każdej <option>: opcje dziedziczą kolor z <select>, więc SAFE potrzebuje własnego.
 const ratingText: Record<CardRating, string> = {
-  SAFE: "",
+  SAFE: "text-foreground",
   ADULT: "text-orange-500",
   NSFW: "text-red-500",
 };
@@ -80,6 +85,7 @@ interface Props {
 
 export function ManualCardForm({ ownerKind, maxRating }: Props) {
   const t = useTranslations("ManualCard");
+  const tc = useTranslations("Card");
   const c = useTranslations("Categories");
   const locale = useLocale();
   const router = useRouter();
@@ -235,7 +241,7 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
               className={`${selectClass} ${ratingText[rating]}`}
             >
               {cardRatings.map((r) => (
-                <option key={r} value={r}>
+                <option key={r} value={r} className={ratingText[r]}>
                   {c(`ratings.${r}`)}
                 </option>
               ))}
@@ -395,11 +401,11 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-description`}>Description</Label>
-            <Textarea
+            <DescriptionEditor
               id={`${ids}-description`}
               value={description}
               maxLength={CARD_LIMITS.description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
               rows={12}
               className="font-mono text-xs"
               required
@@ -407,13 +413,20 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${ids}-first`}>First Message</Label>
-            <Textarea
+            <ExpandableTextarea
               id={`${ids}-first`}
               value={firstMessage}
               maxLength={CARD_LIMITS.firstMessage}
               onChange={(e) => setFirstMessage(e.target.value)}
               rows={8}
               className="font-mono text-xs"
+              expandLabel={tc("expand")}
+              collapseLabel={tc("collapse")}
+            />
+            <SceneHeaderControls
+              firstMessage={firstMessage}
+              modelLine={null}
+              onChange={setFirstMessage}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -430,6 +443,8 @@ export function ManualCardForm({ ownerKind, maxRating }: Props) {
           </div>
         </div>
       </div>
+      {/* Zapis jest na górze formularza: przy długich polach szybki powrót. */}
+      <ScrollTopButton className="self-start" />
     </form>
   );
 }

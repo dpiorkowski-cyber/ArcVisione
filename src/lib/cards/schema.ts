@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCENE_HEADER_MAX, sceneVariantSchema } from "./scene-header";
 
 // Szkic karty w kreatorze (CreatorSession.draft). Bez importów serwerowych:
 // używany także w komponentach klienckich.
@@ -11,6 +12,20 @@ export const CARD_LIMITS = {
   tag: 40,
   imagePrompt: 4_000,
 } as const;
+
+/**
+ * Persona użytkownika do SillyTavern (Persona Creator albo propozycja na końcu kreatora karty).
+ * Nigdy nie trafia do eksportu karty (eksport używa wyłącznie `cardFieldsSchema`).
+ */
+export const PERSONA_LIMITS = { name: 100, description: 8_000 } as const;
+export const userPersonaSchema = z.object({
+  name: z.string().max(PERSONA_LIMITS.name),
+  description: z.string().max(PERSONA_LIMITS.description),
+});
+export type UserPersona = z.infer<typeof userPersonaSchema>;
+export const emptyPersona = (): UserPersona => ({ name: "", description: "" });
+export const hasPersona = (p: UserPersona | null | undefined): p is UserPersona =>
+  Boolean(p && (p.name.trim() || p.description.trim()));
 
 export const cardFieldsSchema = z.object({
   name: z.string().max(CARD_LIMITS.name),
@@ -32,6 +47,10 @@ export type DraftFields = z.infer<typeof draftFieldsSchema>;
 /** Treść karty przy zapisie/edycji: imagePrompt opcjonalny (brak = bez zmiany). */
 export const storedFieldsSchema = cardFieldsSchema.extend({
   imagePrompt: z.string().max(CARD_LIMITS.imagePrompt).optional(),
+  /** Znacznik sceny od modelu (brak = bez zmiany, null = usunięcie). */
+  sceneHeaderModel: z.string().max(SCENE_HEADER_MAX).nullable().optional(),
+  /** Propozycja persony usera (brak = bez zmiany, null = usunięcie). Nie w eksporcie. */
+  userPersona: userPersonaSchema.nullable().optional(),
 });
 
 export const editableFields = [
@@ -49,6 +68,7 @@ export const parseWarningSchema = z.enum([
   "continuation_merged",
   "partial_description",
   "macros_fixed",
+  "edit_not_found",
 ]);
 export type ParseWarning = z.infer<typeof parseWarningSchema>;
 
@@ -74,6 +94,16 @@ export const cardDraftSchema = cardFieldsSchema.extend({
    * przez visibility.ts). Ustawiana wyłącznie przez serwer przy tworzeniu sesji.
    */
   sourceCardId: z.string().max(64).nullable().default(null),
+  /**
+   * Znacznik sceny (`scene-header.ts`): ostatnia wersja od modelu i wariant w First Message
+   * (`fixed` = stała godzina, data i pogoda). Starsze szkice nie mają tego pola.
+   */
+  scene: z
+    .object({
+      model: z.string().max(SCENE_HEADER_MAX).nullable(),
+      variant: sceneVariantSchema,
+    })
+    .default({ model: null, variant: "model" }),
   /** Pola poprawione ręcznie: parser ich nie nadpisuje. */
   edited: z.object({
     name: z.boolean(),
@@ -81,9 +111,30 @@ export const cardDraftSchema = cardFieldsSchema.extend({
     firstMessage: z.boolean(),
     tags: z.boolean(),
     imagePrompt: z.boolean().default(false),
+    userPersona: z.boolean().default(false),
   }),
+  /** Persona usera od modelu (blok „User Persona”); starsze szkice nie mają tego pola. */
+  userPersona: userPersonaSchema.default(emptyPersona),
+  /** Wersja modelu, gdy persona była poprawiona ręcznie. */
+  pendingPersona: userPersonaSchema.nullable().default(null),
   /** Wersje modelu dla pól poprawionych ręcznie (do „Zastąp wersją modelu”). */
   pending: draftFieldsSchema.partial(),
+  /**
+   * Ostatni Description od modelu (podstawa scalania sekcja po sekcji, `section-merge.ts`).
+   * Starsze szkice nie mają tego pola.
+   */
+  descriptionModel: z.string().max(CARD_LIMITS.description).nullable().default(null),
+  /** Propozycje modelu dla sekcji Description poprawionych ręcznie (osobno dla każdej). */
+  pendingSections: z
+    .array(
+      z.object({
+        key: z.string().max(80),
+        title: z.string().max(80),
+        text: z.string().max(CARD_LIMITS.description),
+      }),
+    )
+    .max(40)
+    .default([]),
   /** Indeks ostatniej przetworzonej wiadomości rozmowy (-1 = żadna). */
   parsedThrough: z.number().int().min(-1),
   tokenEstimate: z.number().int().nonnegative().nullable(),
@@ -101,14 +152,20 @@ export function emptyDraft(): CardDraft {
     imagePrompt: "",
     imageKey: null,
     sourceCardId: null,
+    scene: { model: null, variant: "model" },
     edited: {
       name: false,
       description: false,
       firstMessage: false,
       tags: false,
       imagePrompt: false,
+      userPersona: false,
     },
+    userPersona: emptyPersona(),
+    pendingPersona: null,
     pending: {},
+    descriptionModel: null,
+    pendingSections: [],
     parsedThrough: -1,
     tokenEstimate: null,
     phaseStatus: null,
