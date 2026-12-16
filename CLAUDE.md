@@ -67,6 +67,9 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - Kroki wymagające sprzętu autora (Lemonade, firewall Windows, Tailscale, import do
   SillyTavern) wpisuj do "Blokery", nie obchodź ich.
 - Nigdy nie pushuj na `main` i nie mergeuj gałęzi faz. To robi autor.
+- Commity z adresem noreply (`git config user.email 323630827+dpiorkowski-cyber@users.noreply.github.com`
+  w repo; GitHub odrzuca push z prywatnym e-mailem). Pracujesz tylko w `ArcVisione-dev`; publiczne
+  `ArcVisione` aktualizuje wyłącznie autor skryptem `publish-public` (też w chmurze nie ruszać).
 - Przed większą zmianą pokaż plan plików, potem pisz kod.
 - Nie dodawaj zależności bez uzasadnienia.
 
@@ -216,6 +219,8 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   (ręczne zmiany kodu = przerwanie), kopia `data\` + `.env` do `data\backups\<czas>\`, błąd builda /
   migracji = powrót do poprzedniej wersji. Zapamiętany katalog produkcji: `data\update-prod.json`.
   Test: `-Target <katalog>` (bez zapamiętywania), odpowiedzi na stdin.
+- Repo: prywatne (praca, gałęzie faz, HANDOFF) = `dpiorkowski-cyber/ArcVisione-dev` (`origin`);
+  publiczne `dpiorkowski-cyber/ArcVisione` - nigdy nie pushuj tam ręcznie, tylko skryptem poniżej.
 - `SKRYPTY\publish-public.bat` (`-DryRun` = podgląd, `-Target <url>` za pierwszym razem) - publikacja
   `main` do publicznego repo przez `git filter-repo` (bez plików prywatnych i starych fixture'ów,
   e-mail -> noreply). Push bez --force; listy w skrypcie zmieniać tylko świadomie (inne hashe).
