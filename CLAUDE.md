@@ -216,6 +216,8 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   (ręczne zmiany kodu = przerwanie), kopia `data\` + `.env` do `data\backups\<czas>\`, błąd builda /
   migracji = powrót do poprzedniej wersji. Zapamiętany katalog produkcji: `data\update-prod.json`.
   Test: `-Target <katalog>` (bez zapamiętywania), odpowiedzi na stdin.
+- Repo: prywatne (praca, gałęzie faz, HANDOFF) = `dpiorkowski-cyber/ArcVisione-dev` (`origin`);
+  publiczne `dpiorkowski-cyber/ArcVisione` - nigdy nie pushuj tam ręcznie, tylko skryptem poniżej.
 - `SKRYPTY\publish-public.bat` (`-DryRun` = podgląd, `-Target <url>` za pierwszym razem) - publikacja
   `main` do publicznego repo przez `git filter-repo` (bez plików prywatnych i starych fixture'ów,
   e-mail -> noreply). Push bez --force; listy w skrypcie zmieniać tylko świadomie (inne hashe).
