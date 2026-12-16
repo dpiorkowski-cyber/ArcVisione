@@ -6,8 +6,11 @@ describe("loader recipe", () => {
   it.each(recipeKeySchema.options)("wczytuje i waliduje recipe %s", (key) => {
     const recipe = getRecipe(key);
     expect(recipe.version).toMatch(/^\d+\.\d+\.\d+$/);
-    // Persona: koncept opcjonalny (bez niego model zaczyna od pytań).
-    expect(recipe.parameters.some((p) => p.requirement === "user_prompt")).toBe(key !== "persona");
+    // Persona: koncept opcjonalny (bez niego model zaczyna od pytań). Generator wpisów: polecenie
+    // opcjonalne, resztę parametrów wypełnia aplikacja.
+    expect(recipe.parameters.some((p) => p.requirement === "user_prompt")).toBe(
+      key !== "persona" && key !== "lorebook-generator",
+    );
     expect(recipe.activities.length).toBeGreaterThan(0);
   });
 

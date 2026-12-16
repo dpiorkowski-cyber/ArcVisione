@@ -17,11 +17,13 @@ describe("splitReply / compactReply", () => {
     expect(parts.some((p) => p.kind === "text" && p.text.includes("Tags: archivist"))).toBe(true);
   });
 
-  it("compactReply zastępuje bloki notką, proza zostaje", () => {
+  it("compactReply usuwa bloki bez notki w ich miejscu, proza zostaje", () => {
     const compact = compactReply(fixture("happy/03.md"));
     expect(compact).not.toContain("```");
-    expect(compact).toContain("[First Message: applied to the card");
+    expect(compact).not.toContain("applied to the card");
+    expect(compact).not.toContain("[Personality:");
     expect(compact).toContain("Anything else to change?");
+    expect(compactReply("Factions\n```text\nType: faction\n```")).toBe("OK.");
   });
 
   it("odpowiedź bez bloków i ucięty blok bez zmian", () => {

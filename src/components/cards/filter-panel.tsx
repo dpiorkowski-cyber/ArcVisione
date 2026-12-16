@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // „Odsłoń grafiki” działa tylko na bieżącej stronie - po przejściu dalej obrazy NSFW
 // znowu są rozmyte. Nowe filtry: kolejna sekcja <FilterSection> poniżej.
 
-type Pathname = "/" | "/me/cards";
+type Pathname = "/" | "/me/cards" | "/open-world";
 
 interface Props {
   pathname: Pathname;

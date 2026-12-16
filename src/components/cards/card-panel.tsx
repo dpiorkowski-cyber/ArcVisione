@@ -45,6 +45,8 @@ interface Props {
   onCommand?: (command: string) => void;
   /** Sekcje Description z układu recipe: puste do wypełnienia, wypełnione wyróżnione. */
   expectedSections?: readonly ExpectedSection[];
+  /** Przed eksportem: zapis szkicu na serwerze (kreator świata bierze stamtąd lorebook). */
+  beforeExport?: () => Promise<void>;
 }
 
 type ImageErrorKey = "image_too_large" | "image_unsupported" | "image_invalid" | "generic";
@@ -66,6 +68,7 @@ export function CardPanel({
   commandsDisabled = false,
   onCommand,
   expectedSections,
+  beforeExport,
 }: Props) {
   const t = useTranslations("Card");
   const ids = useId();
@@ -81,6 +84,10 @@ export function CardPanel({
     description: draft.description,
     firstMessage: draft.firstMessage,
     tags: draft.tags,
+    // Kreator świata: warianty startu i narrator (serwer odrzuca narratora poza kartą świata).
+    ...(draft.alternateGreetings?.length ? { alternateGreetings: draft.alternateGreetings } : {}),
+    ...(draft.systemPrompt?.trim() ? { systemPrompt: draft.systemPrompt } : {}),
+    ...(draft.postHistory?.trim() ? { postHistory: draft.postHistory } : {}),
   };
   const issues = lintCard(fields);
   const canExport = !issues.includes("name_missing") && !issues.includes("description_missing");
@@ -112,6 +119,7 @@ export function CardPanel({
     setExporting(format);
     setExportError(false);
     try {
+      await beforeExport?.();
       const res = await fetch(`/api/sessions/${sessionId}/export`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

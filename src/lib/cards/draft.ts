@@ -1,12 +1,21 @@
 import { estimateTokens } from "@/lib/llm/tokens";
+import {
+  emptyEntry,
+  LOREBOOK_LIMITS,
+  type EntryCategory,
+  type EntryFields,
+} from "@/lib/lorebooks/schema";
+import { worldEntryDefaults, type ParsedEntry } from "@/lib/lorebooks/world-blocks";
 import { syncTagsSection } from "./description-sections";
 import { parseAssistantMessage, type ParseOptions } from "./parser";
 import { applyPendingSection, mergeModelDescription } from "./section-merge";
 import { applySceneVariant, modelSceneLine, type SceneVariant } from "./scene-header";
 import {
   editableFields,
+  CARD_LIMITS,
   type CardDraft,
   type CardFields,
+  type DraftEntry,
   type DraftFields,
   type EditableField,
   type UserPersona,
@@ -16,6 +25,33 @@ import {
 
 export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAssistantMessage>) {
   const next: CardDraft = { ...draft, pending: { ...draft.pending } };
+  // Kreator świata: cały etap startu bez bloku „First Message” (same „Alternate Greeting”, test
+  // autora 2026-12-07) - karta bez First Message dostaje pierwszy wariant, reszta zostaje
+  // wariantami. Karta ST bez First Message nie ma czym zacząć rozmowy.
+  if (
+    parsed.firstMessage === undefined &&
+    parsed.greetingsReplaceAll &&
+    (parsed.alternateGreetings?.length ?? 0) > 1 &&
+    !draft.firstMessage.trim() &&
+    !draft.edited.firstMessage
+  ) {
+    const [first, ...rest] = parsed.alternateGreetings!;
+    parsed = { ...parsed, firstMessage: first, alternateGreetings: rest };
+  }
+  // Kreator świata: jeden wariant startu bez pełnego etapu = poprawka tego, który jest najbardziej
+  // podobny (albo nowy wariant), a nie zastąpienie całej listy.
+  if (parsed.alternateGreetings && !parsed.greetingsReplaceAll) {
+    const base = draft.edited.alternateGreetings
+      ? (draft.pending.alternateGreetings ?? draft.alternateGreetings ?? [])
+      : (draft.alternateGreetings ?? []);
+    parsed = { ...parsed, alternateGreetings: mergeGreetings(base, parsed.alternateGreetings) };
+  }
+  if (parsed.lorebookEntries?.length) {
+    next.lorebook = {
+      ...draft.lorebook,
+      entries: mergeEntries(draft.lorebook.entries, parsed.lorebookEntries),
+    };
+  }
   // Znacznik sceny od modelu: zapamiętany (przełącznik model / stałe), w tekście wybrany wariant.
   if (parsed.firstMessage !== undefined) {
     const modelLine = modelSceneLine(parsed.firstMessage);
@@ -76,15 +112,153 @@ export function applyParsed(draft: CardDraft, parsed: ReturnType<typeof parseAss
   }
   if (parsed.tokenEstimate !== undefined) next.tokenEstimate = parsed.tokenEstimate;
   if (parsed.phaseStatus) next.phaseStatus = parsed.phaseStatus;
-  if (parsed.description !== undefined || parsed.firstMessage !== undefined) {
+  if (
+    parsed.description !== undefined ||
+    parsed.firstMessage !== undefined ||
+    parsed.lorebookEntries?.length ||
+    parsed.alternateGreetings?.length
+  ) {
     next.warnings = parsed.warnings;
   } else if (
     parsed.warnings.includes("partial_description") ||
-    parsed.warnings.includes("edit_not_found")
+    parsed.warnings.includes("edit_not_found") ||
+    parsed.warnings.includes("blocks_omitted")
   ) {
     next.warnings = parsed.warnings;
   }
   return next;
+}
+
+function wordSet(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+}
+
+function similarity(a: string, b: string): number {
+  const x = wordSet(a);
+  const y = wordSet(b);
+  if (x.size === 0 || y.size === 0) return 0;
+  let common = 0;
+  for (const w of x) if (y.has(w)) common++;
+  return common / Math.min(x.size, y.size);
+}
+
+/** Poprawione warianty startu podmieniają najbardziej podobny istniejący, nowe są dopisywane. */
+export function mergeGreetings(current: readonly string[], incoming: readonly string[]): string[] {
+  const next = [...current];
+  for (const greeting of incoming) {
+    let best = -1;
+    let score = 0.35;
+    next.forEach((g, i) => {
+      const s = similarity(g, greeting);
+      if (s > score) {
+        score = s;
+        best = i;
+      }
+    });
+    if (best >= 0) next[best] = greeting;
+    else if (next.length < CARD_LIMITS.alternateGreetings) next.push(greeting);
+  }
+  return next;
+}
+
+/** Stały klucz wpisu w UI (bez `crypto.randomUUID`, niedostępnego przez HTTP w LAN). */
+export function newEntryKey(entries: readonly DraftEntry[], seed: string): string {
+  let hash = 0;
+  for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const base = `e${entries.length.toString(36)}${hash.toString(36)}`.slice(0, 30);
+  const taken = new Set(entries.map((e) => e.key));
+  let key = base;
+  for (let i = 2; taken.has(key); i++) key = `${base}-${i}`;
+  return key;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Wpisy od modelu: ta sama nazwa = nowa wersja wpisu (poprawiony ręcznie: do `pending`),
+ * inna = nowy wpis na końcu (w limicie wpisów).
+ */
+export function mergeEntries(
+  current: readonly DraftEntry[],
+  incoming: readonly ParsedEntry[],
+): DraftEntry[] {
+  const entries = [...current];
+  for (const entry of incoming) {
+    // Styl pisania jest jeden na lorebook: nowy wpis stylu to nowa wersja istniejącego.
+    const isStyle = entry.fields.category === "style";
+    const i = entries.findIndex(
+      (e) =>
+        sameName(e.fields.name, entry.fields.name) || (isStyle && e.fields.category === "style"),
+    );
+    if (i >= 0) {
+      const existing = entries[i]!;
+      entries[i] = existing.edited
+        ? { ...existing, pending: entry.fields }
+        : { ...existing, fields: entry.fields, pending: null, uncertain: entry.uncertain };
+    } else if (entries.length < LOREBOOK_LIMITS.entries) {
+      entries.push({
+        key: newEntryKey(entries, entry.fields.name),
+        entryId: null,
+        fields: entry.fields,
+        stExtra: {},
+        edited: false,
+        pending: null,
+        uncertain: entry.uncertain,
+      });
+    }
+  }
+  return entries;
+}
+
+/** Ręczna zmiana wpisu (model go potem nie nadpisze, tylko zaproponuje wersję). */
+export function editEntry(draft: CardDraft, key: string, fields: EntryFields): CardDraft {
+  return mapEntries(draft, (e) => (e.key === key ? { ...e, fields, edited: true } : e));
+}
+
+/** Przyjęcie (`accept`) albo odrzucenie wersji modelu dla wpisu poprawionego ręcznie. */
+export function resolveEntryPending(
+  draft: CardDraft,
+  key: string,
+  action: "accept" | "reject",
+): CardDraft {
+  return mapEntries(draft, (e) =>
+    e.key !== key || !e.pending
+      ? e
+      : action === "accept"
+        ? { ...e, fields: e.pending, pending: null, edited: false }
+        : { ...e, pending: null },
+  );
+}
+
+export function removeEntry(draft: CardDraft, key: string): CardDraft {
+  return {
+    ...draft,
+    lorebook: { ...draft.lorebook, entries: draft.lorebook.entries.filter((e) => e.key !== key) },
+  };
+}
+
+export function addEntry(draft: CardDraft, category: EntryCategory): CardDraft {
+  const entries = draft.lorebook.entries;
+  if (entries.length >= LOREBOOK_LIMITS.entries) return draft;
+  const entry: DraftEntry = {
+    key: newEntryKey(entries, `${category}-${entries.length}`),
+    entryId: null,
+    fields: { ...emptyEntry(category), ...worldEntryDefaults(category) },
+    stExtra: {},
+    edited: true,
+    pending: null,
+    uncertain: false,
+  };
+  return { ...draft, lorebook: { ...draft.lorebook, entries: [...entries, entry] } };
+}
+
+/** Znacznik „do sprawdzenia” zdjęty przez użytkownika. */
+export function clearUncertain(draft: CardDraft, key: string): CardDraft {
+  return mapEntries(draft, (e) => (e.key === key ? { ...e, uncertain: false } : e));
+}
+
+function mapEntries(draft: CardDraft, fn: (e: DraftEntry) => DraftEntry): CardDraft {
+  return { ...draft, lorebook: { ...draft.lorebook, entries: draft.lorebook.entries.map(fn) } };
 }
 
 /** Przetwarza odpowiedzi modelu, których szkic jeszcze nie widział. */

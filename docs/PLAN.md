@@ -174,6 +174,32 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 
 ---
 
+## Faza 5.2 - Wersje kart i eksport V3 (propozycja autora 2026-12-09)
+
+Zakres do potwierdzenia przez autora przed startem (plan plików jak przy każdej fazie).
+
+- Wersjonowanie kart: historia zmian (migawka pól przy każdym zapisie, `Card.version` już
+  jest), podgląd i przywrócenie starszej wersji przez właściciela.
+- Forki z atrybucją dla wszystkich kart (kolumna `forkedFromId` już jest, dziś używa jej tylko
+  kompresor): „Zrób własną wersję” na stronie cudzej karty, link do źródła, licznik forków.
+  Fork widoczny wg `visibility.ts` (karta źródłowa niewidoczna = brak linku).
+- Warianty First Message dla kart postaci: generowanie kolejnych wariantów w kreatorze /
+  edytorze (zapis i eksport `alternate_greetings` już działają, warianty tworzy dziś tylko
+  kreator świata).
+- Eksport V3 (`chara_card_v3`, chunk PNG `ccv3` obok `chara` V2) z lorebookiem w
+  `character_book` (V2 z `character_book` już jest; import V3 też). Po zmianie: ręczny test
+  importu w SillyTavern.
+- Serwery LLM w tailnecie jako provider (tylko admin): adres OpenAI-compatible podany przez
+  admina, dozwolony tylko w tailnecie (`*.ts.net` / 100.64.0.0/10), sprawdzany przy zapisie i
+  przy każdym połączeniu (ochrona przed SSRF). Do ustalenia: czy taki serwer traktujemy jak
+  lokalny przy kategorii NSFW (dziś NSFW tylko `providerRef: local`).
+- Kompresja kontekstu rozmowy kreatora, także lokalnie (Lemonade, `LOCAL_LLM_CONTEXT`) i dla
+  providerów z mniejszym oknem: gdy sesja zbliża się do limitu (dziś tylko ostrzeżenie z
+  `contextUsage`), starsze wiadomości streszczane / kompaktowane jak w Modyfikatorze 2.0
+  (`toModelMessages`). Bieżący szkic karty zawsze w całości. Tryb mock musi to pokrywać.
+
+---
+
 ## Faza 6 - Społeczność (2-3 wieczory)
 
 - Ulubione (przełącznik, lista, licznik, sortowanie "popularne").
@@ -202,13 +228,12 @@ odchudza się do kopii Small; Stop przerywa generowanie bez blokowania kolejki.
 
 ## Faza 9 - Backlog
 
-- Wersjonowanie kart, historia zmian, forki z atrybucją.
-- Warianty First Message jako `alternate_greetings`.
-- Eksport V3 (`ccv3`), lorebook (`character_book`).
-- Kompresja kontekstu dla providerów z mniejszym oknem.
-- Serwery LLM w tailnecie jako provider (tylko admin).
-- Edycja recipe z panelu admina.
-- Kilka obrazów domyślnych / monogram.
+- Obrazy domyślne: dziś każda karta bez obrazu ma ten sam `public/default-avatar.png`;
+  zamiast tego kilka wariantów albo monogram (inicjały imienia na kolorowym tle, kolor z nazwy).
+
+Zrobione poza backlogiem (dla porządku): edycja recipe z panelu admina (`RecipeOverride`,
+poprawki 2026-11-21), `alternate_greetings` i `character_book` w eksporcie V2 (Faza 5.1).
+
 - Ręczne testy własnych połączeń API (Faza 5) z prawdziwym kluczem OpenRouter / OpenAI /
   Anthropic - lista w `docs/HANDOFF.md` („Backlog: testy własnych połączeń API”); odłożone
   2026-11-22, bo autor nie ma teraz klucza zewnętrznego modelu.

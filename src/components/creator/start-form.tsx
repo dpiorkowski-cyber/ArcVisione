@@ -21,7 +21,7 @@ import {
   type SceneVariant,
 } from "@/lib/cards/scene-header";
 import { recipeLanguages, type RecipeLanguage } from "@/lib/recipes/languages";
-import type { CreatorMode } from "@/lib/recipes/schema";
+import { isWorldMode, type CreatorMode } from "@/lib/recipes/schema";
 
 type FormError =
   | "rating_not_allowed"
@@ -75,7 +75,8 @@ interface Props {
   /** Parametr z requirement: user_prompt (`concept` albo `card`). */
   promptKey: "concept" | "card";
   /** Klucz tekstów pola w słowniku (kompresor: `compressCard`, modyfikator: `modifyCard`). */
-  promptTextKey: "concept" | "card" | "compressCard" | "modifyCard" | "personaConcept";
+  promptTextKey:
+    "concept" | "card" | "compressCard" | "modifyCard" | "personaConcept" | "worldConcept";
   /** Przełączniki on/off z recipe (domyślnie off). */
   toggles?: readonly "interview"[];
   hasNsfw: boolean;
@@ -90,6 +91,10 @@ interface Props {
   initialSource?: SourceOption | null;
   /** Własne połączenia zalogowanego (Faza 5); gość: brak (tylko model lokalny). */
   providerOptions?: ProviderOption[];
+  /** Kreator świata: własne lorebooki do wyboru jako lorebook startowy (tylko zalogowany). */
+  lorebookOptions?: { id: string; name: string; entryCount: number }[];
+  /** Persona do startu (K12): 0 = First Message, n = wariant n karty z linku. */
+  initialStartScene?: number | null;
 }
 
 export function StartForm({
@@ -105,6 +110,8 @@ export function StartForm({
   sourceOptions = [],
   initialSource = null,
   providerOptions = [],
+  lorebookOptions = [],
+  initialStartScene = null,
 }: Props) {
   const t = useTranslations("StartForm");
   const tc = useTranslations("Categories");
@@ -168,6 +175,12 @@ export function StartForm({
   const compress = mode === "compress";
   const modify = mode === "modify";
   const persona = mode === "persona";
+  const world = isWorldMode(mode);
+  const [worldMode, setWorldMode] = useState<"inspired" | "fan">("inspired");
+  const [startLorebookId, setStartLorebookId] = useState("");
+  const [startScene, setStartScene] = useState<number | null>(initialStartScene);
+  // Start dotyczy karty z linku; inna karta = bez sceny startu.
+  const sceneActive = startScene !== null && source?.id === initialSource?.id;
   const [firstMessage, setFirstMessage] = useState("");
   // Modyfikator: co zmienić - model od razu proponuje zmiany zamiast najpierw pytać.
   const [request, setRequest] = useState("");
@@ -204,7 +217,10 @@ export function StartForm({
             ...(hasNsfw ? { nsfw: intimacyForRating(rating) } : {}),
             ...Object.fromEntries(toggles.map((k) => [k, toggleValues[k] ? "on" : "off"])),
             ...(hasSceneHeader ? { scene_header: sceneStyle } : {}),
+            ...(world ? { world_mode: worldMode } : {}),
           },
+          ...(world && startLorebookId ? { startLorebookId } : {}),
+          ...(sceneActive ? { startScene } : {}),
           ...(hasSceneHeader ? { sceneVariant } : {}),
           ...(publicProvider ? { providerRef } : {}),
         }),
@@ -336,6 +352,16 @@ export function StartForm({
               <p className="text-xs text-muted-foreground">{t("source.imageImported")}</p>
             )}
           </div>
+          {sceneActive && (
+            <p className="rounded-lg border border-dashed p-2 text-sm">
+              {startScene === 0
+                ? t("source.startFirst")
+                : t("source.startVariant", { n: startScene ?? 0 })}{" "}
+              <button type="button" className="underline" onClick={() => setStartScene(null)}>
+                {t("source.clear")}
+              </button>
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             {t(modify ? "source.hintModify" : persona ? "source.hintPersona" : "source.hint")}
           </p>
@@ -386,6 +412,45 @@ export function StartForm({
             maxLength={4000}
           />
           <p className="text-xs text-muted-foreground">{t("modifyRequest.hint")}</p>
+        </div>
+      )}
+
+      {world && (
+        <div className="flex flex-col gap-3 rounded-xl border p-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-world-mode`}>{t("world.mode")}</Label>
+            <select
+              id={`${ids}-world-mode`}
+              value={worldMode}
+              onChange={(e) => setWorldMode(e.target.value === "fan" ? "fan" : "inspired")}
+              className={selectClass}
+            >
+              <option value="inspired">{t("world.modes.inspired")}</option>
+              <option value="fan">{t("world.modes.fan")}</option>
+            </select>
+          </div>
+          {lorebookOptions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${ids}-lorebook`}>{t("world.lorebook")}</Label>
+              <select
+                id={`${ids}-lorebook`}
+                value={startLorebookId}
+                onChange={(e) => setStartLorebookId(e.target.value)}
+                className={selectClass}
+              >
+                <option value="">{t("world.lorebookNone")}</option>
+                {lorebookOptions.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.entryCount})
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">{t("world.lorebookHint")}</p>
+            </div>
+          )}
+          {ratingAccess.guest && (
+            <p className="text-xs text-muted-foreground">{t("world.guestHint")}</p>
+          )}
         </div>
       )}
 

@@ -50,6 +50,7 @@ model User {
   connections     ProviderConnection[]
   creatorSessions CreatorSession[]
   personas        Persona[]
+  lorebooks       Lorebook[]
   reports         Report[]
   authSessions    Session[]
   accounts        Account[]
@@ -134,12 +135,19 @@ model Card {
   sourceRecipe     String?
   sourceRecipeVer  String?
   forkedFromId     String?
+  // Open World RPG (docs/OPEN-WORLD.md)
+  kind               String  @default("CHARACTER") // CHARACTER | WORLD (src/lib/cards/kind.ts)
+  lorebookId         String? // lorebook główny (eksport jako character_book)
+  systemPrompt       String? // tylko WORLD: rola narratora ({{original}} + tekst)
+  postHistory        String? // tylko WORLD: post_history_instructions ({{original}} + tekst)
+  alternateGreetings String? // JSON string[]: alternate_greetings (wszystkie karty)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   owner      User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   forkedFrom Card?            @relation("CardForks", fields: [forkedFromId], references: [id], onDelete: SetNull)
   forks      Card[]           @relation("CardForks")
+  lorebook   Lorebook?        @relation(fields: [lorebookId], references: [id], onDelete: SetNull)
   tags       CardTag[]
   favorites  Favorite[]
   comments   Comment[]
@@ -147,10 +155,76 @@ model Card {
   personas   Persona[]
 
   @@index([visibility, status, rating, createdAt])
+  @@index([kind, visibility, status, rating, createdAt])
   @@index([searchName])
   @@index([ownerId])
   @@index([guestId])
   @@index([forkedFromId])
+  @@index([lorebookId])
+}
+
+// ---------------------------------------------------------------------------
+// Lorebooki (World Info SillyTavern), docs/OPEN-WORLD.md
+// ---------------------------------------------------------------------------
+
+// Lorebook ma własną widoczność i kategorię (zawsze przez visibility.ts). Kopia cudzego
+// publicznego lorebooka = nowy Lorebook z `sourceLorebookId` (atrybucja + „Pobierz zmiany”).
+model Lorebook {
+  id               String    @id @default(cuid())
+  ownerId          String
+  name             String
+  searchName       String    @default("") // name małymi literami
+  description      String    @default("")
+  visibility       String    @default("PRIVATE") // PUBLIC | PRIVATE
+  status           String    @default("ACTIVE") // ACTIVE | HIDDEN | DELETED
+  rating           String    @default("SAFE") // SAFE | ADULT | NSFW
+  sourceLorebookId String?
+  sourceSyncedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  owner   User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  source  Lorebook?       @relation("LorebookCopies", fields: [sourceLorebookId], references: [id], onDelete: SetNull)
+  copies  Lorebook[]      @relation("LorebookCopies")
+  entries LorebookEntry[]
+  cards   Card[]
+
+  @@index([ownerId])
+  @@index([visibility, status, rating, createdAt])
+  @@index([searchName])
+  @@index([sourceLorebookId])
+}
+
+model LorebookEntry {
+  id              String   @id @default(cuid())
+  lorebookId      String
+  sourceEntryId   String? // wpis źródła (kopia), do „Pobierz zmiany ze źródła”
+  displayIndex    Int      @default(0)
+  name            String   @default("") // tytuł: eksport jako name + comment
+  category        String   @default("other") // faction | location | npc | rule | rumor | other
+  keys            String   @default("[]") // JSON string[]
+  secondaryKeys   String   @default("[]") // JSON string[]
+  selective       Boolean  @default(false)
+  selectiveLogic  Int      @default(0) // 0 AND ANY | 1 NOT ALL | 2 NOT ANY | 3 AND ALL
+  content         String   @default("")
+  constant        Boolean  @default(false)
+  enabled         Boolean  @default(true)
+  position        Int      @default(0) // numer pozycji ST 0-7 (0 = przed opisem postaci)
+  insertionOrder  Int      @default(100)
+  sticky          Int?
+  matchWholeWords Boolean?
+  stExtra         String   @default("{}") // JSON: pozostałe pola ST (round-trip, bez edycji w UI)
+  editedByUser    Boolean  @default(false)
+  pending         String? // JSON: wersja modelu / źródła dla wpisu poprawionego ręcznie
+  sourceRemoved   Boolean  @default(false) // wpis usunięty w źródle (oznaczenie, nie kasowanie)
+  uncertain       Boolean  @default(false) // tryb Fanowski: niepewny kanon („do sprawdzenia”)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  lorebook Lorebook @relation(fields: [lorebookId], references: [id], onDelete: Cascade)
+
+  @@index([lorebookId, displayIndex])
+  @@index([sourceEntryId])
 }
 
 model Tag {

@@ -13,6 +13,7 @@ import { PersonaEditor } from "@/components/personas/persona-editor";
 import { Link } from "@/i18n/navigation";
 import { hasPersona } from "@/lib/cards/schema";
 import type { SessionView } from "@/lib/sessions/types";
+import { isWorldMode } from "@/lib/recipes/schema";
 import { cn } from "@/lib/utils";
 import { ActionBar } from "./action-bar";
 import { activityLabelKey, flowActivities, primaryActivities } from "./activity-labels";
@@ -24,6 +25,7 @@ import { QueueBadge } from "./queue-badge";
 import type { ProviderOption } from "./start-form";
 import { useCardDraft } from "./use-card-draft";
 import { useSessionStream } from "./use-session-stream";
+import { WorldPanel } from "./world-panel";
 
 type Tab = "chat" | "card";
 
@@ -43,6 +45,7 @@ export function CreatorScreen({
   const tp = useTranslations("Persona");
   const tc = useTranslations("Card");
   const personaMode = session.mode === "persona";
+  const worldMode = isWorldMode(session.mode);
   const {
     messages,
     context,
@@ -67,6 +70,7 @@ export function CreatorScreen({
     keepFirstMessage: session.mode === "compress",
     matchDraft: session.mode === "modify",
     collectSections: session.mode === "full",
+    world: worldMode,
   });
   const [input, setInput] = useState("");
   const [tab, setTab] = useState<Tab>("chat");
@@ -202,6 +206,8 @@ export function CreatorScreen({
           requestedRating={ratings.requestedRating}
           maxRating={ratings.maxRating}
           onSessionRating={setRatings}
+          beforeSave={card.flush}
+          accountRequired={worldMode}
         />
       )}
 
@@ -293,7 +299,9 @@ export function CreatorScreen({
 
           <div className="sticky bottom-0 flex flex-col gap-3 border-t bg-background pt-3 pb-4">
             {/* Pod oknem czatu, przy polu odpowiedzi (prośba autora 2026-11-22). */}
-            {session.mode === "full" && <PhaseStatusBar status={card.draft.phaseStatus} />}
+            {(session.mode === "full" || worldMode) && (
+              <PhaseStatusBar status={card.draft.phaseStatus} />
+            )}
             <div className="flex items-start justify-between gap-2">
               <ActionBar
                 activities={session.activities.filter((a) => !flowActivities.includes(a))}
@@ -407,7 +415,20 @@ export function CreatorScreen({
                   setTab("chat");
                   void submit(command);
                 }}
+                beforeExport={card.flush}
               />
+              {worldMode && (
+                <WorldPanel
+                  draft={card.draft}
+                  onEdit={card.edit}
+                  onAccept={card.accept}
+                  onEditEntry={card.editEntry}
+                  onResolveEntry={card.resolveEntry}
+                  onRemoveEntry={card.removeEntry}
+                  onAddEntry={card.addEntry}
+                  onConfirmEntry={card.confirmEntry}
+                />
+              )}
               {/* Propozycja persony z końca kreatora (nie trafia do eksportu karty). */}
               {(hasPersona(card.draft.userPersona) || card.draft.pendingPersona) && (
                 <div className="mt-6 border-t pt-4">

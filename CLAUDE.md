@@ -60,6 +60,8 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   Zanim ruszysz dalej: porównaj HANDOFF z faktycznym stanem (`git log`, `git diff`, testy),
   napraw to, co zepsute, i uzupełnij HANDOFF.
 - Nigdy nie zmieniaj `autopilot.yml`. To przełącznik autora, edytowany tylko na `main`.
+- Testy ręczne autora: `docs/TESTS-TODO.md` jako `- [ ]` (nie w HANDOFF). Zaliczony (`[x]` albo
+  „ok” od autora) = przeniesienie do `docs/TESTS-DONE.md`.
 - Gdy faza jest skończona w zakresie możliwym bez sprzętu autora, ustaw w `HANDOFF.md`
   `status: phase-complete` i wypisz, co autor ma sprawdzić ręcznie.
 - Kroki wymagające sprzętu autora (Lemonade, firewall Windows, Tailscale, import do
@@ -122,7 +124,11 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   nie flaga `nsfw`. Uprawnienia: `allowedRatings` (visibility.ts), `ownerMaxRating`
   (sessions/store.ts; NSFW tylko `providerRef: local`). Kategoria ponad uprawnienia = 403
   `rating_not_allowed`, nigdy ciche obniżenie (wyjątek: uprawnienia wyłączone w trakcie sesji -
-  wtedy ostrzeżenie przy zapisie). Karta nigdy nie zawiera zakazów ani instrukcji dla roleplayu.
+  wtedy ostrzeżenie przy zapisie). Karta nigdy nie zawiera ograniczeń treści („keep it SFW”,
+  „fade to black”) - kategorię pilnuje aplikacja. Instrukcje dla roleplayu wolno (decyzja autora
+  2026-12-08): jako nakazy z konkretem, nigdy zakazy „Do NOT” - postać: sekcja `[Roleplay Notes]`
+  w Description (przed `[Intimacy]`), świat: `[How to Play]`, bloki narratora, wpisy `rule`.
+  Persona bez instrukcji.
 - Parametr recipe `nsfw` = off / limited / on. First Message nigdy nie jest skracany (Small Card,
   kompresor). Kompresor zawsze tworzy nową kartę Small (fork), nie nadpisuje źródła.
 - Filtry galerii (`src/lib/cards/filters.ts`) tylko zawężają warunek z visibility.ts (AND).
@@ -169,6 +175,28 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
   ponowienie, potem błąd `repetition`). Zmiana progów = sprawdzenie na wszystkich fixture'ach
   (`tests/repetition.test.ts`). Fazy Big Card muszą iść w kolejności sekcji DESCRIPTION FORMAT.
 
+- Z Fazy 5.1 (Open World): lorebooki tylko przez `visibility.ts` (`visibleLorebooksWhere`, `canEditLorebook`,
+  `lorebookFitsCard`: kategoria karty >= lorebooka, inaczej 403). Tryby kreatora świata sprawdzaj
+  `isWorldMode` / `isWorldRecipe`, nie porównaniem z "world". Parametry recipe wypełniane przez aplikację
+  (`world_state`, `start_scene`, parametry generatora) nigdy nie przychodzą od klienta. `entryId` /
+  `baseLorebookId` w szkicu ustawia tylko serwer; zapis karty świata bierze wpisy ze szkicu NA SERWERZE
+  (klient robi `flush()` przed zapisem / eksportem). Generator wpisów (`lorebook-generator`) nie tworzy
+  sesji: trasa SSE `/api/lorebooks/[id]/generate`, mock przez `mockScenario`. Dopasowanie kluczy jak w ST
+  (`match.ts`): bez całych słów, polskie litery są granicą słowa - klucze z odmianą.
+- Z poprawek 2026-12-08: pula imion `name_pool` (`src/lib/names/`) losowana przez serwer -
+  `createSession` zawsze nadpisuje wartość od klienta (zapis w `params` = ta sama pula przez sesję),
+  generator wpisów losuje przy każdym wywołaniu. Parametr i sekcja `# NAMES` we wszystkich recipe
+  poza kompresorem; nowe recipe tworzące imiona też ją dostają (`tests/names.test.ts`).
+- `tests/external/` (gitignore): cudze przykłady kart i lorebooków do analizy, tylko lokalnie -
+  nigdy fixture w repo.
+- Kategoria wpisu `style` (Writing Style): jeden na lorebook (model nadpisuje istniejący w szkicu,
+  `mergeEntries`; lint `duplicate_style`), zawsze w kontekście, `position` 4 (@D, głębokość 4),
+  bez kluczy; nie liczy się do limitu wpisów stałych. Ustawienia nowych wpisów kreatora tylko przez
+  `worldEntryDefaults` (`world-blocks.ts`). Treść wpisów wg `# ENTRY TEMPLATES` w recipe świata i
+  generatora.
+- Skrypty jednorazowe z heredoc: template literal z `\n` / `\p` i zagnieżdżonymi backtickami psuje się -
+  kod z regexami i `\n` wstawiaj przez Edit / Write.
+
 ## Komendy
 - `pnpm dev` - tryb deweloperski
 - `pnpm build && pnpm start` - uruchomienie dla sieci (0.0.0.0:3000)
@@ -194,6 +222,7 @@ Bez Dockera na tym etapie. Uruchamianie natywne: `pnpm build && pnpm start`.
 - [x] Faza 4 - Konta, akceptacja, karty prywatne, NSFW (z poprawkami po testach autora)
 - [x] Faza 4.1 - Kategorie treści (Safe/+18/NSFW), filtry, import ST, Big/Small Card
 - [x] Faza 5 - Własne połączenia API (do testów ręcznych autora, patrz HANDOFF)
+- [x] Faza 5.1 - Open World RPG: lorebooki, karty świata, kreatory, generatory (`docs/OPEN-WORLD.md`; do testów ręcznych autora)
 - [ ] Faza 6 - Społeczność
 - [ ] Faza 7 - Utwardzenie i wygoda
 - [ ] Faza 8 - Wystawienie do internetu (później)

@@ -8,6 +8,7 @@ import {
   updateCardSettings,
 } from "@/lib/cards/store";
 import { storedFieldsSchema } from "@/lib/cards/schema";
+import { cardRatingFitsLorebook } from "@/lib/lorebooks/store";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
 import { getViewer } from "@/lib/viewer";
@@ -54,8 +55,12 @@ export async function PATCH(
       ? apiError("rating_not_allowed", 403)
       : apiError("not_found", 404);
   }
+  // Open World (D2c): karta nie zejdzie poniżej kategorii swojego lorebooka.
+  if (rating && rating !== card.rating && !(await cardRatingFitsLorebook(id, rating))) {
+    return apiError("rating_not_allowed", 403);
+  }
 
-  if (fields) await updateCard(id, fields);
+  if (fields) await updateCard(id, fields, card.kind);
   if (visibility || rating || artStyle !== undefined || language !== undefined) {
     await updateCardSettings(id, { visibility, rating, artStyle, language });
   }

@@ -10,6 +10,7 @@ import { getRecipe } from "@/lib/recipes/loader";
 import {
   creatorModes,
   creatorModeSchema,
+  isWorldMode,
   modeMessageKeys,
   modeToRecipeKey,
   sourceCardModes,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/recipes/schema";
 import { sceneStyleOf, type SceneHeaderStyle } from "@/lib/cards/scene-header";
 import { getVisibleCard, listMyCards } from "@/lib/cards/store";
+import { listMyLorebooks } from "@/lib/lorebooks/store";
 import { listConnections } from "@/lib/providers/store";
 import { ownerMaxRating } from "@/lib/sessions/store";
 import { getCurrentUser, getViewer } from "@/lib/viewer";
@@ -52,7 +54,9 @@ export default function StartPage({ params, searchParams }: PageProps<"/[locale]
         ? "modifyCard"
         : mode === "persona"
           ? "personaConcept"
-          : promptKey;
+          : isWorldMode(mode)
+            ? "worldConcept"
+            : promptKey;
   // Przełączniki on/off z recipe (Small Card: najpierw pytania).
   const toggles = (["interview"] as const).filter((key) =>
     recipe.parameters.some((p) => p.key === key),
@@ -104,7 +108,15 @@ function sourceSceneStyle(mode: CreatorMode, style: SceneHeaderStyle) {
 async function StartFormForViewer({
   searchParams,
   ...props
-}: Omit<FormProps, "ratingAccess" | "sourceOptions" | "initialSource" | "providerOptions"> &
+}: Omit<
+  FormProps,
+  | "ratingAccess"
+  | "sourceOptions"
+  | "initialSource"
+  | "providerOptions"
+  | "lorebookOptions"
+  | "initialStartScene"
+> &
   Pick<PageProps<"/[locale]/create/[mode]">, "searchParams">) {
   const user = await getCurrentUser();
   // Te same reguły co na serwerze (sessions/store.ts: ownerMaxRating, model lokalny).
@@ -126,6 +138,8 @@ async function StartFormForViewer({
   // Kompresor: tylko karty Big (Small Card już jest odchudzona).
   let sourceOptions: SourceOption[] = [];
   let initialSource: SourceOption | null = null;
+  // Persona do startu (K12): `?start=0` = First Message, `?start=n` = wariant n karty z linku.
+  let initialStartScene: number | null = null;
   if (sourceCardModes.has(props.mode)) {
     const viewer = await getViewer();
     const onlyBig = props.mode === "compress";
@@ -150,6 +164,15 @@ async function StartFormForViewer({
           own: card.isAuthor && card.canEdit,
           sceneStyle: sourceSceneStyle(props.mode, sceneStyleOf(card.firstMessage)),
         };
+        const startParam = (await searchParams).start;
+        const start = Number.parseInt(
+          Array.isArray(startParam) ? startParam[0]! : (startParam ?? ""),
+          10,
+        );
+        const scenes = [card.firstMessage, ...card.alternateGreetings];
+        if (props.mode === "persona" && Number.isInteger(start) && scenes[start]?.trim()) {
+          initialStartScene = start;
+        }
       }
     }
   }
@@ -159,16 +182,28 @@ async function StartFormForViewer({
     ? (await listConnections(user.id)).map(({ id, label, model }) => ({ id, label, model }))
     : [];
 
+  // Kreator świata: własne lorebooki (lub edytowalne) jako lorebook startowy.
+  const lorebookOptions =
+    isWorldMode(props.mode) && user
+      ? (await listMyLorebooks(await getViewer())).map(({ id, name, entryCount }) => ({
+          id,
+          name,
+          entryCount,
+        }))
+      : [];
+
   return (
     <StartForm
       // Strona zostaje w pamięci (Activity): inna karta z linku (albo brak) = świeży formularz,
       // inaczej zostaje źródło z poprzedniej modyfikacji.
-      key={initialSource?.id ?? "none"}
+      key={`${initialSource?.id ?? "none"}-${initialStartScene ?? ""}`}
       {...props}
       ratingAccess={ratingAccess}
       sourceOptions={sourceOptions}
       initialSource={initialSource}
       providerOptions={providerOptions}
+      lorebookOptions={lorebookOptions}
+      initialStartScene={initialStartScene}
     />
   );
 }

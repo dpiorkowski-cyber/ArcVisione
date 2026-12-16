@@ -144,6 +144,7 @@ describe("Zmodyfikuj kartę z AI", () => {
       "card_language",
       "nsfw",
       "scene_header",
+      "name_pool",
     ]);
     expect(recipe.instructions).toContain("NEVER output code blocks");
     expect(recipe.instructions).toContain("never an unchanged field");
@@ -176,7 +177,9 @@ describe("Zmodyfikuj kartę z AI", () => {
     expect(sent[0]!.content).toContain("Tags: archivist, blunt");
     const applied = sent.at(-2)!.content;
     expect(applied).not.toContain("```");
-    expect(applied).toContain("[Description sections: applied to the card");
+    // Bez notki w miejscu bloku (model ją kopiował zamiast bloków).
+    expect(applied).not.toContain("applied to the card");
+    expect(applied).not.toContain("[Personality:");
     expect(applied).toContain("Anything else to change?");
   });
 

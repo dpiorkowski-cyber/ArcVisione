@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCharacterBook, type ImportedLorebook } from "@/lib/lorebooks/st-format";
 import { extractCharaJson } from "./png";
 import { CARD_LIMITS, type CardFields } from "./schema";
 
@@ -14,6 +15,9 @@ const fieldsSchema = z.object({
   description: text,
   first_mes: text,
   tags: z.array(z.unknown()).catch([]),
+  alternate_greetings: z.array(z.unknown()).catch([]),
+  system_prompt: text,
+  post_history_instructions: text,
 });
 // V2 i V3 (SillyTavern) trzymają pola w `data`; V1 na najwyższym poziomie.
 const cardJsonSchema = z.union([
@@ -46,14 +50,35 @@ export function cardJsonFromFile(data: Buffer): string {
   return data.toString("utf8");
 }
 
-export function parseImportedCard(data: Buffer): CardFields {
-  let raw: unknown;
+function cardJson(data: Buffer): unknown {
   try {
-    raw = JSON.parse(cardJsonFromFile(data).replace(/^﻿/, ""));
+    return JSON.parse(cardJsonFromFile(data).replace(/^﻿/, ""));
   } catch (error) {
     if (error instanceof ImportError) throw error;
     throw new ImportError("invalid");
   }
+}
+
+/**
+ * Karta + jej lorebook (`character_book`, Open World K5). Lorebook null, gdy karta go nie ma
+ * albo nie ma w nim użytecznych wpisów.
+ */
+export function parseImportedCardWithLorebook(data: Buffer): {
+  card: CardFields;
+  lorebook: ImportedLorebook | null;
+} {
+  const raw = cardJson(data);
+  const card = cardFromJson(raw);
+  const container = z.object({ data: z.object({ character_book: z.unknown() }) }).safeParse(raw);
+  const book = container.success ? parseCharacterBook(container.data.data.character_book) : null;
+  return { card, lorebook: book && book.entries.length ? book : null };
+}
+
+export function parseImportedCard(data: Buffer): CardFields {
+  return cardFromJson(cardJson(data));
+}
+
+function cardFromJson(raw: unknown): CardFields {
   const parsed = cardJsonSchema.safeParse(raw);
   if (!parsed.success) throw new ImportError("invalid");
   const card = parsed.data;
@@ -64,10 +89,21 @@ export function parseImportedCard(data: Buffer): CardFields {
     .map((t) => t.trim().slice(0, CARD_LIMITS.tag))
     .filter(Boolean)
     .slice(0, CARD_LIMITS.tags);
+  const alternateGreetings = card.alternate_greetings
+    .filter((g): g is string => typeof g === "string" && g.trim() !== "")
+    .map((g) => g.slice(0, CARD_LIMITS.firstMessage))
+    .slice(0, CARD_LIMITS.alternateGreetings);
+  const systemPrompt = card.system_prompt.slice(0, CARD_LIMITS.systemPrompt);
+  const postHistory = card.post_history_instructions.slice(0, CARD_LIMITS.postHistory);
+  // Pola opcjonalne tylko, gdy niepuste. Instrukcje narratora są zachowane przy imporcie, ale
+  // zapisywane wyłącznie dla karty świata (store.ts).
   return {
     name: card.name.trim().slice(0, CARD_LIMITS.name),
     description: card.description.slice(0, CARD_LIMITS.description),
     firstMessage: card.first_mes.slice(0, CARD_LIMITS.firstMessage),
     tags,
+    ...(alternateGreetings.length ? { alternateGreetings } : {}),
+    ...(systemPrompt.trim() ? { systemPrompt } : {}),
+    ...(postHistory.trim() ? { postHistory } : {}),
   };
 }

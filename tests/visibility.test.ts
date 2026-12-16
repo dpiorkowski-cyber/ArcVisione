@@ -11,7 +11,16 @@ import {
   softDeleteCard,
   updateCard,
 } from "@/lib/cards/store";
-import { canEditCard, type Viewer } from "@/lib/cards/visibility";
+import {
+  canEditCard,
+  canEditLorebook,
+  galleryCardsWhere,
+  lorebookFitsCard,
+  lorebookRatingOptions,
+  lorebookVisibleTo,
+  visibleLorebooksWhere,
+  type Viewer,
+} from "@/lib/cards/visibility";
 import { db } from "@/lib/db";
 
 // Testy na prawdziwej (tymczasowej) bazie SQLite. Każdy plik używa własnych
@@ -317,5 +326,159 @@ describe("edycja karty gościa przez 24 h", () => {
       status: "ACTIVE",
     };
     expect(canEditCard(viewerA, facts)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Lorebooki i galeria Open World (docs/OPEN-WORLD.md, D1a, D2c)
+// ---------------------------------------------------------------------------
+
+describe("lorebooki: visibility.ts", () => {
+  const lb: Record<string, string> = {};
+  const worldCards: Record<string, string> = {};
+  let owner: Viewer;
+  let stranger: Viewer;
+  let strangerAdult: Viewer;
+  let boss: Viewer;
+  const marker = `world-${run}`;
+
+  async function book(
+    name: string,
+    ownerId: string,
+    data: Record<string, unknown>,
+    enabled = true,
+  ) {
+    const row = await db.lorebook.create({
+      data: {
+        name,
+        ownerId,
+        visibility: "PUBLIC",
+        entries: { create: [{ name: "Wpis", content: "Treść", keys: '["Klucz"]', enabled }] },
+        ...data,
+      },
+    });
+    return row.id;
+  }
+
+  async function world(name: string, ownerId: string, lorebookId: string | null, extra = {}) {
+    const row = await db.card.create({
+      data: {
+        name: `${marker} ${name}`,
+        searchName: `${marker} ${name}`.toLowerCase(),
+        description: "świat",
+        firstMessage: "start",
+        visibility: "PUBLIC",
+        kind: "WORLD",
+        ownerId,
+        lorebookId,
+        ...extra,
+      },
+    });
+    return row.id;
+  }
+
+  beforeAll(async () => {
+    owner = await user("USER", false);
+    stranger = await user("USER", false);
+    strangerAdult = await user("USER", true);
+    boss = await user("ADMIN", false);
+    const ownerId = owner.kind === "user" ? owner.userId : "";
+
+    lb.public = await book("Publiczny", ownerId, {});
+    lb.private = await book("Prywatny", ownerId, { visibility: "PRIVATE" });
+    lb.nsfw = await book("Nsfw", ownerId, { rating: "NSFW" });
+    lb.hidden = await book("Ukryty", ownerId, { status: "HIDDEN" });
+    lb.disabled = await book("Wyłączone wpisy", ownerId, {}, false);
+
+    worldCards.ok = await world("ok", ownerId, lb.public);
+    worldCards.noBook = await world("bez lorebooka", ownerId, null);
+    worldCards.privateBook = await world("prywatny lorebook", ownerId, lb.private);
+    worldCards.disabledBook = await world("wyłączone wpisy", ownerId, lb.disabled);
+    worldCards.nsfwBook = await world("nsfw", ownerId, lb.nsfw, { rating: "NSFW" });
+  });
+
+  async function visibleBookIds(viewer: Viewer) {
+    const rows = await db.lorebook.findMany({
+      where: { AND: [{ id: { in: Object.values(lb) } }, visibleLorebooksWhere(viewer)] },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id).sort();
+  }
+
+  async function worldGalleryIds(viewer: Viewer) {
+    const rows = await db.card.findMany({
+      where: { AND: [{ searchName: { startsWith: marker } }, galleryCardsWhere(viewer, "WORLD")] },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id).sort();
+  }
+
+  it("gość i obcy widzą tylko publiczne SAFE; właściciel także prywatne i NSFW; nikt ukrytych poza adminem", async () => {
+    expect(await visibleBookIds(anonymous)).toEqual([lb.public, lb.disabled].sort());
+    expect(await visibleBookIds(stranger)).toEqual([lb.public, lb.disabled].sort());
+    expect(await visibleBookIds(owner)).toEqual(
+      [lb.public, lb.private, lb.nsfw, lb.disabled].sort(),
+    );
+    expect(await visibleBookIds(boss)).toEqual(
+      [lb.public, lb.private, lb.nsfw, lb.disabled].sort(),
+    );
+    // NSFW wymaga +18 i NSFW
+    expect(await visibleBookIds(strangerAdult)).toContain(lb.nsfw);
+  });
+
+  it("lorebookVisibleTo zgadza się z visibleLorebooksWhere", async () => {
+    const rows = await db.lorebook.findMany({ where: { id: { in: Object.values(lb) } } });
+    for (const viewer of [anonymous, stranger, strangerAdult, owner, boss]) {
+      const expected = await visibleBookIds(viewer);
+      const actual = rows
+        .filter((r) =>
+          lorebookVisibleTo(viewer, { ...r, rating: r.rating as "SAFE" | "ADULT" | "NSFW" }),
+        )
+        .map((r) => r.id)
+        .sort();
+      expect(actual).toEqual(expected);
+    }
+  });
+
+  it("galeria główna nie pokazuje kart świata", async () => {
+    const rows = await db.card.findMany({
+      where: { AND: [{ searchName: { startsWith: marker } }, galleryCardsWhere(stranger)] },
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it("galeria Open World: tylko karty z widocznym lorebookiem z włączonym wpisem", async () => {
+    expect(await worldGalleryIds(stranger)).toEqual([worldCards.ok]);
+    expect(await worldGalleryIds(anonymous)).toEqual([worldCards.ok]);
+    // właściciel widzi też kartę z własnym prywatnym lorebookiem
+    expect(await worldGalleryIds(owner)).toEqual([worldCards.ok, worldCards.privateBook].sort());
+    // NSFW: karta i lorebook dopiero z +18 i NSFW
+    expect(await worldGalleryIds(strangerAdult)).toEqual(
+      [worldCards.ok, worldCards.nsfwBook].sort(),
+    );
+  });
+
+  it("canEditLorebook: właściciel i admin, gość nigdy, ukryty nigdy", () => {
+    const ownerId = owner.kind === "user" ? owner.userId : "";
+    const facts = { ownerId, status: "ACTIVE" };
+    expect(canEditLorebook(owner, facts)).toBe(true);
+    expect(canEditLorebook(boss, facts)).toBe(true);
+    expect(canEditLorebook(stranger, facts)).toBe(false);
+    expect(canEditLorebook(viewerA, facts)).toBe(false);
+    expect(canEditLorebook(owner, { ownerId, status: "HIDDEN" })).toBe(false);
+  });
+
+  it("lorebookFitsCard: kategoria karty >= kategoria lorebooka", () => {
+    expect(lorebookFitsCard("SAFE", "SAFE")).toBe(true);
+    expect(lorebookFitsCard("NSFW", "SAFE")).toBe(true);
+    expect(lorebookFitsCard("ADULT", "NSFW")).toBe(false);
+    expect(lorebookFitsCard("SAFE", "ADULT")).toBe(false);
+  });
+
+  it("lorebookRatingOptions: gość nic, użytkownik w granicach uprawnień, admin wszystko", () => {
+    expect(lorebookRatingOptions(anonymous)).toEqual([]);
+    expect(lorebookRatingOptions(stranger)).toEqual(["SAFE"]);
+    expect(lorebookRatingOptions(strangerAdult)).toEqual(["SAFE", "ADULT", "NSFW"]);
+    expect(lorebookRatingOptions(boss)).toEqual(["SAFE", "ADULT", "NSFW"]);
   });
 });

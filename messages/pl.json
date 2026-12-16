@@ -11,7 +11,8 @@
     "logout": "Wyloguj",
     "myCards": "Moje karty",
     "myPersonas": "Moje persony",
-    "admin": "Admin"
+    "admin": "Admin",
+    "openWorld": "Open World RPG"
   },
   "LocaleSwitcher": {
     "label": "Język",
@@ -33,7 +34,8 @@
     "groups": {
       "new": "Nowa postać",
       "existing": "Istniejąca karta",
-      "persona": "Persona użytkownika"
+      "persona": "Persona użytkownika",
+      "world": "Świat (Open World RPG)"
     },
     "full": {
       "title": "Pełny kreator (Big Card)",
@@ -66,6 +68,14 @@
     "persona": {
       "title": "Persona Creator",
       "description": "Twoja postać do roleplayu (persona w SillyTavern): imię i opis. Opcjonalnie dopasowana do wybranej karty postaci. Zapis w „Moich personach”."
+    },
+    "world": {
+      "title": "Kreator świata (Open World)",
+      "description": "Karta świata do przygody RPG: model prowadzi przez opis świata, narratora, wpisy lorebooka (frakcje, miejsca, NPC, zasady, plotki) i warianty startu. Zapis karty i lorebooka wymaga konta."
+    },
+    "worldQuick": {
+      "title": "Szybki kreator świata (Open World)",
+      "description": "Jedna runda pytań, potem model sam pisze świat w częściach: opis i narrator, lorebook (8-12 wpisów), start z 2 wariantami, tagi z obrazem i personę. Wymyślone elementy możesz zawetować. Zapis wymaga konta."
     }
   },
   "StartForm": {
@@ -117,7 +127,9 @@
       "hint": "Karta z galerii: otwórz ją i kliknij \"First Message Builder\". Gotowy First Message zapisze się do Twojej karty albo jako nowa karta (fork).",
       "imageImported": "Obraz z wczytanego pliku PNG zostanie dodany do karty.",
       "hintModify": "Własna karta zapisze się jako nowa wersja. Karta innego użytkownika: otwórz ją w galerii i kliknij „Zmodyfikuj z AI” (zapisze się jako Twoja nowa karta). Wczytana z pliku albo wklejona karta zapisze się jako nowa.",
-      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia."
+      "hintPersona": "Opcjonalnie: model dopasuje personę do postaci z wybranej karty. Sama karta się nie zmienia.",
+      "startFirst": "Persona do startu: First Message tej karty.",
+      "startVariant": "Persona do startu: wariant {n} tej karty."
     },
     "personaConcept": {
       "label": "Pomysł na personę (opcjonalnie)",
@@ -176,6 +188,22 @@
       "nsfwLocalOnly": "NSFW działa tylko na modelu lokalnym. Wybierz model lokalny albo kategorię Safe / +18.",
       "localOffline": "Model lokalny jest teraz niedostępny.",
       "useConnection": "Użyj: {label}"
+    },
+    "worldConcept": {
+      "label": "Pomysł na świat",
+      "placeholder": "Gatunek, klimat, epoka, co się dzieje, kim jest '{{user}}' w tym świecie… Albo tytuł gry / książki / filmu w trybie fanowskim.",
+      "hint": "Wystarczy kilka zdań. Model zada pytania, a potem poprowadzi Cię przez opis świata, narratora, wpisy lorebooka i start przygody."
+    },
+    "world": {
+      "mode": "Tryb",
+      "modes": {
+        "inspired": "Inspirowany: własne nazwy i postacie w klimacie gatunku lub tytułu",
+        "fan": "Fanowski: kanon istniejącego świata (wpisy niepewne oznaczone do sprawdzenia)"
+      },
+      "lorebook": "Lorebook startowy",
+      "lorebookNone": "Brak - kreator zbuduje nowy",
+      "lorebookHint": "Wpisy wybranego lorebooka trafią do szkicu; zapis karty zaktualizuje ten lorebook. Model nie nadpisze wpisów, tylko zaproponuje zmiany.",
+      "guestHint": "Jako gość możesz przejść kreator i pobrać kartę z lorebookiem, ale zapis w galerii wymaga konta."
     }
   },
   "Session": {
@@ -270,7 +298,8 @@
       "evenShorter": "Jeszcze krócej",
       "applyChanges": "Wprowadź zmiany",
       "keepThinking": "Jeszcze myślimy",
-      "otherProposals": "Inne propozycje"
+      "otherProposals": "Inne propozycje",
+      "more": "Więcej"
     }
   },
   "LlmStatus": {
@@ -362,7 +391,8 @@
       "continuation_merged": "Description sklejony z dwóch odpowiedzi (po „continue”). Sprawdź miejsce łączenia i powtórzone sekcje.",
       "partial_description": "Model dokończył tylko część Description. Uzupełnij pole ręcznie przyciskiem „→ Description” przy odpowiedziach.",
       "macros_fixed": "Zamieniono literalne @char/@user na makra '{{char}}'/'{{user}}'.",
-      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz."
+      "edit_not_found": "Części poprawek modelu nie udało się wprowadzić: fragmentu do zamiany nie ma w karcie. Sprawdź kartę albo poproś model o poprawkę jeszcze raz.",
+      "blocks_omitted": "Model zamiast bloków napisał notki w rodzaju „[Block: applied to the card]” – z tych miejsc nic nie trafiło do karty. Poproś o brakujące bloki jeszcze raz (np. „napisz blok System Prompt”)."
     },
     "issues": {
       "name_missing": "Brak imienia postaci.",
@@ -406,7 +436,8 @@
     "ratingSessionChanged": "Kategoria sesji: {rating}. Model dostanie nowy poziom Intimacy od następnej wiadomości (możesz poprosić o poprawienie sekcji Intimacy).",
     "ratingSessionLowered": "Wcześniej sesja działała jako {previous}: sprawdź, czy karta nie ma treści ponad nową kategorię.",
     "ratingSessionError": "Nie udało się zmienić kategorii sesji. Spróbuj ponownie.",
-    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta."
+    "ratingLowered": "Sesja działała jako {session}, a karta zapisze się jako {rating}. Upewnij się, że treść spełnia wymogi {rating} - zaniżenie kategorii może skutkować usunięciem karty oraz ostrzeżeniem lub blokadą konta.",
+    "saveWorldGuest": "Zapis karty świata i lorebooka wymaga konta. Jako gość możesz pobrać kartę (PNG / JSON z lorebookiem)."
   },
   "Gallery": {
     "search": "Szukaj",
@@ -478,6 +509,15 @@
     "firstMessageBuilderFork": "Nowy First Message zapisze się jako Twoja nowa karta (fork).",
     "imagePrompt": "Prompt do generowania obrazu",
     "imagePromptHint": "Nie jest częścią pliku dla SillyTavern.",
+    "alternateGreetings": "Warianty startu ({count})",
+    "alternateGreetingsHint": "Dodatkowe pierwsze wiadomości (alternate_greetings): w SillyTavern przełączasz je strzałkami pod pierwszą wiadomością.",
+    "alternateGreetingLabel": "Wariant {n}",
+    "alternateGreetingAdd": "Dodaj wariant",
+    "alternateGreetingRemove": "Usuń",
+    "narrator": "Narrator",
+    "narratorHint": "Tylko karta świata: rola narratora (system_prompt) i krótkie przypomnienie po rozmowie (post_history_instructions). '{{original}}' zachowuje własne ustawienia użytkownika w SillyTavern.",
+    "narratorSystem": "Rola narratora (system_prompt)",
+    "narratorPostHistory": "Przypomnienie po rozmowie (post_history_instructions)",
     "persona": "Propozycja persony",
     "personaHint": "Postać dla Ciebie (użytkownika) do gry z tą kartą: wklej w SillyTavern -> Persona Management. Nie jest częścią pliku karty.",
     "personaEmpty": "Ta karta nie ma propozycji persony.",
@@ -494,7 +534,13 @@
     "languageNone": "nie określono",
     "modify": "Zmodyfikuj z AI",
     "modifyHint": "Czat z modelem: powiedz, co zmienić. Zmiany zapiszą się do tej karty jako nowa wersja.",
-    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian."
+    "modifyHintFork": "Czat z modelem: powiedz, co zmienić. Zmieniona karta zapisze się jako Twoja nowa karta (fork), oryginał zostaje bez zmian.",
+    "lorebook": "Lorebook",
+    "lorebookLink": "{name} (wpisy: {count})",
+    "lorebookDownload": "Pobierz lorebook (World Info)",
+    "lorebookHint": "Lorebook jest też w pliku PNG karty: w SillyTavern włączysz go przez More... -> Import Card Lore.",
+    "lorebookNone": "Karta nie ma lorebooka.",
+    "personaForStart": "Utwórz personę do tego startu"
   },
   "Auth": {
     "loginTitle": "Logowanie",
@@ -685,7 +731,8 @@
   },
   "CardBadges": {
     "private": "prywatna",
-    "small": "Small"
+    "small": "Small",
+    "world": "świat"
   },
   "Categories": {
     "ratings": {
@@ -780,7 +827,15 @@
       "rating_not_allowed": "Brak uprawnień do wybranej kategorii karty."
     },
     "language": "Język karty",
-    "languageNone": "nie określono"
+    "languageNone": "nie określono",
+    "kind": "Typ karty",
+    "kindCharacter": "Postać",
+    "kindWorld": "Świat (Open World RPG)",
+    "kindWorldHint": "Karta zawiera lorebook - może to karta świata? Karty świata trafiają do galerii Open World RPG.",
+    "lorebookFound": "W karcie jest lorebook „{name}” (wpisy: {count}).",
+    "lorebookImport": "Zapisz lorebook razem z kartą (ta sama widoczność i kategoria)",
+    "lorebookGuest": "Lorebook zapiszesz po zalogowaniu; jako gość zapisana zostanie sama karta.",
+    "greetingsKept": "Zachowane warianty startu: {count}."
   },
   "SceneHeader": {
     "label": "Znacznik sceny:",
@@ -792,5 +847,335 @@
     "insertModel": "Wstaw wersję modelu",
     "insertModern": "Wstaw Modern",
     "insertFantasy": "Wstaw Fantasy"
+  },
+  "Lorebooks": {
+    "title": "Lorebooki",
+    "subtitle": "Wiedza o świecie (World Info SillyTavern): wpisy, które ST dokłada do promptu, gdy w rozmowie padnie ich słowo kluczowe.",
+    "backToOpenWorld": "Open World RPG",
+    "back": "Lorebooki",
+    "tabMine": "Moje",
+    "tabPublic": "Publiczne",
+    "emptyMine": "Nie masz jeszcze lorebooków. Utwórz pusty, zaimportuj plik z SillyTavern albo skopiuj publiczny.",
+    "emptyPublic": "Brak publicznych lorebooków.",
+    "search": "Szukaj po nazwie",
+    "searchButton": "Szukaj",
+    "guestHint": "Zaloguj się, żeby tworzyć, importować i kopiować lorebooki.",
+    "prev": "Poprzednia",
+    "next": "Następna",
+    "page": "Strona {page} z {count}",
+    "meta": "{author} · wpisy: {count} · {date}",
+    "private": "prywatny",
+    "download": "Pobierz lorebook (World Info)",
+    "downloadHint": "Plik JSON do SillyTavern: World Info -> Import. Lorebook w karcie PNG działa w ST dopiero po More... -> Import Card Lore.",
+    "copy": "Kopiuj do moich lorebooków",
+    "copyLogin": "Zaloguj się, żeby skopiować",
+    "cards": "Karty z tym lorebookiem",
+    "kindWorld": "świat",
+    "kindCharacter": "postać",
+    "settings": "Ustawienia lorebooka",
+    "name": "Nazwa",
+    "description": "Opis",
+    "descriptionHint": "Dla ludzi i dla generatora wpisów: o czym jest ten świat. Nie trafia do promptu w ST.",
+    "visibility": "Widoczność",
+    "visibilityPrivate": "Prywatny",
+    "visibilityPublic": "Publiczny",
+    "rating": "Kategoria",
+    "ratingHint": "Karta z tym lorebookiem musi mieć co najmniej tę kategorię.",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "deleteBook": "Usuń lorebook",
+    "confirmDeleteBook": "Usunąć lorebook? Karty zostaną od niego odpięte.",
+    "deleteEntry": "Usuń wpis",
+    "confirmDeleteEntry": "Usunąć wpis?",
+    "entries": "Wpisy ({count})",
+    "addEntry": "Dodaj wpis",
+    "noEntries": "Brak wpisów.",
+    "moveUp": "Przesuń w górę",
+    "moveDown": "Przesuń w dół",
+    "tokens": "{count} tok.",
+    "nsfwHidden": "Lorebook NSFW: treść ukryta.",
+    "nsfwReveal": "Odsłoń lorebook",
+    "source": {
+      "copyOf": "Kopia lorebooka <link>{name}</link> ({author}).",
+      "copyShort": "kopia: {name} ({author})",
+      "unavailable": "Kopia lorebooka, którego źródło jest już niedostępne.",
+      "syncedAt": "Ostatnio pobrane zmiany: {date}",
+      "sync": "Pobierz zmiany ze źródła",
+      "syncHint": "Wpisy, których nie zmieniałeś, zostaną zaktualizowane. Twoje poprawki zostają, a nowa wersja ze źródła czeka obok do akceptacji.",
+      "synced": "Pobrano zmiany: nowe {added}, zaktualizowane {updated}, do decyzji {pending}, usunięte w źródle {removed}."
+    },
+    "errors": {
+      "rating_not_allowed": "Ta kategoria przekracza Twoje uprawnienia albo kategorię kart z tym lorebookiem.",
+      "rate_limited": "Osiągnięto limit lorebooków na konto.",
+      "source_unavailable": "Źródło kopii jest niedostępne.",
+      "not_found": "Nie znaleziono (albo brak uprawnień).",
+      "invalid_input": "Nieprawidłowe dane.",
+      "unauthorized": "Zaloguj się ponownie.",
+      "generic": "Coś poszło nie tak. Spróbuj ponownie.",
+      "import_invalid": "Nie rozpoznano pliku: oczekiwany World Info z SillyTavern (JSON) albo karta z lorebookiem.",
+      "import_no_card": "Plik nie zawiera żadnych wpisów.",
+      "import_too_large": "Plik jest za duży."
+    },
+    "create": {
+      "title": "Nowy lorebook",
+      "new": "Utwórz pusty",
+      "or": "albo",
+      "file": "Plik do importu",
+      "import": "Importuj z pliku",
+      "hint": "Import: World Info z SillyTavern (JSON) albo karta PNG / JSON z wbudowanym lorebookiem. Nowy lorebook jest prywatny."
+    },
+    "entry": {
+      "name": "Nazwa wpisu",
+      "untitled": "Wpis {n}",
+      "category": "Typ",
+      "keys": "Słowa, które włączają wpis",
+      "keysHint": "Jedno słowo albo fraza w linii. Dopisz warianty i formy odmiany (Mistrz Gildii, Mistrza Gildii, Mistrzem Gildii). /wzorzec/i = wyrażenie regularne.",
+      "content": "Treść",
+      "contentHint": "Jeden temat, zaczyna się od nazwy, pełne zdania w czasie teraźniejszym. Fakty stałe, nie bieżąca fabuła. Zalecane 50-150 tokenów.",
+      "styleHint": "Jak opowiada się historie w tym świecie: ton, tempo scen, motywy, na czym skupia się proza - opis stylu, nie lista zakazów. Zawsze w kontekście, w historii czatu na głębokości 4. Zalecane 150-300 tokenów, jeden wpis stylu na lorebook.",
+      "enabled": "Włączony",
+      "constant": "Zawsze w kontekście",
+      "constantHint": "Wpis trafia do każdej wiadomości bez względu na słowa - tylko dla najważniejszych zasad świata (najwyżej 2).",
+      "advanced": "Zaawansowane",
+      "selective": "Dodatkowy warunek",
+      "selectiveLogic": "Rodzaj warunku",
+      "secondaryKeys": "Słowa warunku",
+      "selectiveHint": "Wpis włącza się dopiero, gdy oprócz słowa głównego spełniony jest warunek na drugiej liście słów.",
+      "position": "Miejsce w prompcie",
+      "order": "Ważność",
+      "orderHint": "Wyższa = bliżej końca promptu i pierwsze miejsce w budżecie.",
+      "sticky": "Pamięć wpisu (wiadomości)",
+      "stickyOff": "wyłączona",
+      "stickyHint": "Ile wiadomości wpis zostaje po ostatniej wzmiance. NPC i miejsca: 3.",
+      "wholeWords": "Tylko całe słowa",
+      "wholeWordsInherit": "jak w ustawieniach ST",
+      "wholeWordsYes": "tak",
+      "wholeWordsNo": "nie (dla polskiego)",
+      "wholeWordsHint": "Dla treści po polsku wybierz „nie” i dopisz formy odmiany w kluczach."
+    },
+    "categories": {
+      "faction": "Frakcja",
+      "location": "Miejsce",
+      "npc": "NPC",
+      "rule": "Zasada świata",
+      "rumor": "Plotka / zaczepka",
+      "style": "Styl pisania",
+      "other": "Inne"
+    },
+    "logic": {
+      "0": "i co najmniej jedno z",
+      "1": "ale nie wszystkie z",
+      "2": "i żadne z",
+      "3": "i wszystkie z"
+    },
+    "positions": {
+      "0": "przed opisem postaci",
+      "1": "po opisie postaci (zalecane)",
+      "2": "przed notatką autora",
+      "3": "po notatce autora",
+      "4": "w historii czatu (głębokość)",
+      "5": "przed przykładami dialogów",
+      "6": "po przykładach dialogów",
+      "7": "własne miejsce (outlet)"
+    },
+    "flags": {
+      "constant": "zawsze w kontekście",
+      "noKeys": "bez kluczy",
+      "disabled": "wyłączony",
+      "pending": "nowa wersja do decyzji",
+      "sourceRemoved": "usunięty w źródle",
+      "sourceRemovedHint": "Ten wpis został usunięty w lorebooku źródłowym. Możesz go zostawić albo usunąć.",
+      "uncertain": "do sprawdzenia"
+    },
+    "pending": {
+      "title": "Nowa wersja (ze źródła albo z generatora) - Twoje zmiany zostały zachowane:",
+      "accept": "Przyjmij nową wersję",
+      "dismiss": "Zostaw moją"
+    },
+    "review": {
+      "title": "Przegląd lorebooka ({count})",
+      "hint": "Podpowiedzi na podstawie zasad SillyTavern. Nic nie jest poprawiane automatycznie.",
+      "none": "Brak uwag.",
+      "fix": "Popraw",
+      "codes": {
+        "no_keys": "brak słów włączających - wpis nigdy się nie włączy (dodaj klucze albo zaznacz „Zawsze w kontekście”).",
+        "empty_content": "pusta treść.",
+        "short_key": "klucz „{key}” jest bardzo krótki i będzie trafiał w środek innych słów.",
+        "common_key": "klucz „{key}” to pospolite słowo - wpis włączy się prawie w każdej wiadomości.",
+        "card_name_key": "klucz „{key}” to nazwa karty - karta i tak jest w kontekście, wpis włączy się zawsze.",
+        "article_key": "klucz „{key}” zaczyna się od rodzajnika - w rozmowie pada też bez niego; dodaj wersję bez „The / A”.",
+        "invalid_regex": "klucz „{key}” wygląda na wyrażenie regularne, ale SillyTavern go nie odczyta.",
+        "few_keys": "tylko jeden klucz - dodaj warianty (synonimy, skróty, formy odmiany), zalecane co najmniej {min}.",
+        "many_keys": "dużo kluczy (zalecane najwyżej {max}) - wpis może się włączać za często.",
+        "duplicate_key": "klucz „{key}” jest też we wpisach: {entries} - włączą się zawsze razem.",
+        "author_note_position": "pozycja przy Author’s Note - działa tylko z włączoną notatką autora; zwykle lepiej „po opisie postaci”.",
+        "entry_too_long": "treść ma ok. {tokens} tokenów (zalecane do {max}) - podziel na mniejsze wpisy.",
+        "dialogue_entry": "dialog w formacie '{{user}}:' / '{{char}}:' - w karcie świata narrator może go wziąć za przykład stylu; opisz fakty prozą.",
+        "inflection_whole_words": "treść nie po angielsku: wyłącz „Tylko całe słowa” i dopisz formy odmiany w kluczach (SillyTavern nie rozpoznaje polskich liter jako części słowa).",
+        "too_many_constant": "{count} wpisy zawsze w kontekście (zalecane najwyżej {max}) - zajmują budżet w każdej wiadomości.",
+        "duplicate_style": "{count} wpisy stylu pisania - zostaw jeden (narrator dostałby sprzeczne style)."
+      }
+    },
+    "tester": {
+      "title": "Test kluczy",
+      "hint": "Wklej wiadomość z czatu - zobaczysz, które wpisy SillyTavern by włączył.",
+      "input": "Wiadomość do testu",
+      "placeholder": "Np. Idę do Mistrza Gildii w Szarej Wieży.",
+      "wholeWords": "„Match whole words” włączone w ST",
+      "none": "Żaden wpis się nie włączy.",
+      "constant": "zawsze w kontekście",
+      "matched": "słowa: {keys}",
+      "open": "Otwórz",
+      "blocked": "słowa {keys} pasują, ale dodatkowy warunek blokuje wpis",
+      "limits": "Bez prawdopodobieństwa, rekurencji i budżetu - tylko dopasowanie słów."
+    },
+    "cost": {
+      "title": "Koszt w kontekście",
+      "aria": "Zawsze w kontekście: {constant} tokenów, wszystkie włączone wpisy: {total}, budżet: {budget}",
+      "summary": "Zawsze w kontekście: {constant} tok. · wszystkie włączone wpisy: {total} tok. · budżet World Info: {budget} tok. (25% z {context})",
+      "hint": "Wpisy „zawsze w kontekście” zajmują budżet w każdej wiadomości; pozostałe tylko po wzmiance.",
+      "estimated": "Liczby przybliżone (model lokalny niedostępny).",
+      "over": "Wszystkie wpisy naraz nie zmieszczą się w budżecie - ST pominie te o najniższej ważności."
+    },
+    "attach": {
+      "label": "Lorebook karty",
+      "none": "brak",
+      "hint": "Tylko Twoje lorebooki. Cudzy publiczny lorebook najpierw skopiuj do swoich. Kategoria karty musi być co najmniej taka jak lorebooka."
+    },
+    "generator": {
+      "title": "Generuj wpisy",
+      "hint": "Model dopisze nowe wpisy pasujące do świata (opis karty świata albo opis lorebooka i lista wpisów) albo poprawi zaznaczone wpisy. Nowe wpisy to propozycje: dodajesz je sam. Poprawki trafiają do wpisu jako „propozycja zmiany” do przyjęcia.",
+      "type": "Typ wpisów",
+      "any": "Dowolne (czego brakuje)",
+      "count": "Liczba",
+      "language": "Język wpisów",
+      "provider": "Model",
+      "providerLocal": "Model lokalny",
+      "request": "Polecenie (opcjonalnie)",
+      "requestPlaceholder": "Np. „trzy gildie kupieckie z portu”, „NPC z Dolnych Doków”…",
+      "selected": "Zaznaczone wpisy ({count}): kontekst dla nowych wpisów albo do poprawy przyciskami obok.",
+      "selectHint": "Zaznacz wpisy na liście (maks. 8), żeby dać je modelowi jako kontekst albo poprawić.",
+      "select": "Zaznacz wpis {name}",
+      "generate": "Generuj nowe",
+      "revise": {
+        "keys": "Dopisz odmiany kluczy",
+        "shorter": "Skróć",
+        "translate": "Przepisz w języku wpisów",
+        "fix": "Popraw wg przeglądu"
+      },
+      "sendsCommand": "Wysyła do modelu: {command}",
+      "stop": "Zatrzymaj",
+      "continue": "Kontynuuj",
+      "truncated": "Odpowiedź została ucięta. Kliknij „Kontynuuj”.",
+      "queue": "W kolejce do modelu: pozycja {position}",
+      "streamError": "Model nie odpowiedział poprawnie. Spróbuj ponownie.",
+      "busy": "Generator już pracuje dla tego lorebooka.",
+      "noEntries": "Model nie oddał żadnego wpisu w oczekiwanym formacie. Spróbuj ponownie.",
+      "revised": "{count, plural, =0 {Model nie poprawił żadnego zaznaczonego wpisu.} one {# wpis ma propozycję zmiany - przyjmij ją albo odrzuć przy wpisie.} few {# wpisy mają propozycję zmiany - przyjmij albo odrzuć przy wpisach.} other {# wpisów ma propozycję zmiany - przyjmij albo odrzuć przy wpisach.}}",
+      "proposals": "Propozycje ({count})",
+      "addAll": "Dodaj wszystkie",
+      "add": "Dodaj",
+      "edit": "Popraw i dodaj",
+      "reject": "Odrzuć"
+    }
+  },
+  "OpenWorld": {
+    "title": "Open World RPG",
+    "intro": "Karty świata dla SillyTavern: model prowadzi opowieść jako narrator, a lorebook podsuwa mu frakcje, miejsca i postaci wtedy, gdy pojawią się w rozmowie. Ty grasz swoją postacią w tym świecie.",
+    "gallery": "Galeria światów",
+    "entries": {
+      "world": "Nowy świat",
+      "worldHint": "Kreator krok po kroku: opis świata, narrator, frakcje, miejsca, NPC, zasady i plotki, start przygody.",
+      "quick": "Szybki kreator świata",
+      "quickHint": "Jedna runda pytań i gotowy świat z lorebookiem na 8-12 wpisów.",
+      "lorebooks": "Lorebooki",
+      "lorebooksHint": "Twoje i publiczne lorebooki: edycja wpisów, przegląd, test kluczy, import i eksport World Info.",
+      "persona": "Persona do świata",
+      "personaHint": "Postać gracza dopasowana do karty świata (kreator persony)."
+    },
+    "help": {
+      "title": "Help - jak korzystać z kart świata",
+      "sections": [
+        {
+          "title": "1. Jak przenieść świat do SillyTavern",
+          "body": [
+            "Pobierz kartę PNG i zaimportuj ją w SillyTavern jak każdą kartę. Lorebook jest zapisany w karcie, ale ST nie włącza go sam: przy imporcie zapyta o import lorebooka, a jeśli to pominiesz - otwórz kartę i wybierz More... -> Import Card Lore.",
+            "Możesz też pobrać sam lorebook jako plik World Info (JSON) i zaimportować go w panelu World Info. Plik World Info otworzysz w każdym edytorze zgodnym z SillyTavern."
+          ]
+        },
+        {
+          "title": "2. Jak to działa (i czego model nie pamięta)",
+          "body": [
+            "Karta świata opisuje świat prozą i daje modelowi rolę narratora (Game Mastera). Nazwa karty to nazwa świata - nie jest osobą, z którą rozmawiasz.",
+            "Model nie ma pamięci między wiadomościami. Widzi tylko to, co jest w prompcie: kartę, ostatnie wiadomości i wpisy lorebooka, które ST dołożył, bo w rozmowie padło ich słowo kluczowe. Wszystko inne - imiona z dawnych scen, zawarte umowy - zapomina, gdy wypadnie z kontekstu.",
+            "Dlatego lorebook to fakty stałe (frakcje, miejsca, NPC, zasady), a bieżącą fabułę zapamiętują rozszerzenia z punktu 4."
+          ]
+        },
+        {
+          "title": "3. Ustawienia World Info w SillyTavern",
+          "body": [
+            "Scan Depth: 4 lub więcej - ST szuka słów kluczowych w tylu ostatnich wiadomościach.",
+            "Context % / Budget: domyślnie 25% kontekstu. Pasek „Koszt w kontekście” w edytorze lorebooka pokazuje, ile zajmują wpisy. Włącz alert przekroczenia budżetu (Alert on overflow).",
+            "W ustawieniach promptu (AI Response Configuration) zostaw włączone Prefer Char. Prompt i Prefer Char. Instructions - wtedy działają instrukcje narratora zapisane w karcie świata."
+          ]
+        },
+        {
+          "title": "4. Pamięć rozmowy - polecane rozszerzenia",
+          "body": [
+            "Summarize (wbudowane w ST): co jakiś czas streszcza rozmowę, żeby wydarzenia nie znikały z kontekstu.",
+            "Vector Storage i Data Bank (wbudowane): wyszukują dawne wiadomości i dokumenty podobne do bieżącej sceny. Wymagają źródła embeddingów.",
+            "Opcjonalnie RPG Companion (rozszerzenie SpicyMarinara, instalacja z repozytorium GitHub w panelu Extensions): śledzi stan gry - postaci, ekwipunek, zadania."
+          ]
+        },
+        {
+          "title": "5. Klucze po polsku",
+          "body": [
+            "SillyTavern porównuje słowa dosłownie. „Mistrz Gildii” nie włączy się po słowach „Mistrza Gildii”, jeśli każesz mu szukać całych słów. Dopisz w kluczach formy odmiany i ustaw „Tylko całe słowa: nie” - nowe wpisy ArcVisione mają to domyślnie.",
+            "Przy włączonych całych słowach ST traktuje polskie litery (ą, ł, ś...) jak granicę słowa, więc wyniki są przypadkowe. Sprawdź wpisy w „Teście kluczy” w edytorze lorebooka."
+          ]
+        },
+        {
+          "title": "6. Czego się nie spodziewać",
+          "body": [
+            "To nie jest gra ze statystykami, ekwipunkiem ani questami - to opowieść prowadzona przez model. Konsekwencja zależy od modelu i długości kontekstu.",
+            "Mniejsze modele lokalne gubią wątki szybciej i częściej mówią za Ciebie. Pomaga krótsza karta, mniej wpisów „zawsze w kontekście” i streszczenia."
+          ]
+        },
+        {
+          "title": "7. Tryb Fanowski",
+          "body": [
+            "Tryb Inspirowany (domyślny) tworzy świat w konwencji gatunku albo znanego tytułu, ale z własnymi nazwami, postaciami i miejscami.",
+            "Tryb Fanowski używa kanonicznych nazw z cudzego świata, na Twoją odpowiedzialność. Karta dostaje tag fan work, a wpisy, których model nie był pewien, są oznaczone „do sprawdzenia” (tylko w ArcVisione, nie w pliku dla ST)."
+          ]
+        }
+      ]
+    }
+  },
+  "WorldPanel": {
+    "pending": "Wersja modelu (pole poprawione ręcznie):",
+    "usePending": "Użyj wersji modelu",
+    "narrator": {
+      "title": "Narrator (Game Master)",
+      "hint": "Pola karty świata: System Prompt i Post-History Instructions. '{{original}}' zachowuje globalny prompt z SillyTavern.",
+      "systemPrompt": "System Prompt",
+      "postHistory": "Post-History Instructions"
+    },
+    "greetings": {
+      "title": "Warianty startu ({count})",
+      "hint": "Alternate Greetings: inne sceny otwierające. W SillyTavern przełączasz je strzałkami przy pierwszej wiadomości.",
+      "item": "Wariant {n}",
+      "add": "Dodaj wariant",
+      "remove": "Usuń wariant"
+    },
+    "entries": {
+      "title": "Wpisy lorebooka ({count})",
+      "hint": "Przy zapisie karty wpisy trafią do nowego lorebooka podpiętego do karty (kategoria i widoczność jak karta).",
+      "hintBase": "Przy zapisie karty wpisy zaktualizują lorebook startowy (usunięte tu wpisy znikną także z niego).",
+      "empty": "Wpisy pojawią się, gdy model dojdzie do etapu frakcji, miejsc i postaci.",
+      "uncertain": "Model nie był pewny kanonu - sprawdź wpis.",
+      "confirm": "Sprawdzone"
+    }
   }
 }

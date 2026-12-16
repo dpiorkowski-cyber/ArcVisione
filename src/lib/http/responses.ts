@@ -23,6 +23,8 @@ export type ApiErrorCode =
   | "nothing_to_answer"
   /** „Cofnij i popraw”: brak wiadomości użytkownika bez odpowiedzi. */
   | "nothing_to_undo"
+  /** Lorebook: źródło kopii prywatne / usunięte („Pobierz zmiany ze źródła”). */
+  | "source_unavailable"
   | "internal";
 
 export function apiError(code: ApiErrorCode, status: number): Response {

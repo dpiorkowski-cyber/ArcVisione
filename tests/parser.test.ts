@@ -144,6 +144,22 @@ describe("parser: blok „User Persona”", () => {
   });
 });
 
+describe("parser: Small na Lemonade (test 2026-12-08)", () => {
+  it("sekcja „[Tags: a, b]” zostaje w Description, tagi z linii „Tags:” (bez „]”)", () => {
+    const parsed = parseAssistantMessage(fixture("lemonade-small-tags-section.pl.txt"));
+    expect(parsed.description).toMatch(/\n\[Tags: zielarka, .*niezależna\]$/);
+    expect(parsed.tags).toEqual([
+      "zielarka",
+      "mazurska",
+      "uparta",
+      "współczesna Polska",
+      "zielarstwo",
+      "niezależna",
+      "kobieta",
+    ]);
+  });
+});
+
 describe("parser: Big Card PL/EN na q8_0 (test 2026-12-07)", () => {
   const parsed = parseAssistantMessage(fixture("builder-finish-tags-section-status.pl-en.txt"));
 

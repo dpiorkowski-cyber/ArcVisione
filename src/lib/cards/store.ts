@@ -14,6 +14,8 @@ import { filtersWhere, type CardFilters } from "./filters";
 import { recipeLanguageSchema, type RecipeLanguage } from "@/lib/recipes/languages";
 import { hasPersona, userPersonaSchema, type CardFields, type UserPersona } from "./schema";
 import { sceneStyleOf, type SceneHeaderStyle } from "./scene-header";
+import { cleanGreetings } from "./export";
+import { parseCardKind, type CardKind } from "./kind";
 
 /**
  * Pola zapisywane w karcie: dane dla SillyTavern + prompt obrazu (tylko w ArcVisione).
@@ -54,6 +56,30 @@ function imagePromptValue(fields: StoredCardFields): string | null | undefined {
 function sceneHeaderValue(fields: StoredCardFields): string | null | undefined {
   if (fields.sceneHeaderModel === undefined) return undefined;
   return fields.sceneHeaderModel?.trim() || null;
+}
+
+/** `alternate_greetings` jako JSON; undefined = bez zmiany, pusta lista = null. */
+function greetingsValue(fields: StoredCardFields): string | null | undefined {
+  if (fields.alternateGreetings === undefined) return undefined;
+  const list = cleanGreetings(fields.alternateGreetings);
+  return list.length ? JSON.stringify(list) : null;
+}
+
+/** Pola narratora (karta świata); undefined = bez zmiany, pusty tekst = null. */
+function optionalText(value: string | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  return value.trim() || null;
+}
+
+/** Warianty startu z bazy (JSON); uszkodzone = brak. */
+export function parseStoredGreetings(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = z.array(z.string()).safeParse(JSON.parse(raw));
+    return parsed.success ? cleanGreetings(parsed.data) : [];
+  } catch {
+    return [];
+  }
 }
 import {
   canEditCard,
@@ -112,6 +138,14 @@ export interface CardView {
   sceneHeaderModel: string | null;
   /** Propozycja persony usera do roleplayu z tą postacią (nie trafia do eksportu). */
   userPersona: UserPersona | null;
+  /** Typ karty: postać albo świat (Open World). */
+  kind: CardKind;
+  /** Lorebook główny (id; widoczność sprawdza strona / eksport przez visibility.ts). */
+  lorebookId: string | null;
+  alternateGreetings: string[];
+  /** Karta świata: rola narratora i post-history (puste = brak). */
+  systemPrompt: string;
+  postHistory: string;
   imageKey: string | null;
   version: number;
   createdAt: string;
@@ -162,6 +196,11 @@ function toView(row: CardRow, viewer: Viewer, now: Date): CardView {
     imagePrompt: row.imagePrompt,
     sceneHeaderModel: row.sceneHeaderModel,
     userPersona: parseStoredPersona(row.userPersona),
+    kind: parseCardKind(row.kind),
+    lorebookId: row.lorebookId,
+    alternateGreetings: parseStoredGreetings(row.alternateGreetings),
+    systemPrompt: row.systemPrompt ?? "",
+    postHistory: row.postHistory ?? "",
     imageKey: row.imageKey,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -207,11 +246,15 @@ interface NewCardSource {
   artStyle?: ArtStyle | null;
   cardSize?: CardSize;
   language?: RecipeLanguage | null;
+  /** Typ karty (domyślnie CHARACTER). */
+  kind?: CardKind;
 }
 
 export interface SaveSessionCard extends NewCardSource {
   sessionId: string;
   recipeVersion: string;
+  /** Dodatkowy zapis w tej samej transakcji (kreator świata: lorebook karty). */
+  onCreated?: (tx: Prisma.TransactionClient, cardId: string) => Promise<void>;
 }
 
 /**
@@ -238,6 +281,11 @@ function newCardData(source: NewCardSource, fields: StoredCardFields, now: Date)
     imagePrompt: imagePromptValue(fields) ?? null,
     sceneHeaderModel: sceneHeaderValue(fields) ?? null,
     userPersona: userPersonaValue(fields) ?? null,
+    kind: source.kind ?? "CHARACTER",
+    alternateGreetings: greetingsValue(fields) ?? null,
+    // Instrukcje narratora tylko w karcie świata (D3: wyjątek od reguły „karta bez instrukcji”).
+    systemPrompt: source.kind === "WORLD" ? (optionalText(fields.systemPrompt) ?? null) : null,
+    postHistory: source.kind === "WORLD" ? (optionalText(fields.postHistory) ?? null) : null,
     imageKey: source.imageKey,
     tokenEstimate: estimateTokens(fields.description),
     sourceRecipe: source.recipeKey,
@@ -275,6 +323,7 @@ export async function saveSessionCard(
       data: newCardData(source, fields, now),
       select: { id: true },
     });
+    if (source.onCreated) await source.onCreated(tx, card.id);
     await tx.creatorSession.update({
       where: { id: source.sessionId },
       data: { status: "FINISHED", cardId: card.id },
@@ -348,7 +397,16 @@ export async function getEditableCard(viewer: Viewer, id: string, now = new Date
   return card?.canEdit ? card : null;
 }
 
-export async function updateCard(id: string, fields: StoredCardFields): Promise<void> {
+/**
+ * Zmiana treści karty. Pola narratora (`systemPrompt`, `postHistory`) tylko dla `kind = WORLD`;
+ * bez `kind` (np. FM Builder) zostają bez zmian.
+ */
+export async function updateCard(
+  id: string,
+  fields: StoredCardFields,
+  kind?: CardKind,
+): Promise<void> {
+  const narrator = kind === "WORLD";
   await db.$transaction(async (tx) => {
     await tx.cardTag.deleteMany({ where: { cardId: id } });
     await tx.card.update({
@@ -361,6 +419,9 @@ export async function updateCard(id: string, fields: StoredCardFields): Promise<
         imagePrompt: imagePromptValue(fields),
         sceneHeaderModel: sceneHeaderValue(fields),
         userPersona: userPersonaValue(fields),
+        alternateGreetings: greetingsValue(fields),
+        systemPrompt: narrator ? optionalText(fields.systemPrompt) : undefined,
+        postHistory: narrator ? optionalText(fields.postHistory) : undefined,
         tokenEstimate: estimateTokens(fields.description),
         version: { increment: 1 },
         tags: tagsCreate(fields.tags),
@@ -433,6 +494,8 @@ export interface GalleryQuery {
   page?: number;
   /** Panel filtrów: tylko zawęża warunek z galleryCardsWhere. */
   filters?: CardFilters;
+  /** Galeria główna = CHARACTER, galeria Open World = WORLD (D1a). */
+  kind?: CardKind;
 }
 
 /** Tag z linku i tagi z pola „Tagi” razem: małe litery, bez duplikatów, maks. 10. */
@@ -460,6 +523,7 @@ export interface GalleryItem {
   ownerName: string | null;
   /** Styl znacznika sceny w First Message (domyślny styl w modyfikatorze / FM Builderze). */
   sceneStyle: SceneHeaderStyle;
+  kind: CardKind;
 }
 
 function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
@@ -474,6 +538,7 @@ function toGalleryItem(row: CardRow, viewer: Viewer): GalleryItem {
     visibility: cardVisibilitySchema.catch("PRIVATE").parse(row.visibility),
     ...cardCategories(row),
     ownerName: row.owner?.username ?? null,
+    kind: parseCardKind(row.kind),
   };
 }
 
@@ -481,7 +546,7 @@ export async function listGallery(viewer: Viewer, query: GalleryQuery) {
   const q = query.q?.trim().toLowerCase().slice(0, 100);
   const where: Prisma.CardWhereInput = {
     AND: [
-      galleryCardsWhere(viewer),
+      galleryCardsWhere(viewer, query.kind ?? "CHARACTER"),
       ...(q ? [{ searchName: { contains: q } }] : []),
       ...queryTags(query).map((name) => ({ tags: { some: { tag: { name } } } })),
       ...(query.filters ? filtersWhere(query.filters) : []),
@@ -523,7 +588,6 @@ export async function listMyCards(
   return rows.map((row) => toGalleryItem(row, viewer));
 }
 
-/** Najczęstsze tagi wśród kart widocznych w galerii. */
 /**
  * Najczęstsze tagi wśród kart widocznych w galerii I pasujących do filtrów panelu
  * (np. przy filtrze tylko Safe nie pokazujemy tagów, które mają wyłącznie karty NSFW).
@@ -532,9 +596,10 @@ export async function popularTags(
   viewer: Viewer,
   filters?: CardFilters,
   take = 20,
+  kind: CardKind = "CHARACTER",
 ): Promise<string[]> {
   const card: Prisma.CardWhereInput = {
-    AND: [galleryCardsWhere(viewer), ...(filters ? filtersWhere(filters) : [])],
+    AND: [galleryCardsWhere(viewer, kind), ...(filters ? filtersWhere(filters) : [])],
   };
   const tags = await db.tag.findMany({
     where: { cards: { some: { card } } },

@@ -16,6 +16,18 @@ import {
   type UserPersona,
 } from "./schema";
 import { splitTagInput } from "./tags";
+import type { EntryCategory } from "@/lib/lorebooks/schema";
+import {
+  entryCategoryOf,
+  entryHeaderOnly,
+  parseEntryBlock,
+  splitEntryBlock,
+  startsWithEntryHeader,
+  withOriginal,
+  worldBlockLabel,
+  type ParsedEntry,
+  type WorldBlockLabel,
+} from "@/lib/lorebooks/world-blocks";
 
 // Wyciąga strukturę karty z odpowiedzi modelu. Format wymuszony przez recipe:
 // bloki ```text z etykietą w linii powyżej, linia z liczbą tokenów, linia z tagami.
@@ -34,6 +46,16 @@ export interface ParsedCard {
   /** Persona usera (blok „User Persona”). Nie trafia do eksportu ST. */
   userPersona?: UserPersona;
   phaseStatus?: PhaseStatus;
+  /** Kreator świata: wpisy lorebooka (`Lorebook entry: …`). */
+  lorebookEntries?: ParsedEntry[];
+  /** Kreator świata: `system_prompt` narratora (z `{{original}}`). */
+  systemPrompt?: string;
+  /** Kreator świata: `post_history_instructions` (z `{{original}}`). */
+  postHistory?: string;
+  /** Kreator świata: warianty startu (`alternate_greetings`). */
+  alternateGreetings?: string[];
+  /** Warianty startu zastępują całą listę (pełny etap startu), inaczej to poprawka jednego. */
+  greetingsReplaceAll?: boolean;
   warnings: ParseWarning[];
 }
 
@@ -66,6 +88,11 @@ export interface ParseOptions {
   sectionDraft?: string;
   /** Big Card: włącza `sectionDraft` w `applyNewMessages`. */
   collectSections?: boolean;
+  /**
+   * Kreator świata: bloki `Lorebook entry: …`, `System Prompt`, `Post-History Instructions` i
+   * `Alternate Greeting` wyjmowane przed resztą logiki (nigdy nie są Description / First Message).
+   */
+  world?: boolean;
 }
 
 type BlockKind =
@@ -89,6 +116,7 @@ interface Block {
 
 const FENCE_OPEN = /^\s*```\s*([\w-]*)\s*$/;
 const FENCE_CLOSE = /^\s*```\s*$/;
+const NESTED_FENCE_OPEN = /^\s*```\s*[\w-]+\s*$/;
 const SECTION_HEADER = /^\s*\[[^\]\n]{2,60}\]/gm;
 const CONTINUATION_HEADER = /^\s*\[[^\]\n]+\((?:continued|cont\.?|ciąg dalszy)\)\]/i;
 
@@ -218,7 +246,9 @@ function splitInnerBlocks(
   const tagLines: string[] = [];
   for (const line of lines) {
     const current = parts[parts.length - 1];
-    if (TAGS_LABEL.test(stripMarkdown(line))) {
+    // Sekcja „[Tags: a, b]” to część Description (layout z recipe), nie linia tagów - inaczej
+    // znika z karty, a ostatni tag ma „]” (Small na Lemonade 2026-12-08).
+    if (TAGS_LABEL.test(stripMarkdown(line)) && !/^\s*\[(?:tags|tagi)\b/i.test(line)) {
       tagLines.push(line);
       continue;
     }
@@ -275,6 +305,13 @@ function extractBlocks(text: string): { blocks: Block[]; outside: string[] } {
           continue;
         }
         blocks.push(...finished);
+      } else if (
+        // Zagnieżdżone otwarcie („```text\nLorebook entry: X\n```text\nType: …”, świat szybki
+        // na Lemonade 2026-12-08): pod samą etykietą to nie treść bloku.
+        NESTED_FENCE_OPEN.test(line) &&
+        current.lines.filter((l) => l.trim()).length <= 1
+      ) {
+        continue;
       } else {
         current.lines.push(line);
       }
@@ -311,6 +348,8 @@ function isStatusLine(line: string): boolean {
   return STATUS_LINE.test(line) || /^\W*Status\W*:\s*\S[^|]*\|/i.test(line);
 }
 
+const INLINE_IMAGE_PROMPT = /^\s*([^:]{3,40}):\s*(\S.*)$/;
+
 function finishBlock(labelLines: string[], lines: string[], closed: boolean): Block {
   let tokenEstimate: number | undefined;
   for (const l of labelLines) tokenEstimate ??= tokenEstimateOf(l);
@@ -333,6 +372,14 @@ function finishBlock(labelLines: string[], lines: string[], closed: boolean): Bl
     if (!innerLabel && looksLikeLabel && classifyLabel(asLabel) !== "unknown") {
       innerLabel = asLabel;
       body.splice(0, first + 1);
+      continue;
+    }
+    // Etykieta z treścią w tej samej linii („Image Prompt: A mysterious…”, świat na Lemonade
+    // 2026-12-08) - tylko prompt obrazu (jeden akapit).
+    const inline = INLINE_IMAGE_PROMPT.exec(stripMarkdown(body[first]));
+    if (!innerLabel && inline && classifyLabel(inline[1]!) === "imagePrompt") {
+      innerLabel = inline[1]!.trim();
+      body[first] = inline[2]!;
       continue;
     }
     // Etykieta w nawiasach („[First Message]”, „[Image Prompt]”) - tylko te dwa pola.
@@ -475,6 +522,9 @@ const BASIC_INFO = String.raw`\[(?:Basic Info|Core Identity|Podstawowe informacj
 const NOT_A_NAME =
   /^(?:Name|Imię|Nazwa|Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)$|^(?:Aliases|Age|Gender|Species|Occupation|Pseudonimy|Przydomki|Wiek|Płeć|Gatunek|Zawód)\b/i;
 
+const WORLD_OVERVIEW_NAME =
+  /\[(?:World Overview|Przegląd świata|O świecie)\]\s*\n?[ \t]*(\p{Lu}[^\n—–]{0,38}?)\s+[—–-]\s+\S/iu;
+
 export function extractName(description: string): string | undefined {
   // „Name:” na początku linii albo zaraz po nagłówku sekcji („[Podstawowe informacje] Imię: …”,
   // karta „Jozin z Bazin”).
@@ -487,9 +537,16 @@ export function extractName(description: string): string | undefined {
     String.raw`${BASIC_INFO}\s*(?:${NAME_LABEL}\s*:\s*)?([^\n[]+)`,
     "i",
   ).exec(description);
-  const raw = named?.[1] ?? basic?.[1];
+  // Karta świata bez „Name:”: „[World Overview]\nQan-Zhara — a world where…” (świat EN na
+  // Lemonade 2026-12-08) - nazwa przed myślnikiem na początku sekcji.
+  const overview = WORLD_OVERVIEW_NAME.exec(description);
+  const raw = named?.[1] ?? basic?.[1] ?? overview?.[1];
   if (!raw) return undefined;
-  const name = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]).replace(/[.,]$/, "");
+  let first = stripMarkdown(raw.split(/\s+\/\s+|\s*\|\s*|;/)[0]);
+  // Nazwa i opis w jednej linii (karta świata: „Name: Thornwall. A walled mining town…”).
+  // Tylko długa linia: krótkie „Dr. Smith” zostaje w całości.
+  if (first.length > 40) first = first.split(/[.!?]\s+(?=\p{Lu})/u)[0] ?? first;
+  const name = first.replace(/[.,]$/, "");
   if (!name || name.length > CARD_LIMITS.name || NOT_A_NAME.test(name) || /:/.test(name)) {
     return undefined;
   }
@@ -497,8 +554,9 @@ export function extractName(description: string): string | undefined {
 }
 
 const PHASE_STATES: [RegExp, PhaseState][] = [
-  [/^(ok|done|✓|✔|approved|gotowe)$/i, "ok"],
-  [/^(draft|szkic|in progress|wip)$/i, "draft"],
+  // Emoji zamiast „OK” („Factions ✅”, świat na Lemonade 2026-12-08), także z U+FE0F.
+  [/^(ok|done|[✓✔✅☑]️?|approved|gotowe)$/iu, "ok"],
+  [/^(draft|szkic|in progress|wip|\(now\)|\(teraz\))$/i, "draft"],
   [/^(-|–|—|todo|pending|brak)$/i, "todo"],
   [/^(skipped|skip|pominięte)$/i, "skipped"],
 ];
@@ -517,7 +575,8 @@ export function extractPhaseStatus(text: string): PhaseStatus | undefined {
       const last = words.at(-1) ?? "";
       const state = PHASE_STATES.find(([re]) => re.test(last))?.[1];
       return state && words.length > 1
-        ? { label: words.slice(0, -1).join(" ").slice(0, 100), state }
+        ? // „World - OK”: myślnik przed stanem nie należy do etykiety.
+          { label: words.slice(0, -1).join(" ").replace(/\s+[-–—]$/, "").slice(0, 100), state }
         : { label: segment.slice(0, 100), state: "other" as const };
     });
   return { raw: raw.slice(0, 1000), items };
@@ -841,13 +900,33 @@ export function parseAssistantMessage(
   const result: ParsedCard = { warnings: [] };
   const { blocks, outside } = extractBlocks(content);
   // Persona usera: osobne pole, nigdy Description / First Message (wyjęta przed resztą logiki).
-  const personaBlock = blocks.find((b) => b.kind === "persona");
+  const personaBlock =
+    blocks.find((b) => b.kind === "persona") ??
+    (options.world ? unlabeledPersona(blocks, outside) : undefined);
   if (personaBlock) {
     blocks.splice(blocks.indexOf(personaBlock), 1);
     const persona = parsePersonaBlock(personaBlock.content);
     if (persona) result.userPersona = persona;
     if (!personaBlock.closed) warnings.add("truncated");
   }
+  if (options.world) {
+    extractWorldBlocks(
+      blocks,
+      previous,
+      result,
+      warnings,
+      worldStageCategory(extractPhaseStatus(content)),
+    );
+    // Model naśladuje notki z historii („[Block: applied to the card …]”) zamiast pisać bloki
+    // (test autora 2026-12-07: narrator, tagi, prompt obrazu i persona nie powstały).
+    if (FAKE_APPLIED_NOTE.test(outside.join("\n"))) warnings.add("blocks_omitted");
+  }
+  const hasWorld = Boolean(
+    result.lorebookEntries?.length ||
+    result.systemPrompt ||
+    result.postHistory ||
+    result.alternateGreetings?.length,
+  );
   // Bloki FIND/REPLACE nigdy nie są treścią pola; stosowane tylko w modyfikatorze.
   const edited = applyEditBlocks(blocks, options.currentCard, warnings);
   if (options.currentCard) {
@@ -888,8 +967,12 @@ export function parseAssistantMessage(
 
   if (blocks.length === 0 && !hadEdits) {
     if (labeledTags) result.tags = labeledTags;
-    if (result.userPersona) return finish(result, warnings);
-    result.warnings = warnings.has("edit_not_found") ? ["edit_not_found"] : ["no_blocks"];
+    if (result.userPersona || hasWorld) return finish(result, warnings);
+    result.warnings = warnings.has("edit_not_found")
+      ? ["edit_not_found"]
+      : warnings.has("blocks_omitted")
+        ? ["blocks_omitted"]
+        : ["no_blocks"];
     return result;
   }
   if (blocks.length === 0) {
@@ -944,6 +1027,7 @@ export function parseAssistantMessage(
     }
   }
 
+  if (result.alternateGreetings && firstMessage) result.greetingsReplaceAll = true;
   if (firstMessage) {
     result.firstMessage = firstMessage.content;
     if (!firstMessage.closed) warnings.add("truncated");
@@ -963,7 +1047,9 @@ export function parseAssistantMessage(
   const cardBlocks = Boolean(fullDescription || resumed || firstMessage || options.currentCard);
   const tags =
     labeledTags ??
-    (cardBlocks && (result.description || result.firstMessage) ? extractTags(outside) : undefined) ??
+    (cardBlocks && (result.description || result.firstMessage)
+      ? extractTags(outside)
+      : undefined) ??
     // Bez linii „Tags:” - tagi z sekcji [Tags] pełnego Description (Big Card, q8_0, 2026-12-07).
     (fullDescription && result.description ? tagsFromSection(result.description) : undefined);
   if (tags) result.tags = tags;
@@ -971,7 +1057,160 @@ export function parseAssistantMessage(
   return finish(result, warnings);
 }
 
+/** Notka z historii dla modelu (`compactReply`), przepisana przez model do odpowiedzi. */
+// Ogon do 300 znaków: notka z compactReply ma ~110 znaków po „applied to the card”.
+const FAKE_APPLIED_NOTE = /\[[^\]\n]{0,80}applied to the card[^\]\n]{0,300}\]/i;
+
+/**
+ * Etap wpisów z linii Status: ostatni etap lorebooka oznaczony OK albo draft (etapy idą po
+ * kolei). Kategoria dla wpisów bez linii `Type:`.
+ */
+function worldStageCategory(status: PhaseStatus | undefined): EntryCategory | undefined {
+  const stages = (status?.items ?? []).filter(
+    (item) => item.state === "ok" || item.state === "draft",
+  );
+  for (const item of [...stages].reverse()) {
+    // „Questions” zaczyna się jak „quest” (plotki), a to etap pytań.
+    if (/^(?:questions?|pytani)/i.test(item.label)) continue;
+    const category = entryCategoryOf(item.label);
+    if (category !== "other") return category;
+  }
+  return undefined;
+}
+
+const INLINE_NARRATOR = /^\W*([^:\n]{3,40}?)\s*:\s*(\S.*)$/;
+
+/** Etykieta świata nad blokiem albo w jego pierwszej linii (wtedy wycięta z treści). */
+function worldLabelOf(block: Block): { label: WorldBlockLabel; content: string } | null {
+  const byLabel = worldBlockLabel(block.label);
+  if (byLabel) return { label: byLabel, content: block.content };
+  const lines = block.content.split("\n");
+  const first = lines.findIndex((l) => l.trim());
+  const inner = first >= 0 ? worldBlockLabel(lines[first]!) : null;
+  // Etykieta narratora z treścią w tej samej linii („System Prompt: {{original}} The narrator…”,
+  // świat szybki EN na Lemonade 2026-12-08): treść od dwukropka, {{original}} zostaje.
+  const inline = !inner && first >= 0 ? INLINE_NARRATOR.exec(lines[first]!) : null;
+  const narrator = inline ? worldBlockLabel(inline[1]!) : null;
+  if (inline && (narrator?.kind === "systemPrompt" || narrator?.kind === "postHistory")) {
+    return {
+      label: narrator,
+      content: [inline[2]!, ...lines.slice(first + 1)].join("\n").trim(),
+    };
+  }
+  // Bez etykiety, ale z nagłówkiem wpisu (Type / Keys): wpis, nazwa z kluczy.
+  if (!inner && !block.labeled && startsWithEntryHeader(block.content)) {
+    return { label: { kind: "entry", title: "" }, content: block.content };
+  }
+  return inner
+    ? {
+        label: inner,
+        content: lines
+          .slice(first + 1)
+          .join("\n")
+          .trim(),
+      }
+    : null;
+}
+
+/**
+ * Kreator świata: wyjmuje z `blocks` wpisy lorebooka, narratora i warianty startu. Blok bez
+ * etykiety na początku odpowiedzi po uciętym bloku świata („continue”) go kontynuuje.
+ */
+function extractWorldBlocks(
+  blocks: Block[],
+  previous: string | undefined,
+  result: ParsedCard,
+  warnings: Set<ParseWarning>,
+  fallbackCategory: EntryCategory | undefined,
+): void {
+  const found: { label: WorldBlockLabel; content: string; closed: boolean }[] = [];
+  const cutBlock = previous ? extractBlocks(previous).blocks.at(-1) : undefined;
+  const cut = cutBlock && !cutBlock.closed ? worldLabelOf(cutBlock) : null;
+  const head = blocks[0];
+  if (cut && head && !head.labeled && !worldLabelOf(head)) {
+    found.push({
+      label: cut.label,
+      content: joinContinuation(cut.content, head.content),
+      closed: head.closed,
+    });
+    blocks.splice(0, 1);
+    warnings.add("continuation_merged");
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    const world = worldLabelOf(blocks[i]!);
+    if (!world) continue;
+    // Nagłówek wpisu (Keys / Type) w jednym bloku, treść w następnym bloku bez etykiety (test
+    // autora 2026-12-07 na Lemonade, frakcje świata „Aetheron”).
+    const next = blocks[i + 1];
+    if (
+      world.label.kind === "entry" &&
+      entryHeaderOnly(world.content) &&
+      next &&
+      !next.labeled &&
+      !worldLabelOf(next)
+    ) {
+      found.push({
+        label: world.label,
+        content: `${world.content.trim()}\n\n${next.content.trim()}`,
+        closed: next.closed,
+      });
+      blocks.splice(i, 2);
+      i--;
+      continue;
+    }
+    found.push({ ...world, closed: blocks[i]!.closed });
+    blocks.splice(i, 1);
+    i--;
+  }
+  for (const item of found) {
+    if (!item.closed) warnings.add("truncated");
+    const text = item.content.trim();
+    if (!text) continue;
+    switch (item.label.kind) {
+      case "entry": {
+        for (const part of splitEntryBlock(item.label.title, text)) {
+          const entry = parseEntryBlock(part.title, part.content, fallbackCategory);
+          if (entry) (result.lorebookEntries ??= []).push(entry);
+        }
+        break;
+      }
+      case "systemPrompt":
+        result.systemPrompt = withOriginal(text).slice(0, CARD_LIMITS.systemPrompt);
+        break;
+      case "postHistory":
+        result.postHistory = withOriginal(text).slice(0, CARD_LIMITS.postHistory);
+        break;
+      case "greeting":
+        if ((result.alternateGreetings ??= []).length < CARD_LIMITS.alternateGreetings) {
+          result.alternateGreetings.push(text.slice(0, CARD_LIMITS.firstMessage));
+        }
+        break;
+    }
+  }
+  if ((result.alternateGreetings?.length ?? 0) > 1) result.greetingsReplaceAll = true;
+}
+
 const PERSONA_NAME = new RegExp(String.raw`^\W*${NAME_LABEL}\W*:\s*(.+)$`, "i");
+const PERSON_NAME_LINE = /^\W*(?:Name|Imię)\s*:\s*\S/i;
+/** Wzmianka o personie obok bloku: „persona”, „propozycja Twojej postaci”, „your character”. */
+const PERSONA_MENTION = /persona|\b(?:twoj\w*|your)\s+(?:posta(?:ć|ci)|character|bohater\w*)/i;
+
+/**
+ * Kreator świata: persona bez etykiety „User Persona” - blok zaczynający się od „Name: X”
+ * (bez nagłówków wpisu), a tekst obok mówi o personie (test na Lemonade 2026-12-08, „Tobias”).
+ */
+function unlabeledPersona(blocks: Block[], outside: string[]): Block | undefined {
+  if (!PERSONA_MENTION.test(outside.join("\n"))) return undefined;
+  return blocks.find((b) => {
+    if (b.labeled) return false;
+    const lines = b.content.split("\n").filter((l) => l.trim());
+    return (
+      lines.length > 1 &&
+      PERSON_NAME_LINE.test(lines[0]!) &&
+      !lines.slice(1, 4).some((l) => startsWithEntryHeader(l))
+    );
+  });
+}
 
 /**
  * Blok „User Persona”: pierwsza linia „Name: …” (albo „Imię: …”) i opis persony. Bez linii
@@ -1005,6 +1244,29 @@ function finish(result: ParsedCard, warnings: Set<ParseWarning>): ParsedCard {
       result[key] = fixed.text;
       warnings.add("macros_fixed");
     }
+  }
+  for (const key of ["systemPrompt", "postHistory"] as const) {
+    const value = result[key];
+    if (value === undefined) continue;
+    const fixed = fixMacros(value);
+    if (fixed.changed) {
+      result[key] = fixed.text;
+      warnings.add("macros_fixed");
+    }
+  }
+  if (result.alternateGreetings) {
+    result.alternateGreetings = result.alternateGreetings.map((g) => {
+      const fixed = fixMacros(g);
+      if (fixed.changed) warnings.add("macros_fixed");
+      return fixed.text;
+    });
+  }
+  if (result.lorebookEntries) {
+    result.lorebookEntries = result.lorebookEntries.map((e) => {
+      const fixed = fixMacros(e.fields.content);
+      if (fixed.changed) warnings.add("macros_fixed");
+      return { ...e, fields: { ...e.fields, content: fixed.text } };
+    });
   }
   if (result.userPersona) {
     const fixed = fixMacros(result.userPersona.description);

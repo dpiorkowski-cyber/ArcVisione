@@ -8,11 +8,13 @@ import { CardOwnerTools } from "@/components/cards/card-owner-tools";
 import { CopyButton } from "@/components/cards/copy-button";
 import { ExpandableText } from "@/components/cards/expandable-text";
 import { NsfwWarning } from "@/components/cards/nsfw-warning";
+import { CardLorebookPicker } from "@/components/lorebooks/card-lorebook-picker";
 import { SavePersonaButton } from "@/components/personas/save-persona-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { getVisibleCard } from "@/lib/cards/store";
+import { listMyLorebooks, visibleLorebookRef } from "@/lib/lorebooks/store";
 import { getViewer } from "@/lib/viewer";
 
 // Strona karty. Niewidoczna karta (NSFW dla gościa, prywatna, usunięta) = 404.
@@ -43,6 +45,10 @@ async function CardContent({
 
   const t = await getTranslations("CardPage");
   const format = await getFormatter();
+  // Lorebook karty tylko, gdy oglądający go widzi (visibility.ts); podpinanie: autor z kontem.
+  const lorebook = card.lorebookId ? await visibleLorebookRef(viewer, card.lorebookId) : null;
+  const canAttach = card.canEdit && viewer.kind === "user";
+  const myLorebooks = canAttach ? await listMyLorebooks(viewer) : [];
 
   return (
     <article className="flex flex-col gap-6">
@@ -107,6 +113,37 @@ async function CardContent({
               <p className="text-xs text-muted-foreground">{t("compressHint")}</p>
             </>
           )}
+          {(lorebook || canAttach) && (
+            <section className="mt-2 flex flex-col gap-2 rounded-xl border p-3">
+              <h2 className="font-heading font-semibold">{t("lorebook")}</h2>
+              {lorebook ? (
+                <>
+                  <Link
+                    href={`/open-world/lorebooks/${lorebook.id}`}
+                    className="text-sm underline underline-offset-4"
+                  >
+                    {t("lorebookLink", { name: lorebook.name, count: lorebook.entryCount })}
+                  </Link>
+                  <a
+                    href={`/api/lorebooks/${lorebook.id}/export`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {t("lorebookDownload")}
+                  </a>
+                  <p className="text-xs text-muted-foreground">{t("lorebookHint")}</p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("lorebookNone")}</p>
+              )}
+              {canAttach && (
+                <CardLorebookPicker
+                  cardId={card.id}
+                  currentId={card.lorebookId}
+                  options={myLorebooks.map((b) => ({ id: b.id, name: b.name }))}
+                />
+              )}
+            </section>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -123,6 +160,7 @@ async function CardContent({
               visibility={card.visibility}
               rating={card.rating}
               cardSize={card.cardSize}
+              kind={card.kind}
             />
             {card.tags.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 pt-1">
@@ -174,7 +212,62 @@ async function CardContent({
                   expandLabel={t("expand")}
                   collapseLabel={t("collapse")}
                 />
+                {/* K12: persona dopasowana do tego startu (karta świata / karta z wariantami). */}
+                {card.firstMessage &&
+                  (card.kind === "WORLD" || card.alternateGreetings.length > 0) && (
+                    <PersonaForStart cardId={card.id} start={0} label={t("personaForStart")} />
+                  )}
               </section>
+
+              {card.alternateGreetings.length > 0 && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="font-heading text-lg font-semibold">
+                    {t("alternateGreetings", { count: card.alternateGreetings.length })}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{t("alternateGreetingsHint")}</p>
+                  {card.alternateGreetings.map((greeting, i) => (
+                    <div key={i} className="flex flex-col gap-1 rounded-lg border p-2">
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        {t("alternateGreetingLabel", { n: i + 1 })}
+                      </p>
+                      <ExpandableText
+                        text={greeting}
+                        className="text-sm"
+                        expandLabel={t("expand")}
+                        collapseLabel={t("collapse")}
+                      />
+                      <PersonaForStart
+                        cardId={card.id}
+                        start={i + 1}
+                        label={t("personaForStart")}
+                      />
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              {card.kind === "WORLD" && (card.systemPrompt || card.postHistory) && (
+                <section className="flex flex-col gap-2">
+                  <h2 className="font-heading text-lg font-semibold">{t("narrator")}</h2>
+                  <p className="text-xs text-muted-foreground">{t("narratorHint")}</p>
+                  {card.systemPrompt && (
+                    <ExpandableText
+                      text={card.systemPrompt}
+                      className="font-mono text-xs"
+                      expandLabel={t("expand")}
+                      collapseLabel={t("collapse")}
+                    />
+                  )}
+                  {card.postHistory && (
+                    <ExpandableText
+                      text={card.postHistory}
+                      className="font-mono text-xs"
+                      expandLabel={t("expand")}
+                      collapseLabel={t("collapse")}
+                    />
+                  )}
+                </section>
+              )}
 
               {card.imagePrompt && (
                 <section className="flex flex-col gap-2">
@@ -233,5 +326,25 @@ async function CardContent({
         </div>
       </div>
     </article>
+  );
+}
+
+/** Link do kreatora persony z kartą i wybranym startem (0 = First Message, n = wariant n). */
+function PersonaForStart({
+  cardId,
+  start,
+  label,
+}: {
+  cardId: string;
+  start: number;
+  label: string;
+}) {
+  return (
+    <Link
+      href={{ pathname: "/create/persona", query: { card: cardId, start: String(start) } }}
+      className="self-start text-xs underline underline-offset-4"
+    >
+      {label}
+    </Link>
   );
 }

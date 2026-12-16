@@ -3,6 +3,8 @@ import { cardDownloadResponse } from "@/lib/cards/download";
 import { GUEST_CREATOR } from "@/lib/cards/export";
 import { getVisibleCard } from "@/lib/cards/store";
 import { apiError } from "@/lib/http/responses";
+import { toCharacterBook } from "@/lib/lorebooks/st-format";
+import { getExportableLorebook } from "@/lib/lorebooks/store";
 import { getViewer } from "@/lib/viewer";
 
 // Pobranie zapisanej karty (PNG/JSON). Dostęp wyłącznie przez visibility.ts:
@@ -16,8 +18,11 @@ export async function GET(
   const { id } = await params;
   const format = new URL(request.url).searchParams.get("format") === "json" ? "json" : "png";
 
-  const card = await getVisibleCard(await getViewer(), id);
+  const viewer = await getViewer();
+  const card = await getVisibleCard(viewer, id);
   if (!card) return apiError("not_found", 404);
+  // Lorebook główny wbudowany tylko, gdy oglądający go widzi (visibility.ts, D2c).
+  const book = card.lorebookId ? await getExportableLorebook(viewer, card.lorebookId) : null;
 
   return cardDownloadResponse(
     format,
@@ -26,6 +31,10 @@ export async function GET(
       description: card.description,
       firstMessage: card.firstMessage,
       tags: card.tags,
+      alternateGreetings: card.alternateGreetings,
+      ...(card.kind === "WORLD"
+        ? { systemPrompt: card.systemPrompt, postHistory: card.postHistory }
+        : {}),
     },
     card.imageKey,
     {
@@ -35,5 +44,6 @@ export async function GET(
       recipe: card.sourceRecipe,
       recipeVersion: card.sourceRecipeVersion,
     },
+    book ? toCharacterBook(book, book.entries) : undefined,
   );
 }

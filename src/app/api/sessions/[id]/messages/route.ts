@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { apiError, rejectForeignOrigin } from "@/lib/http/responses";
+import { keepAlive } from "@/lib/http/sse";
 import { GatewayError, streamChat } from "@/lib/llm/gateway";
 import { resolveProvider } from "@/lib/llm/providers";
 import { ConnectionKeyError } from "@/lib/providers/store";
@@ -95,6 +96,7 @@ export async function POST(
         }
       };
 
+      const stopPing = keepAlive(controller);
       let partial = "";
       try {
         const { text, truncated } = await streamChat({
@@ -152,6 +154,7 @@ export async function POST(
           if (!(error instanceof GatewayError)) console.error("[sessions/messages]", error);
         }
       } finally {
+        stopPing();
         endGeneration(id, generation);
         try {
           controller.close();

@@ -1,8 +1,9 @@
 # Open World RPG - decyzje i plan
 
 Moduł do tworzenia kart świata (narrator / Game Master) z lorebookiem dla SillyTavern.
-Status: **decyzje zamknięte (2026-12-07)**, plan wdrożenia K1-K13 czeka na akceptację autora.
-Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World RPG.
+Status: **decyzje zamknięte, plan K1-K13 zaakceptowany (2026-12-07)**; postęp w `docs/HANDOFF.md`.
+Realizacja: Faza 5.1 - Open World RPG na gałęzi `phase-5.1` (odbitej od `phase-5`).
+Autor zgodził się na zmiany recipe (nowe i istniejące w zakresie tej fazy) i testy na Lemonade.
 
 ## Założenia (z analizy szkicu, 2026-12-07)
 - To nie jest „symulacja świata”: model nie ma stanu między turami. Pamięć świata = lorebook
@@ -162,7 +163,7 @@ Realizacja: w bieżącej fazie (gałąź `phase-5`), jako Faza 5.1 - Open World 
   karcie i camelCase w pliku World Info; numer pozycji też w `extensions.position`; bez nadpisywania
   `scan_depth` we wpisach (Help: globalnie 4+); `priority` niewidoczne w UI.
 
-## Plan wdrożenia (do akceptacji autora)
+## Plan wdrożenia (zaakceptowany, wykonany 2026-12-07)
 Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko za zgodą autora.
 
 - **K1 Schemat**: `prisma/schema.prisma` + migracja: `Lorebook` (ownerId, name, description, rating,
@@ -208,5 +209,5 @@ Każdy krok = testy zielone + HANDOFF + commit. Tryb mock zawsze; Lemonade tylko
   Import Card Lore, sticky, `match_whole_words`, polskie klucze; kreatory na Lemonade).
 
 ## Decyzje otwarte
-- Brak. Czeka akceptacja planu wdrożenia (K1-K13).
+- Brak. Plan K1-K13 wykonany (2026-12-07, gałąź phase-5.1); stan i lista testów ręcznych w HANDOFF.
 - Treść Help (polecane rozszerzenia - zweryfikować nazwy przy pisaniu).

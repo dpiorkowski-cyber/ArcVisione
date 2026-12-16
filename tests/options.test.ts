@@ -115,6 +115,18 @@ describe("findQuestions: prawdziwe odpowiedzi modelu", () => {
     expect(pl[0]!.options.map((o) => o.ownIdea)).toEqual([false, false, true]);
   });
 
+  it("kreator świata (test autora 2026-12-07): pytania jako lista „1. **Tytuł:** …?” w jednym bloku", () => {
+    const text = fixture("world-numbered-list-questions.pl.txt");
+    for (const variant of [text, text.replace("Oto moje pytania:\n", "Oto moje pytania:\n\n")]) {
+      const qs = questionsOf(variant);
+      expect(qs.map((q) => q.number)).toEqual([1, 2, 3]);
+      for (const q of qs) expect(q.options.map((o) => o.letter)).toEqual(["A", "B", "C"]);
+      // Każda opcja wskazuje inną linię: wybór w jednym pytaniu nie zaznacza innych.
+      const places = qs.flatMap((q) => q.at.map((p) => `${p.block}:${p.line}`));
+      expect(new Set(places).size).toBe(9);
+    }
+  });
+
   it("powtórzone numery z tekstu: numeracja kolejna", () => {
     const qs = questionsOf("**1. A?**\nA) x\nB) y\n\n**1. B?**\nA) x\nB) y");
     expect(qs.map((q) => q.number)).toEqual([1, 2]);

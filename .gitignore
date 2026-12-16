@@ -37,3 +37,6 @@ next-env.d.ts
 
 # wygenerowany Prisma Client
 /src/generated/
+
+# zewnetrzne przyklady kart / lorebookow do analizy (cudze tresci, nie do repo)
+/tests/external/

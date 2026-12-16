@@ -34,6 +34,8 @@ export interface StreamChatOptions {
   fetch?: typeof fetch;
   /** Recipe sesji; w trybie mock wybiera katalog fixture'ów. */
   recipeKey: RecipeKey;
+  /** Tryb mock: scenariusz fixture'ów zamiast MOCK_SCENARIO (generator: happy / revise). */
+  mockScenario?: string;
   system: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
@@ -232,7 +234,7 @@ async function streamMock(options: StreamChatOptions, onToken: () => void): Prom
   try {
     assertMockAllowed();
     const userTurn = messages.filter((m) => m.role === "user").length;
-    reply = mockReply(recipeKey, env().MOCK_SCENARIO, userTurn);
+    reply = mockReply(recipeKey, options.mockScenario ?? env().MOCK_SCENARIO, userTurn);
   } catch (error) {
     throw new GatewayError(describe(error), "provider");
   }

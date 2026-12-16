@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { artStyleSchema, cardRatingSchema, maxRating, ratingAllowed } from "@/lib/cards/rating";
 import { recipeLanguageSchema } from "@/lib/recipes/languages";
-import { recipeCardSize } from "@/lib/recipes/schema";
+import { isWorldRecipe, recipeCardSize } from "@/lib/recipes/schema";
 import {
   sourceCardFacts,
   cardVisibilitySchema,
@@ -16,6 +16,13 @@ import { apiError } from "@/lib/http/responses";
 import { imageStorage } from "@/lib/images/storage";
 import { consumeRateLimit } from "@/lib/ratelimit";
 import { ownerSubject, sessionFromRequest } from "@/lib/sessions/access";
+import { lorebookErrorResponse } from "@/lib/lorebooks/http";
+import { lorebookVisibilitySchema } from "@/lib/lorebooks/schema";
+import {
+  planWorldLorebook,
+  writeWorldLorebook,
+  type WorldLorebookPlan,
+} from "@/lib/lorebooks/store";
 import { getViewer } from "@/lib/viewer";
 
 // Zapis karty z kreatora. Gość: zawsze PUBLIC i SAFE (wymuszone na serwerze),
@@ -26,6 +33,8 @@ import { getViewer } from "@/lib/viewer";
 // aktualizowana, cudza (także dla admina) zapisuje się jako fork (dziedziczy kategorię źródła; gość forkuje tylko SAFE).
 // Kompresor (Odchudź kartę) NIGDY nie nadpisuje źródła: zawsze nowa karta Small (fork).
 // Rozmiar: z recipe (minimal / compressor = SMALL), FM Builder dziedziczy rozmiar źródła.
+// Kreator świata (K9, D11a): tylko zalogowany; karta WORLD, a wpisy ze szkicu NA SERWERZE
+// (nie z żądania) trafiają w tej samej transakcji do lorebooka karty - startowego albo nowego.
 
 const bodySchema = z.object({
   card: storedFieldsSchema,
@@ -51,6 +60,8 @@ export async function POST(
   const { session, owner } = result;
   // Kreator persony nie tworzy kart (persona zapisuje się w „Moich personach”).
   if (session.recipeKey === "persona") return apiError("invalid_input", 400);
+  const world = isWorldRecipe(session.recipeKey);
+  if (world && owner.kind !== "user") return apiError("unauthorized", 401);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("invalid_input", 400);
@@ -102,6 +113,21 @@ export async function POST(
     return apiError("not_found", 404);
   }
 
+  // Fork nigdy nie ma łagodniejszej kategorii niż źródło.
+  const cardRating = maxRating(chosenRating, source?.rating ?? "SAFE");
+  let lorebookPlan: WorldLorebookPlan = { kind: "none" };
+  if (world) {
+    const planned = await planWorldLorebook(await getViewer(), {
+      baseLorebookId: session.draft.lorebook.baseLorebookId,
+      cardName: card.name,
+      cardRating,
+      visibility: lorebookVisibilitySchema.catch("PRIVATE").parse(visibility),
+      entries: session.draft.lorebook.entries,
+    });
+    if (!planned.ok) return lorebookErrorResponse(planned.error);
+    lorebookPlan = planned.value;
+  }
+
   const config = env();
   if (owner.kind === "guest") {
     const allowed = await consumeRateLimit(
@@ -126,6 +152,12 @@ export async function POST(
         source?.language ??
         null,
       artStyle: artStyle !== undefined ? artStyle : (source?.artStyle ?? null),
+      ...(world
+        ? {
+            kind: "WORLD" as const,
+            onCreated: (tx, cardId) => writeWorldLorebook(tx, cardId, lorebookPlan),
+          }
+        : {}),
       owner:
         owner.kind === "guest"
           ? { kind: "guest", guestId: owner.guestId, editHours: config.GUEST_EDIT_HOURS }
@@ -133,8 +165,7 @@ export async function POST(
               kind: "user",
               userId: owner.userId,
               visibility,
-              // Fork nigdy nie ma łagodniejszej kategorii niż źródło.
-              rating: maxRating(chosenRating, source?.rating ?? "SAFE"),
+              rating: cardRating,
             },
     },
     card,
